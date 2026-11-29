@@ -279,6 +279,11 @@ async function dibujar() {
 
   // promedio de compra y operaciones
   const ops = operaciones(st.t), marks = [];
+  if (st.prom && !(st.cmp && st.cmp !== st.t) && (ops.promMio || ops.promCoco)) {
+    // que la escala incluya siempre los promedios, aunque estén lejos del precio actual
+    const ext = [ops.promMio, ops.promCoco].filter((x) => x);
+    velasS.applyOptions({ autoscaleInfoProvider: (orig) => { const r = orig(); if (!r || !r.priceRange) return r; return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...ext) * 0.98, maxValue: Math.max(r.priceRange.maxValue, ...ext) * 1.02 } }; } });
+  }
   if (st.prom) {
     if (ops.promMio) velasS.createPriceLine({ price: ops.promMio, color: "#4c8dff", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "Tu promedio" });
     if (ops.promCoco) velasS.createPriceLine({ price: ops.promCoco, color: "#f5b942", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "Prom. Coco" });
@@ -381,6 +386,7 @@ async function dibujar() {
     const ch = i > 0 ? d.c[i] / d.c[i - 1] - 1 : null;
     const dd = d.c[n - 1] < 1 ? 6 : 2, i0 = Math.max(0, n - vis);
     leg.innerHTML = `<b>${esc(st.t)}</b> <span class="lg-d">${fd(time[i])}</span> A <b>${nf(d.o[i], dd)}</b> M <b>${nf(d.h[i], dd)}</b> m <b>${nf(d.l[i], dd)}</b> C <b class="${ch >= 0 ? "pos" : "neg"}">${nf(d.c[i], dd)}</b> <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>` +
+      (st.prom && (ops.promMio || ops.promCoco) ? `<span class="lg-i">${ops.promMio ? `<span style="color:#4c8dff">Tu promedio ${nf(ops.promMio, dd)} (${pc(d.c[i] / ops.promMio - 1)})</span>` : ""}${ops.promCoco ? `<span style="color:#f5b942">Prom. Coco ${nf(ops.promCoco, dd)} (${pc(d.c[i] / ops.promCoco - 1)})</span>` : ""}</span>` : "") +
       (LG.length ? `<span class="lg-i">${LG.map((x) => { const v = x.a[i]; if (v == null) return ""; if (x.cmp) { const b = x.a.slice(i0).find((y) => y != null); return `<span style="color:${x.col}">${esc(x.lab)} ${b ? pc(v / b - 1) : nf(v)}</span>`; } return `<span style="color:${x.col}">${esc(x.lab)} ${nf(v, x.d != null ? x.d : dd)}</span>`; }).join(" ")}</span>` : "");
   };
   show(n - 1);
@@ -611,5 +617,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && fs) pant
 $("gFsB").onclick = () => pantalla(!fs);
 $("gFsX").onclick = () => pantalla(!fs);
 
-window.__graf = { abrir };
+// redibuja cuando llegan (o cambian) las posiciones de la cuenta
+let refT = null;
+function refrescar() { clearTimeout(refT); refT = setTimeout(() => { if (listo && chart && !$("p-graf").hidden) { chips(); dibujar(); } }, 300); }
+window.__graf = { abrir, refrescar };
 if (!$("p-graf").hidden) abrir();

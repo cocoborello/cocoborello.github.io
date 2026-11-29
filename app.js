@@ -727,7 +727,7 @@ window.__mia = {
   },
 };
 window.__setDiv = (docs) => { DIVM = docs.map((d) => ({ id: d.id, ...d.data })).filter((d) => d.t && d.f && d.usd > 0); renderMia(); };
-window.__setMia = (docs) => { if (docs.length && !LS.get("cc.sub.dMia") && $("dMia")._built) showSub($("dMia"), "res", false); SNAP = {}; MIA = docs.map((d) => { SNAP[d.id] = d.data; return { id: d.id, ...d.data }; }); renderMia(); renderNews(); };
+window.__setMia = (docs) => { if (docs.length && !LS.get("cc.sub.dMia") && $("dMia")._built) showSub($("dMia"), "res", false); SNAP = {}; MIA = docs.map((d) => { SNAP[d.id] = d.data; return { id: d.id, ...d.data }; }); renderMia(); renderNews(); if (window.__graf && window.__graf.refrescar) window.__graf.refrescar(); };
 
 // Compras partidas: mismo activo y mismo día (o misma venta) cargadas por separado.
 function dupKey(m) { return m.pv == null ? `o|${m.t}|${m.f}` : `c|${m.t}|${m.f}|${m.fv}|${m.pv}`; }
