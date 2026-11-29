@@ -351,5 +351,5 @@ $("impRep").onclick = () => {
 };
 function done() {
   $("impAdd").disabled = true; $("impRep").disabled = true;
-  setTimeout(() => $("mAb").scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+  setTimeout(() => { if (window.__sub) window.__sub("dMia", "pos"); }, 300);
 }

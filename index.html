@@ -52,9 +52,9 @@
         <h1>Cartera Coco Borello</h1>
         <p class="sub" id="upd">Cargando…</p>
       </div>
-      <button class="btn ghost sm" id="refresh" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>Actualizar</button>
+      <button class="btn ghost sm" id="refresh" type="button" aria-label="Actualizar precios" title="Actualizar precios"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg><span class="bt">Actualizar</span></button>
     </div>
-    <p class="note" id="refMsg">Los precios se actualizan cada día hábil después del cierre de Wall Street (alrededor de las 19 h). Durante el día ves el cierre anterior.</p>
+    <p class="note" id="refMsg" aria-live="polite"></p>
 
     <div class="dash" id="dCoco"></div>
 
@@ -66,7 +66,7 @@
       </section>
     </template>
 
-    <section class="card">
+    <section class="card" id="howCard">
       <div class="card-h"><h2>Cómo trabajo</h2></div>
       <ol class="steps">
         <li><span class="k">2</span><div><b>Dos compras por mes</b><p>Entro como máximo en dos empresas nuevas cada mes, de a poco y sin apuro.</p></div></li>
@@ -207,7 +207,7 @@
         </div>
       </section>
 
-      <details class="card fold">
+      <details class="card fold" id="bkCard">
         <summary><span>Traer mi cartera de la versión anterior</span></summary>
         <p class="sub">Si armaste tu cartera en la versión anterior (la de claude.ai): allá tocá "Copiar mi código", pegalo acá y tocá Restaurar. Ojo: reemplaza lo que tengas cargado.</p>
         <div class="row-btns"><button class="btn ghost" id="bkCopy" type="button">Copiar mi código</button></div>
@@ -256,9 +256,11 @@
 <div id="lock" hidden><div class="lockin"><img src="logo-256.png" alt="" width="96" height="96"><h2>Cartera Coco</h2><p class="sub" id="lockTxt">Desbloqueá con tu huella o la cara para ver tu cartera.</p><button class="btn primary" id="lockGo" type="button">Desbloquear</button><button class="btn link" id="lockOut" type="button">Entrar con mi contraseña</button></div></div>
 
 <footer class="foot"><div class="wrap">
-  <p><b>Cuándo se actualiza:</b> de lunes a viernes después del cierre de Wall Street. Antes de esa hora ves los precios del cierre anterior. Las compras y ventas de Coco y las noticias se suman a las 19 h.</p>
-  <p><b>Cómo se calcula:</b> rendimiento ponderado en el tiempo (como los fondos), con precios de cierre en EE. UU. en dólares, sin dividendos ni comisiones. El S&amp;P 500 se mide con la misma plata entrando y saliendo en las mismas fechas. Tasa libre de riesgo para Sharpe y alfa: 4 % anual. Precios: Yahoo Finance. Noticias: <a href="https://bigdata.com">Bigdata.com</a> y comunicados de las empresas.</p>
   <p>Es el registro de las operaciones de Coco para compartir con amigos, no una recomendación de compra o venta. Rendimientos pasados no garantizan resultados futuros. <a href="privacidad.html">Privacidad</a>.</p>
+  <details class="foot-more"><summary>Cómo se calcula y cuándo se actualiza</summary>
+    <p><b>Cuándo se actualiza:</b> de lunes a viernes después del cierre de Wall Street. Antes de esa hora ves los precios del cierre anterior. Las compras y ventas de Coco y las noticias se suman a las 19 h.</p>
+    <p><b>Cómo se calcula:</b> rendimiento ponderado en el tiempo (como los fondos), con precios de cierre en EE. UU. en dólares, sin dividendos ni comisiones. El S&amp;P 500 se mide con la misma plata entrando y saliendo en las mismas fechas. Tasa libre de riesgo para Sharpe y alfa: 4 % anual. Precios: Yahoo Finance. Noticias: <a href="https://bigdata.com">Bigdata.com</a> y comunicados de las empresas.</p>
+  </details>
 </div></footer>
 
 <script type="module" src="app.js"></script>

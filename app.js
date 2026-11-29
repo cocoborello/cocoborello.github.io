@@ -262,6 +262,8 @@ function wireTip(box) {
     ev.preventDefault(); show((box._i ?? 0) + (ev.key === "ArrowRight" ? 1 : -1));
   });
 }
+const setHdr = () => document.documentElement.style.setProperty("--hdr", document.querySelector(".top").offsetHeight + "px");
+new ResizeObserver(setHdr).observe(document.querySelector(".top"));
 const ro = new ResizeObserver((es) => es.forEach((en) => drawChart(en.target)));
 
 const nq = (x) => Number(x).toLocaleString("es-AR", { maximumFractionDigits: 4 });
@@ -294,7 +296,7 @@ function lotsHTML(g, act) {
 // ======================= TABLERO =======================
 const PERIODOS = [["1M", 21], ["3M", 63], ["6M", 126], ["YTD", "ytd"], ["1A", 252], ["Todo", 0]];
 
-function dashHTML(label) {
+function dashHTML(label, subs) {
   return `
   <section class="card hero">
     <div class="hero-top">
@@ -303,6 +305,8 @@ function dashHTML(label) {
     </div>
     <div class="kpis" data-k="kpis"></div>
   </section>
+  <nav class="subnav" role="tablist" aria-label="Secciones de la cartera" data-k="subnav">${subs.map(([k, l]) => `<button type="button" role="tab" data-st="${k}" aria-selected="false">${esc(l)}</button>`).join("")}</nav>
+  <div class="sp" data-sp="res">
   <div data-k="money"></div>
   <div data-k="extra"></div>
   <section class="card">
@@ -312,6 +316,8 @@ function dashHTML(label) {
     <div class="sub-h"><span>Caída desde el máximo</span><span data-k="ddNow"></span></div>
     <div class="chart small" data-k="dd" tabindex="0" aria-label="Gráfico de caída desde el máximo"><svg role="img"></svg><div class="tip" hidden></div></div>
   </section>
+  </div>
+  <div class="sp" data-sp="pos" hidden>
   <section class="card">
     <div class="card-h"><h2>Posiciones abiertas</h2><span class="chip" data-k="nab"></span></div>
     <div class="plist" data-k="pos"></div>
@@ -320,6 +326,13 @@ function dashHTML(label) {
     <section class="card"><div class="card-h"><h2>Peso por posición</h2><span class="sub">valor de hoy</span></div><div class="bars" data-k="alloc"></div></section>
     <section class="card"><div class="card-h"><h2>Peso por sector</h2></div><div class="bars" data-k="sect"></div></section>
   </div>
+  <section class="card" data-k="ceCard">
+    <div class="card-h"><h2>Operaciones cerradas</h2><span class="chip" data-k="nce"></span></div>
+    <div class="tbl-wrap" data-k="closed"></div>
+  </section>
+  </div>
+  <div class="sp" data-sp="ana" hidden>
+  <div data-k="extraAna"></div>
   <section class="card">
     <div class="card-h"><h2>Indicadores clave</h2><span class="sub" data-k="mNote"></span></div>
     <div class="info" data-k="mInfo" hidden></div>
@@ -329,10 +342,6 @@ function dashHTML(label) {
   <section class="card">
     <div class="card-h"><h2>Rendimiento mensual</h2><span class="sub">cartera (S&amp;P 500 al tocar)</span></div>
     <div class="tbl-wrap" data-k="months"></div>
-  </section>
-  <section class="card" data-k="ceCard">
-    <div class="card-h"><h2>Operaciones cerradas</h2><span class="chip" data-k="nce"></span></div>
-    <div class="tbl-wrap" data-k="closed"></div>
   </section>
   <details class="card fold">
     <summary><span>Cómo leer los indicadores</span></summary>
@@ -352,15 +361,38 @@ function dashHTML(label) {
       <dt>¿Por qué algunos dicen "—"?</dt><dd>Varios indicadores necesitan historia para ser confiables: los de riesgo (volatilidad, Sharpe, beta, alfa y otros) se muestran con 20 ruedas, cerca de 1 mes; el anualizado y el Calmar, con 63 ruedas, unos 3 meses. Otros dependen de que haya posiciones en pérdida o en ganancia. Cada uno explica su motivo en la tabla.</dd>
       <dt>Posiciones efectivas</dt><dd>A cuántas posiciones de igual peso equivale la cartera. Más alto = más diversificada.</dd>
     </dl>
-  </details>`;
+  </details>
+  </div>
+  <div class="sp" data-sp="more" data-k="more" hidden></div>`;
 }
+
+function showSub(root, k, user) {
+  if (!root.querySelector(`[data-sp="${k}"]`)) k = "res";
+  root.querySelectorAll("[data-sp]").forEach((p) => (p.hidden = p.dataset.sp !== k));
+  root.querySelectorAll("[data-st]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.st === k)));
+  root._sub = k;
+  if (user) {
+    LS.set("cc.sub." + root.id, k);
+    // la barra de sub-solapas es fija: se toma como referencia el final del resumen
+    const hero = root.querySelector(".hero"), y = hero.getBoundingClientRect().bottom + window.scrollY + 14 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdr")) || 0) - 4;
+    if (window.scrollY > y) window.scrollTo({ top: y });
+  }
+}
+window.__sub = (id, k) => { const r = $(id); if (r && r._built) showSub(r, k, true); };
 
 function renderDash(root, A, o) {
   // o: {label, emptyMsg, extra (Node), actions(x) → html, onAction(root)}
-  if (!root._built) { root.innerHTML = dashHTML(o.label); root._built = true; root._per = 5; root.querySelectorAll(".chart").forEach((c) => ro.observe(c)); }
+  if (!root._built) {
+    const subs = [["res", "Resumen"], ["pos", "Posiciones"], ["ana", "Análisis"]].concat(o.more ? [["more", o.more.label]] : []);
+    root.innerHTML = dashHTML(o.label, subs); root._built = true; root._per = 5;
+    root.querySelectorAll(".chart").forEach((c) => ro.observe(c));
+    if (o.more) o.more.ids.forEach((id) => { const n = $(id); if (n) root.querySelector('[data-k="more"]').appendChild(n); });
+    root.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => showSub(root, b.dataset.st, true)));
+    showSub(root, LS.get("cc.sub." + root.id) || (o.defSub ? o.defSub() : "res"), false);
+  }
   const q = (k) => root.querySelector(`[data-k="${k}"]`);
   const M = A.m || {};
-  if (o.extra && !q("extra").firstChild) q("extra").appendChild(o.extra);
+  if (o.extra) { const slot = q(o.extraIn === "ana" ? "extraAna" : "extra"); if (!slot.firstChild) slot.appendChild(o.extra); }
   const has = A.ok;
   q("tot").textContent = has ? pc(M.total) : "—";
   q("tot").className = "big " + (has ? cls(M.total) : "");
@@ -530,11 +562,11 @@ function renderCoco() {
   const hoy = hoyMia(), A = analyze(D.entradas || [], allSeries(), hoy), { E, ab } = A;
   const ini = D.inicio || (E.length ? D.entradas.map((e) => e.f).sort()[0] : "");
   $("upd").innerHTML = E.length
-    ? `<span class="chip live">Precios al ${fd(hoy)}</span> Comenzó el ${fd(ini)} · ${E.length} ${E.length === 1 ? "entrada" : "entradas"}`
+    ? `<span class="chip live" title="Se actualizan cada día hábil alrededor de las 19 h">Precios al ${fd(hoy)}</span> Desde el ${fd(ini)} · ${E.length} ${E.length === 1 ? "entrada" : "entradas"}`
     : `<span class="chip live">En vivo</span> La cartera comienza el ${fd(D.inicio || "2026-12-01")}. Las primeras compras aparecen acá.`;
   let extra = null;
   if (!$("dCoco")._built) extra = $("cocoExtra").content.cloneNode(true);
-  renderDash($("dCoco"), A, { label: "Cartera", extra, emptyMsg: "El gráfico arranca con la primera compra, desde el 1 de diciembre.", emptyPos: "Sin posiciones abiertas por ahora." });
+  renderDash($("dCoco"), A, { label: "Cartera", extra, more: { label: "Cómo trabajo", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 1 de diciembre.", emptyPos: "Sin posiciones abiertas por ahora." });
   $("slots").innerHTML = Array.from({ length: MAX }, (_, i) => { const x = ab[i]; return x ? `<div class="slot on"><b>${esc(x.e.t)}</b><span class="${cls(x.c.r)}">${pc(x.c.r)}</span></div>` : `<div class="slot"><b style="color:var(--mut)">Libre</b><span>lugar ${i + 1}</span></div>`; }).join("");
   $("slotChip").textContent = `${ab.length} de ${MAX} ocupados`;
   $("slotTxt").textContent = "Se suman hasta 2 entradas por mes, y cada venta libera un lugar.";
@@ -554,7 +586,7 @@ window.__mia = {
   series: () => allSeries(), list: () => MIA, hoy: () => hoyMia(), nombre: (t) => nombre(t), logged: () => !!(window.__auth && window.__auth.uid),
   apply(entries, replace) { if (replace) MIA = []; MIA.push(...entries); const ok = saveMia(); renderMia(); renderNews(); return ok; },
 };
-window.__setMia = (docs) => { SNAP = {}; MIA = docs.map((d) => { SNAP[d.id] = d.data; return { id: d.id, ...d.data }; }); renderMia(); renderNews(); };
+window.__setMia = (docs) => { if (docs.length && !LS.get("cc.sub.dMia") && $("dMia")._built) showSub($("dMia"), "res", false); SNAP = {}; MIA = docs.map((d) => { SNAP[d.id] = d.data; return { id: d.id, ...d.data }; }); renderMia(); renderNews(); };
 
 // Compras partidas: mismo activo y mismo día (o misma venta) cargadas por separado.
 function dupKey(m) { return m.pv == null ? `o|${m.t}|${m.f}` : `c|${m.t}|${m.f}|${m.fv}|${m.pv}`; }
@@ -603,7 +635,8 @@ function renderMia() {
   let vsNode = null;
   if (!$("dMia")._built) vsNode = $("miaExtra").content.cloneNode(true);
   renderDash($("dMia"), A, {
-    label: "Mi cartera", money: true, extra: vsNode,
+    label: "Mi cartera", money: true, extra: vsNode, extraIn: "ana",
+    more: { label: "Cargar", ids: ["addCard", "impSec", "bkCard"] }, defSub: () => (MIA.length ? "res" : "more"),
     emptyMsg: "Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.", emptyPos: "Todavía no agregaste compras.",
     groupActions: (g) => { const t = esc(g.t); return `<details class="sellbox"><summary>Vender o borrar</summary><div class="pacts"><label>Fecha de venta<input type="date" data-gf="${t}" max="${td}" value="${td}"></label>${g.qty != null ? `<label>Acciones (de ${nq(g.qty)})<input inputmode="decimal" data-gq="${t}" placeholder="todas"></label>` : ""}<label>Precio US$<input inputmode="decimal" data-gp="${t}" placeholder="cierre del día"></label><button class="btn primary sm" data-gsell="${t}" type="button">Vender</button><button class="btn link" data-gdel="${t}" type="button">Borrar posición</button></div></details>`; },
     lotActions: (x) => `<button class="btn link" data-del="${esc(x.e.id)}" type="button">Borrar</button>`,

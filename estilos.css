@@ -158,8 +158,8 @@ textarea { min-height: 90px; font: 13px ui-monospace, Menlo, monospace; margin-t
 .kpi small { display: block; font-size: 12px; color: var(--mut); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi b { display: block; font-size: 18px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 .kpi i { display: block; font-style: normal; font-size: 11px; color: var(--mut); margin-top: 1px; white-space: nowrap; }
-@media (max-width: 760px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 400px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpi { padding: 10px; } .kpi b { font-size: 16px; } .kpi small, .kpi i { font-size: 11px; } }
+@media (max-width: 340px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
 
 /* ---------- gráficos ---------- */
@@ -315,3 +315,31 @@ textarea { min-height: 90px; font: 13px ui-monospace, Menlo, monospace; margin-t
 .lockin img { border-radius: 50%; box-shadow: 0 0 0 2px var(--accent), 0 0 30px rgba(46,229,157,.35); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- sub-solapas dentro de cada cartera ---------- */
+.subnav { position: sticky; top: var(--hdr, 112px); z-index: 5; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+  padding: 6px; margin: 0 -2px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--line); border-radius: 14px; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav button { flex: 1 1 auto; min-height: 38px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: var(--mut); font: 600 13.5px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.subnav button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(46,229,157,.35); }
+.subnav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sp { display: grid; gap: 14px; }
+.sp > .card, .sp > div > .card, .sp > details.card { margin-top: 0; }
+.hero { padding: 16px 18px; }
+.hero .kpis { margin-top: 14px; }
+@media (max-width: 560px) { .big { font-size: 40px; } .hero-top { gap: 10px 20px; } }
+
+/* ---------- pie compacto ---------- */
+.foot-more summary { cursor: pointer; font-weight: 600; color: var(--ink-2); min-height: 36px; display: inline-flex; align-items: center; }
+.foot-more p { margin-top: 6px; }
+@media (max-width: 560px) { .yt { grid-template-columns: 48px minmax(0, 1fr); padding: 14px; gap: 12px; } .yt img { width: 48px; height: 48px; } .yt p { font-size: 13px; } }
+
+.note:empty { display: none; }
+.page-head > div { flex: 1 1 200px; }
+@media (max-width: 560px) {
+  .page-head { flex-wrap: nowrap; align-items: flex-start; }
+  #refresh { padding: 0; width: 40px; min-height: 40px; flex: none; }
+  #refresh .bt { display: none; }
+  .subnav button { font-size: 13px; padding: 6px 6px; }
+}
