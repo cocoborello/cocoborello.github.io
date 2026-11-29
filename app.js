@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611292340";
+import { renderPro, alertasPropias } from "./pro.js?v=202611292346";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -210,7 +210,9 @@ function drawChart(box) {
   if (!W) return;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const n = cfg.dates.length;
-  if (n < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" style="font-size:13px">${esc(cfg.emptyMsg || "Sin datos todavía")}</text>`; return; }
+  let em = box.querySelector(".ch-empty");
+  if (n < 2) { svg.innerHTML = ""; if (!em) { em = document.createElement("div"); em.className = "ch-empty"; box.appendChild(em); } em.textContent = cfg.emptyMsg || "Sin datos todavía"; box.classList.add("vacio"); return; }
+  if (em) em.remove(); box.classList.remove("vacio");
   const sm = W < 520, m = { t: 10, r: sm ? 50 : 58, b: 22, l: 4 };
   const all = cfg.series.flatMap((s) => s.v).filter((x) => x != null && isFinite(x));
   let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
@@ -333,10 +335,7 @@ function dashHTML(label, subs) {
   <div data-k="alerts"></div>
   <nav class="subnav" role="tablist" aria-label="Secciones de la cartera" data-k="subnav">${subs.map(([k, l]) => `<button type="button" role="tab" data-st="${k}" aria-selected="false">${esc(l)}</button>`).join("")}</nav>
   <div class="sp" data-sp="res">
-  <div data-k="money"></div>
   <div data-k="extra"></div>
-  <div data-k="heat"></div>
-  <div data-k="cal"></div>
   <section class="card">
     <div class="card-h"><h2>Evolución</h2><div class="seg-p" role="group" aria-label="Período" data-k="per">${PERIODOS.map(([l], i) => `<button type="button" data-p="${i}" aria-pressed="${i === 5}">${l}</button>`).join("")}</div></div>
     <div class="legend"><span><i style="background:var(--accent)"></i>${esc(label)} <b data-k="lgA"></b></span><span><i style="background:var(--spy)"></i>S&amp;P 500 <b data-k="lgB"></b></span></div>
@@ -344,14 +343,15 @@ function dashHTML(label, subs) {
     <div class="sub-h"><span>Caída desde el máximo</span><span data-k="ddNow"></span></div>
     <div class="chart small" data-k="dd" tabindex="0" aria-label="Gráfico de caída desde el máximo"><svg role="img"></svg><div class="tip" hidden></div></div>
   </section>
+  <div data-k="heat"></div>
+  <div data-k="cal"></div>
+  <div data-k="money"></div>
   </div>
   <div class="sp" data-sp="pos" hidden>
   <section class="card">
     <div class="card-h"><h2>Posiciones abiertas</h2><span class="chip" data-k="nab"></span></div>
     <div class="plist" data-k="pos"></div>
   </section>
-  <div data-k="obj"></div>
-  <div data-k="palert"></div>
   <div class="grid2" data-k="allocWrap">
     <section class="card"><div class="card-h"><h2>Peso por posición</h2><span class="sub">valor de hoy</span></div><div class="bars" data-k="alloc"></div></section>
     <section class="card"><div class="card-h"><h2>Peso por sector</h2></div><div class="bars" data-k="sect"></div></section>
@@ -364,11 +364,11 @@ function dashHTML(label, subs) {
     <div class="card-h"><h2>Dividendos</h2><span class="sub" data-k="divSub"></span></div>
     <div data-k="divBody"></div>
   </section>
+  <div data-k="obj"></div>
+  <div data-k="palert"></div>
   </div>
   <div class="sp" data-sp="ana" hidden>
-  <div data-k="extraAna"></div>
-  <div data-k="riesgo"></div>
-  <div data-k="val31"></div>
+
   <section class="card">
     <div class="card-h"><h2>Indicadores clave</h2><span class="sub" data-k="mNote"></span></div>
     <div class="info" data-k="mInfo" hidden></div>
@@ -379,6 +379,9 @@ function dashHTML(label, subs) {
     <div class="card-h"><h2>Rendimiento mensual</h2><span class="sub">cartera (S&amp;P 500 al tocar)</span></div>
     <div class="tbl-wrap" data-k="months"></div>
   </section>
+  <div data-k="riesgo"></div>
+  <div data-k="extraAna"></div>
+  <div data-k="val31"></div>
   <details class="card fold">
     <summary><span>Cómo leer los indicadores</span></summary>
     <dl class="gl">
@@ -435,7 +438,9 @@ function renderDash(root, A, o) {
   q("spy").textContent = has ? pc(M.totalB) : "—";
   q("since").textContent = has ? `desde el ${fd(A.dates[1] || A.dates[0])}` : "";
   const ex = has ? M.total - M.totalB : null;
-  q("dif").innerHTML = has ? `<span class="delta ${ex >= 0 ? "pos" : "neg"}">${ex >= 0 ? "▲" : "▼"} ${pts(ex)} ${ex >= 0 ? "por encima" : "por debajo"} del S&amp;P</span>` : "";
+  root.querySelector(".hero").classList.toggle("vacio", !has);
+  q("dd").hidden = !has; if (q("dd").previousElementSibling) q("dd").previousElementSibling.hidden = !has;
+  q("dif").innerHTML = !has ? `<div class="hero-empty"><b>${esc(o.label === "Cartera" ? "Todavía no hay operaciones" : "Tu cartera está vacía")}</b><span>${esc(o.emptyMsg || "")}</span></div>` : has ? `<span class="delta ${ex >= 0 ? "pos" : "neg"}">${ex >= 0 ? "▲" : "▼"} ${pts(ex)} ${ex >= 0 ? "por encima" : "por debajo"} del S&amp;P</span>` : "";
 
   // rendimiento por período: hoy, este mes y en el año, contra el S&P 500
   const perEl = q("per");
@@ -544,7 +549,7 @@ function renderDash(root, A, o) {
         ["Ganancia no realizada", usdS(un), cost ? pc(un / cost) : "", cls(un)], ["Ganancia realizada", usdS(real), costC ? pc(real / costC) + " sobre lo vendido" : "por ventas", cls(real)],
         ["Dividendos", usdS(divs), (o.broker || []).length ? "cobrados según tu broker" : "estimado bruto", cls(divs)],
         ["Ganancia total", usdS(tot), "con dividendos", cls(tot)]];
-      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Tu capital en ${PREF.enPesos() ? "pesos" : "dólares"}</h2><span class="sub">${PREF.enPesos() ? "al dólar MEP de hoy" : "precios en EE. UU."}, sin comisiones</span></div><div class="kpis k6">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
+      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Detalle de tu capital</h2><span class="sub">${PREF.enPesos() ? "al dólar MEP de hoy" : "precios en EE. UU."}, sin comisiones</span></div><div class="kpis k6">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
     } else mon.innerHTML = `<div class="info">Para ver tu <b>capital en dólares</b> (valor de mercado, invertido y ganancia en US$) cargá la cantidad de acciones en todas tus compras, o importá el archivo de tu broker.</div>`;
   } else mon.innerHTML = "";
 

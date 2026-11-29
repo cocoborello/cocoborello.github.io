@@ -690,3 +690,22 @@ footer.foot { padding-bottom: 80px; }
 .rk-t i.hi { background: #f5b942; } .rk-b span { font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; }
 .corr { border-collapse: separate; border-spacing: 3px; font-size: 12px; } .corr th { font-size: 11px; color: var(--mut); padding: 2px 4px; white-space: nowrap; }
 .corr td { text-align: center; padding: 6px 4px; border-radius: 6px; min-width: 44px; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* ---------- prolijidad: alertas, estados vacíos, comunidad, filtros ---------- */
+.al li.clk { display: block; padding: 0; }
+.ch-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--mut); font-size: 14px; line-height: 1.45; }
+.chart { position: relative; }
+.chart.vacio { height: 120px !important; min-height: 0; }
+.hero.vacio .kpis, .hero.vacio .hero-foot, .hero.vacio .vs-box, .hero.vacio [data-k="tot"], .hero.vacio [data-k="totL"], .hero.vacio .per { display: none !important; }
+.hero-empty { display: grid; gap: 4px; padding: 4px 0; }
+.hero-empty b { font-size: 20px; } .hero-empty span { color: var(--mut); font-size: 14.5px; }
+.comm { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px 14px; align-items: center; margin: 22px 0 8px; padding: 16px 18px; border-radius: var(--r); border: 1px solid var(--line);
+  background: linear-gradient(120deg, rgba(255,0,51,.08), transparent 45%, rgba(37,211,102,.08)), var(--surface); }
+.comm img { border-radius: 50%; box-shadow: 0 0 0 2px var(--accent); }
+.comm h2 { font-size: 17px; margin: 0; } .comm p { margin: 2px 0 0; color: var(--mut); font-size: 13.5px; }
+.comm-b { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.comm-b .btn { min-height: 44px; font-weight: 800; }
+@media (min-width: 700px) { .comm { grid-template-columns: 52px minmax(0, 1fr) auto; } .comm-b { grid-column: auto; grid-template-columns: auto auto; } }
+.filt { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.filt::-webkit-scrollbar { display: none; }
+.filt button { flex: none; }
