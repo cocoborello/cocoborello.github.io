@@ -208,7 +208,8 @@ function drawChart(box) {
   const nl = sm ? 3 : 5, step = Math.max(1, Math.floor((n - 1) / (nl - 1)));
   const longR = days(cfg.dates[0], cfg.dates[n - 1]) > 200;
   for (let i = 0; i < n; i += step) {
-    if (n - 1 - i < step * 0.6 && i !== n - 1) continue;
+    if (i !== n - 1 && (n - 1 - i < step * 0.6 || x(n - 1) - x(i) < 56)) continue;
+    if (i === n - 1) continue; // la última fecha se dibuja aparte
     g += `<text x="${x(i)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : "middle"}">${longR ? fmes(cfg.dates[i]) : fd(cfg.dates[i]).slice(0, 5)}</text>`;
   }
   g += `<text x="${x(n - 1)}" y="${H - 4}" text-anchor="end">${longR ? fmes(cfg.dates[n - 1]) : fd(cfg.dates[n - 1]).slice(0, 5)}</text>`;
@@ -599,8 +600,10 @@ function renderMia() {
   if (nd) $("mDup").innerHTML = `<b>Tenés ${nd} compras partidas</b> (mismo activo y mismo día, como los boletos que Balanz separa). Unificarlas no cambia el resultado: suma las cantidades y promedia el precio. <button class="btn primary sm" id="mDupGo" type="button">Unificar compras</button>`;
   if (nd) $("mDupGo").onclick = () => { const k = unify(); renderMia(); renderNews(); $("mMsg").textContent = `Listo: uní las compras partidas. Quedaron ${MIA.length} operaciones (${k} menos).`; };
   const td = today();
+  let vsNode = null;
+  if (!$("dMia")._built) vsNode = $("miaExtra").content.cloneNode(true);
   renderDash($("dMia"), A, {
-    label: "Mi cartera", money: true,
+    label: "Mi cartera", money: true, extra: vsNode,
     emptyMsg: "Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.", emptyPos: "Todavía no agregaste compras.",
     groupActions: (g) => { const t = esc(g.t); return `<details class="sellbox"><summary>Vender o borrar</summary><div class="pacts"><label>Fecha de venta<input type="date" data-gf="${t}" max="${td}" value="${td}"></label>${g.qty != null ? `<label>Acciones (de ${nq(g.qty)})<input inputmode="decimal" data-gq="${t}" placeholder="todas"></label>` : ""}<label>Precio US$<input inputmode="decimal" data-gp="${t}" placeholder="cierre del día"></label><button class="btn primary sm" data-gsell="${t}" type="button">Vender</button><button class="btn link" data-gdel="${t}" type="button">Borrar posición</button></div></details>`; },
     lotActions: (x) => `<button class="btn link" data-del="${esc(x.e.id)}" type="button">Borrar</button>`,
@@ -624,6 +627,57 @@ function renderMia() {
     },
   });
   const pl = $("dMia").querySelector('[data-k="pos"]'); if (pl) pl.id = "mAb";
+  renderVsCoco(A);
+}
+
+// ---------- Mi cartera vs Cartera Coco (mismo período) ----------
+function renderVsCoco(A) {
+  const body = $("vsBody"), more = $("vsMore"); if (!body) return;
+  const ch = $("vsChart"); if (!ch._obs) { ro.observe(ch); ch._obs = true; }
+  const pill = $("dMia").querySelector('[data-k="dif"]');
+  const msg = (t) => { body.innerHTML = `<div class="info">${t}</div>`; more.hidden = true; $("vsSince").textContent = ""; };
+  const cocoIni = (D && D.inicio) || "2026-12-01";
+  if (!A.ok) return msg("Agregá compras a tu cartera y acá vas a ver cómo te va contra la Cartera Coco en el mismo período.");
+  if (!D || !(D.entradas || []).length) return msg(`La Cartera Coco arranca el <b>${fd(cocoIni)}</b>. Desde ese día vas a ver acá cómo te va contra ella, día por día y en el mismo período.`);
+  const AC = analyze(D.entradas, allSeries(), hoyMia());
+  if (!AC.ok) return msg("La Cartera Coco todavía no tiene un día completo de precios. La comparación aparece con el próximo cierre.");
+  const w0 = A.dates[0] > AC.dates[0] ? A.dates[0] : AC.dates[0];
+  const iA = new Map(A.dates.map((d, i) => [d, i])), iC = new Map(AC.dates.map((d, i) => [d, i]));
+  const dates = A.dates.filter((d) => d >= w0 && iC.has(d));
+  if (dates.length < 2) return msg("Falta al menos un día de mercado en común entre las dos carteras. La comparación aparece con el próximo cierre.");
+  const ia = dates.map((d) => iA.get(d)), ic = dates.map((d) => iC.get(d));
+  const pa = ia.map((i) => A.P[i] / A.P[ia[0]] - 1), pk = ic.map((i) => AC.P[i] / AC.P[ic[0]] - 1);
+  const ra = ia.slice(1).map((i) => A.rp[i]), rk = ic.slice(1).map((i) => AC.rp[i]), n = ra.length;
+  const ta = pa[pa.length - 1], tk = pk[pk.length - 1], dif = ta - tk;
+  const ok = n >= 20, rfd = RF / TD;
+  const vol = (r) => (ok ? sd(r) * Math.sqrt(TD) : null);
+  const shp = (r) => (ok && sd(r) > 0 ? ((mean(r) - rfd) / sd(r)) * Math.sqrt(TD) : null);
+  const mdd = (p) => { let pkv = 1, m = 0; p.forEach((v) => { pkv = Math.max(pkv, 1 + v); m = Math.min(m, (1 + v) / pkv - 1); }); return m; };
+  let corr = null;
+  if (ok) { const ma = mean(ra), mk = mean(rk); let c = 0, va = 0, vk = 0; for (let i = 0; i < n; i++) { c += (ra[i] - ma) * (rk[i] - mk); va += (ra[i] - ma) ** 2; vk += (rk[i] - mk) ** 2; } corr = va > 0 && vk > 0 ? c / Math.sqrt(va * vk) : null; }
+  const mine = new Map(); A.ab.forEach((x) => mine.set(x.e.t, (mine.get(x.e.t) || 0) + (x.c.w || 0)));
+  const coco = new Set(AC.ab.map((x) => x.e.t));
+  const comunes = [...mine.keys()].filter((t) => coco.has(t)), wCom = comunes.reduce((s2, t) => s2 + mine.get(t), 0);
+
+  $("vsSince").textContent = `desde el ${fds(dates[1] || dates[0])} · ${n} ${n === 1 ? "rueda" : "ruedas"}`;
+  body.innerHTML = `<div class="vs2"><div><div class="lbl">Mi cartera</div><div class="mid ${cls(ta)}">${pc(ta)}</div></div><div><div class="lbl">Cartera Coco</div><div class="mid ${cls(tk)}">${pc(tk)}</div></div></div>
+    <span class="delta ${dif >= 0 ? "pos" : "neg"}">${dif >= 0 ? "▲" : "▼"} ${pts(dif)} ${dif >= 0 ? "por encima" : "por debajo"} de la Cartera Coco</span>`;
+  more.hidden = false;
+  $("vsLa").textContent = pc(ta); $("vsLa").className = cls(ta); $("vsLb").textContent = pc(tk);
+  lineChart(ch, { dates, fmt: (v, d) => pc(v, d), emptyMsg: "",
+    series: [{ name: "Cartera Coco", v: pk, color: "var(--blue)", w: 1.75 }, { name: "Mi cartera", v: pa, color: "var(--accent)", w: 2.5, area: true }],
+    extraTip: (i) => `<div class="d" style="margin-top:2px">Diferencia <b>${pts(pa[i] - pk[i])}</b></div>` });
+  const why = `Falta: se calcula con 20 ruedas en común (≈1 mes). Faltan ${Math.max(0, 20 - n)}.`;
+  const row = (l, a, b, ca, cb, h) => `<tr><td>${esc(l)}${h ? `<span class="h${a === "—" ? " why" : ""}">${esc(h)}</span>` : ""}</td><td class="n ${ca || ""}">${a}</td><td class="n ${cb || ""}">${b}</td></tr>`;
+  $("vsTab").innerHTML = `<thead><tr><th>Mismo período</th><th class="n">Mi cartera</th><th class="n">Coco</th></tr></thead><tbody>` +
+    row("Rendimiento", pc(ta), pc(tk), cls(ta), cls(tk)) +
+    row("Volatilidad anual", pcu(vol(ra)), pcu(vol(rk)), "", "", ok ? "" : why) +
+    row("Ratio de Sharpe", dec(shp(ra)), dec(shp(rk)), "", "", ok ? "" : why) +
+    row("Caída máxima", pcu(mdd(pa)), pcu(mdd(pk)), mdd(pa) < 0 ? "neg" : "", mdd(pk) < 0 ? "neg" : "") +
+    `<tr><td>Correlación entre las dos${ok ? `<span class="h">1 = se mueven igual · 0 = sin relación</span>` : `<span class="h why">${esc(why)}</span>`}</td><td class="n" colspan="2">${dec(corr)}</td></tr>` +
+    `<tr><td>Activos en común<span class="h">${comunes.length ? esc(comunes.join(", ")) : "ninguno por ahora"}</span></td><td class="n" colspan="2">${comunes.length ? `${comunes.length} · ${pcu(wCom)} de tu cartera` : "0"}</td></tr>` +
+    `</tbody>`;
+  if (pill) pill.insertAdjacentHTML("beforeend", ` <span class="delta ${dif >= 0 ? "pos" : "neg"}">${dif >= 0 ? "▲" : "▼"} ${pts(dif)} vs Cartera Coco</span>`);
 }
 
 function fillDatalist() {
