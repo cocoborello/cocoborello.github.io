@@ -89,6 +89,17 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
 INDICES = [("SPY", "S&P 500"), ("QQQ", "Nasdaq 100"), ("DIA", "Dow Jones"), ("IWM", "Russell 2000"), ("EWZ", "Brasil"), ("GLD", "Oro")]
 
 
+SECT = {}
+for _s, _l in [("Tecnología", "AAPL MSFT NVDA AMD INTC AVGO TSM QCOM MU ORCL CRM ADBE SHOP PLTR MSTR"),
+               ("Comunicaciones", "GOOGL GOOG META NFLX SPOT DIS T VZ TEO"), ("Consumo discrecional", "AMZN TSLA MELI BABA JD PDD MCD NKE SBUX"),
+               ("Consumo básico", "KO PEP WMT COST PG CRESY"), ("Salud", "JNJ PFE MRK ABBV LLY UNH"),
+               ("Financieras", "PYPL COIN NU V MA JPM BAC GS C WFC BRK.B GGAL BMA SUPV BBAR XLF"), ("Energía", "XOM CVX YPF TGS VIST XLE"),
+               ("Servicios públicos", "PAM CEPU EDN"), ("Industria", "UBER BA CAT GE"), ("Materiales", "LOMA"), ("Inmobiliario", "IRS"),
+               ("Metales", "GLD SLV"), ("ETF de índices", "SPY QQQ DIA IWM EEM EWZ ARKK")]:
+    for _t in _l.split():
+        SECT[_t] = _s
+
+
 def fecha_larga(d):
     x = dt.date.fromisoformat(str(d)[:10])
     return f"{DIAS[x.weekday()]} {x.day} de {MESES[x.month - 1]} de {x.year}"
@@ -150,21 +161,23 @@ def titulo_seccion(txt, sub=""):
             + (f'<div style="font:13px {FONT};color:{MUT};margin-top:2px">{ESC(sub)}</div>' if sub else "") + '</td></tr>')
 
 
-def fila_activo(t, cambio, n):
+def fila_activo(t, cambio, n, motivo=None):
     chip = (f'<span style="display:inline-block;font:800 13px {FONT};color:{INK};background:#eef7f2;border:1px solid #cfeedd;'
             f'border-radius:8px;padding:3px 9px">{ESC(t)}</span>'
             f'<div style="font:700 13px {FONT};color:{col(cambio)};margin-top:6px">{pct(cambio)}</div>'
             f'<div style="font:11px {FONT};color:{MUT}">hoy</div>')
+    mot = (f'<div style="font:14px/1.5 {FONT};color:{INK};background:#f6f8fc;border-radius:10px;padding:8px 10px;margin:0 0 8px">'
+           f'<b>Hoy:</b> {ESC(motivo)}</div>') if motivo else ""
     if n:
         link = n.get("u") if str(n.get("u", "")).startswith("https://") else None
         tit = ESC(n.get("ti", ""))
         meta = " · ".join(x for x in [fdate(n["f"]) if n.get("f") else "", ESC(n.get("fu", ""))] if x)
-        cuerpo = (f'<div style="font:12px {FONT};color:{MUT}">{meta}</div>'
+        cuerpo = mot + (f'<div style="font:12px {FONT};color:{MUT}">{meta}</div>'
                   f'<div style="font:700 16px/1.35 {FONT};color:{INK};margin:4px 0">{tit}</div>'
                   f'<div style="font:14px/1.55 {FONT};color:{SUB}">{ESC(n.get("r", ""))}</div>'
                   + (f'<div style="margin-top:6px"><a href="{ESC(link)}" style="font:700 13px {FONT};color:{ACC};text-decoration:none">Leer la nota →</a></div>' if link else ""))
     else:
-        cuerpo = f'<div style="font:14px/1.5 {FONT};color:{MUT};padding-top:4px">Sin novedades relevantes en los últimos días.</div>'
+        cuerpo = mot + f'<div style="font:14px/1.5 {FONT};color:{MUT};padding-top:4px">Sin noticias nuevas en los últimos días.</div>'
     return (f'<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-bottom:1px solid {LINE}">'
             f'<tr><td width="78" valign="top" style="padding:16px 0">{chip}</td><td valign="top" style="padding:16px 0 16px 8px">{cuerpo}</td></tr></table></td></tr>')
 
@@ -178,6 +191,47 @@ def fila_mercado(n):
     return (f'<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-bottom:1px solid {LINE}"><tr><td style="padding:14px 0">'
             f'<div style="font:12px {FONT};color:{MUT}">{meta}</div><div style="font:700 15px/1.35 {FONT};color:{INK};margin:4px 0">{tit}</div>'
             f'<div style="font:14px/1.5 {FONT};color:{SUB}">{ESC(n.get("r", ""))}</div></td></tr></table></td></tr>')
+
+
+def bloque_impacto(titulo, tickers, precios, res, quien):
+    """Cómo le fue hoy a un grupo de activos: promedio del día contra el S&P 500, mejor y peor, y los sectores."""
+    if not tickers:
+        return ""
+    ch = {t: var_dia(precios, t) for t in tickers}
+    vals = [v for v in ch.values() if v is not None]
+    if not vals:
+        return ""
+    prom, spy = sum(vals) / len(vals), var_dia(precios, "SPY")
+    orden = sorted([t for t in tickers if ch[t] is not None], key=lambda t: ch[t])
+    mejor, peor = orden[-1], orden[0]
+    dif = None if spy is None else prom - spy
+    if dif is None:
+        frase = ""
+    elif abs(dif) < 0.001:
+        frase = "Se movió en línea con el mercado."
+    else:
+        frase = f'{"Le fue mejor" if dif > 0 else "Le fue peor"} que al S&amp;P 500 por {pct(abs(dif)).lstrip("+")} puntos.'
+    caja = lambda l, v, c: (f'<td width="33%" valign="top" style="padding:4px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#ffffff;border:1px solid {LINE};border-radius:12px"><tr><td style="padding:10px 12px">'
+                            f'<div style="font:600 12px {FONT};color:{MUT}">{l}</div><div style="font:800 18px {FONT};color:{c};margin-top:2px">{v}</div></td></tr></table></td>')
+    stats = (f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>'
+             + caja(ESC(quien) + " hoy", pct(prom), col(prom)) + caja("S&amp;P 500 hoy", pct(spy), col(spy))
+             + caja("Diferencia", (("+" if dif > 0 else "−" if dif < 0 else "") + f"{abs(dif) * 100:.2f}".replace(".", ",") + " pts") if dif is not None else "—", col(dif)) + '</tr></table>')
+    movs = (f'<div style="font:14px/1.6 {FONT};color:{SUB};margin:10px 4px 0">{frase} '
+            + (f'{"Lo que más subió" if ch[mejor] > 0 else "Lo que menos bajó"}: <b style="color:{INK}">{ESC(mejor)}</b> <span style="color:{col(ch[mejor])};font-weight:700">{pct(ch[mejor])}</span>' if len(orden) > 1 else "")
+            + (f' · {"lo que más bajó" if ch[peor] < 0 else "lo que menos subió"}: <b style="color:{INK}">{ESC(peor)}</b> <span style="color:{col(ch[peor])};font-weight:700">{pct(ch[peor])}</span>.' if len(orden) > 1 else "")
+            + '</div>')
+    # sectores donde está invertido, con la línea de la IA
+    notas = res.get("sectores") or {}
+    por_s = {}
+    for t in tickers:
+        por_s.setdefault(SECT.get(t, "Otros"), []).append(t)
+    secs = [(s2, ts) for s2, ts in sorted(por_s.items(), key=lambda x: -len(x[1])) if notas.get(s2)]
+    sec_html = "".join(f'<tr><td style="padding:8px 0;border-top:1px solid {LINE}"><div style="font:700 14px {FONT};color:{INK}">{ESC(s2)} <span style="font-weight:500;color:{MUT}">· {ESC(", ".join(ts))}</span></div>'
+                       f'<div style="font:14px/1.55 {FONT};color:{SUB};margin-top:2px">{ESC(notas[s2])}</div></td></tr>' for s2, ts in secs)
+    sec_html = f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:12px 4px 0;width:auto">{sec_html}</table>' if sec_html else ""
+    return (f'<tr><td style="padding:22px 20px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f8fc;border:1px solid {LINE};border-radius:16px"><tr><td style="padding:16px 14px">'
+            f'<div style="font:800 12px {FONT};color:{ACC};letter-spacing:.1em;text-transform:uppercase;margin:0 4px 8px">{ESC(titulo)}</div>{stats}{movs}{sec_html}'
+            f'<div style="font:12px {FONT};color:{MUT};margin:10px 4px 0">Promedio simple de la variación de hoy de cada activo.</div></td></tr></table></td></tr>')
 
 
 def armar(sub, res, news, coco_t, precios=None, mep=None):
@@ -197,8 +251,13 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
         claves_html = (f'<tr><td style="padding:4px 24px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6faf8;border:1px solid #d8efe4;border-radius:14px">'
                        f'<tr><td style="padding:14px 18px"><div style="font:800 12px {FONT};color:{ACC};letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Claves del día</div>'
                        f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{items}</table></td></tr></table></td></tr>')
-    sec_mios = (titulo_seccion("Tu cartera", "La noticia más importante de cada activo") + "".join(fila_activo(t, var_dia(precios, t), top(t)) for t in mios)) if mios else ""
-    sec_coco = (titulo_seccion("Cartera Coco", "Las posiciones abiertas de Coco") + "".join(fila_activo(t, var_dia(precios, t), top(t)) for t in coco_t)) if coco_t else ""
+    imp = res.get("impacto") or {}
+    sec_mios = (bloque_impacto("Cómo afecta a tu cartera", mios, precios, res, "Tu cartera")
+                + titulo_seccion("Tu cartera, activo por activo", "Qué pasó hoy y la noticia más importante de cada uno")
+                + "".join(fila_activo(t, var_dia(precios, t), top(t), imp.get(t)) for t in mios)) if mios else ""
+    sec_coco = (bloque_impacto("Cómo le fue a la Cartera Coco", coco_t, precios, res, "Cartera Coco")
+                + titulo_seccion("Cartera Coco, activo por activo", "Las posiciones abiertas de Coco")
+                + "".join(fila_activo(t, var_dia(precios, t), top(t), imp.get(t)) for t in coco_t)) if coco_t else ""
     merc = (news.get("mercado") or [])[:3]
     sec_merc = (titulo_seccion("Más noticias del mercado") + "".join(fila_mercado(n) for n in merc)) if merc else ""
 
