@@ -228,7 +228,7 @@
   <div class="wrap">
     <div class="page-head"><div><p class="eyebrow">Análisis técnico y fundamental</p><h1>Gráficos</h1></div></div>
     <div class="gpick">
-      <div class="gsearch"><input id="gTick" list="gList" placeholder="Buscar activo: AAPL, MELI, GGAL…" autocapitalize="characters" autocomplete="off" aria-label="Buscar activo"><button class="btn primary sm" id="gGo" type="button">Ver</button></div>
+      <div class="gsearch"><input id="gTick" list="gList" placeholder="Cualquier acción de EE. UU. o cripto: TSLA, BTC…" autocapitalize="characters" autocomplete="off" aria-label="Buscar activo"><button class="btn primary sm" id="gGo" type="button">Ver</button></div>
       <datalist id="gList"></datalist>
       <div id="gChips"></div>
     </div>
@@ -247,11 +247,13 @@
         <button class="tgl" id="gFibB" type="button" aria-pressed="false">Auto Fibonacci</button>
         <button class="tgl" id="gEllB" type="button" aria-pressed="false">Auto Elliott</button>
         <button class="tgl" id="gVol" type="button" aria-pressed="true">Volumen</button>
+        <button class="tgl" id="gTvB" type="button" aria-pressed="false">Vista TradingView</button>
       </div>
-      <div class="gchart"><div class="gleg" id="gLeg"></div><div id="tvChart"></div></div>
+      <div class="gchart" id="gchartBox"><div class="gleg" id="gLeg"></div><div id="tvChart"></div></div>
       <div class="info gnote" id="gFib" hidden></div>
       <div class="info gnote" id="gEll" hidden></div>
-      <p class="note">Velas diarias con precios en dólares de la acción en EE. UU. "Mi promedio" es tu precio promedio de compra (azul) y el de la Cartera Coco (amarillo, punteado); las flechas son tus compras y ventas. Fibonacci y Elliott se detectan solos a partir de los máximos y mínimos del período elegido: son una ayuda para analizar, no una recomendación.</p>
+      <p class="note" id="gNoteTv" hidden>Gráfico de TradingView: elegí indicadores con el botón "Indicadores" de arriba del gráfico y dibujá Fibonacci, tendencias y más con la barra de la izquierda. El promedio de compra y Elliott automático funcionan en los activos de la base de la app y en las criptos.</p>
+      <p class="note" id="gNote">Velas diarias con precios en dólares de la acción en EE. UU. "Mi promedio" es tu precio promedio de compra (azul) y el de la Cartera Coco (amarillo, punteado); las flechas son tus compras y ventas. Fibonacci y Elliott se detectan solos a partir de los máximos y mínimos del período elegido: son una ayuda para analizar, no una recomendación.</p>
     </section>
     <div id="gFund" hidden></div>
   </div>
