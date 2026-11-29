@@ -214,6 +214,9 @@ textarea { min-height: 90px; font: 13px ui-monospace, Menlo, monospace; margin-t
 .mtab td.n.s { color: var(--mut); font-weight: 500; }
 .mtab tr.grp td { padding-top: 16px; font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; border-bottom-color: var(--line-2); }
 .mtab .h { display: block; font-size: 12px; color: var(--mut); font-weight: 400; margin-top: 1px; }
+.mtab .h.why { color: var(--ink-2); font-style: italic; }
+.info { border: 1px solid rgba(76,141,255,.35); background: rgba(76,141,255,.08); border-radius: 12px; padding: 12px 14px; font-size: 14px; color: var(--ink-2); margin-bottom: 12px; line-height: 1.5; }
+.info b { color: var(--ink); }
 .mtab tbody tr:last-child td { border-bottom: 0; }
 
 /* ---------- rendimiento mensual ---------- */

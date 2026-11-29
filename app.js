@@ -293,7 +293,9 @@ function dashHTML(label) {
   </div>
   <section class="card">
     <div class="card-h"><h2>Indicadores clave</h2><span class="sub" data-k="mNote"></span></div>
+    <div class="info" data-k="mInfo" hidden></div>
     <div class="tbl-wrap"><table class="mtab" data-k="metrics"></table></div>
+    <p class="note">— = todavía no hay datos suficientes (el motivo figura debajo del nombre) · n/a = no corresponde al S&amp;P 500.</p>
   </section>
   <section class="card">
     <div class="card-h"><h2>Rendimiento mensual</h2><span class="sub">cartera (S&amp;P 500 al tocar)</span></div>
@@ -318,6 +320,7 @@ function dashHTML(label) {
       <dt>Tracking error e information ratio</dt><dd>Cuánto se aparta la cartera del S&amp;P 500, y cuánta ganancia extra da por cada unidad de esa diferencia.</dd>
       <dt>Captura alcista y bajista</dt><dd>En los días que el S&amp;P sube, qué parte de esa suba captura la cartera; en los que baja, qué parte de la baja sufre. Ideal: alcista arriba de 100 % y bajista abajo de 100 %.</dd>
       <dt>Profit factor</dt><dd>Lo ganado en las posiciones ganadoras dividido por lo perdido en las perdedoras. Arriba de 1, gana más de lo que pierde.</dd>
+      <dt>¿Por qué algunos dicen "—"?</dt><dd>Varios indicadores necesitan historia para ser confiables: los de riesgo (volatilidad, Sharpe, beta, alfa y otros) se muestran con 20 ruedas, cerca de 1 mes; el anualizado y el Calmar, con 63 ruedas, unos 3 meses. Otros dependen de que haya posiciones en pérdida o en ganancia. Cada uno explica su motivo en la tabla.</dd>
       <dt>Posiciones efectivas</dt><dd>A cuántas posiciones de igual peso equivale la cartera. Más alto = más diversificada.</dd>
     </dl>
   </details>`;
@@ -337,13 +340,15 @@ function renderDash(root, A, o) {
   const ex = has ? M.total - M.totalB : null;
   q("dif").innerHTML = has ? `<span class="delta ${ex >= 0 ? "pos" : "neg"}">${ex >= 0 ? "▲" : "▼"} ${pts(ex)} ${ex >= 0 ? "por encima" : "por debajo"} del S&amp;P</span>` : "";
 
+  const falta = (min) => Math.max(0, min - (M.n || 0));
+  const faltaTxt = (min) => `faltan ${falta(min)} ruedas`;
   const K = [
-    ["Anualizado", M.cagr != null ? pc(M.cagr) : "—", M.cagr != null ? `S&P ${pc(M.cagrB)}` : "desde 3 meses", cls(M.cagr)],
-    ["Volatilidad", pcu(M.vol), M.volB != null ? `S&P ${pcu(M.volB)}` : "desde 1 mes", ""],
-    ["Sharpe", dec(M.sharpe), M.sharpeB != null ? `S&P ${dec(M.sharpeB)}` : "desde 1 mes", ""],
+    ["Anualizado", M.cagr != null ? pc(M.cagr) : "—", M.cagr != null ? `S&P ${pc(M.cagrB)}` : has ? faltaTxt(63) : "", cls(M.cagr)],
+    ["Volatilidad", pcu(M.vol), M.volB != null ? `S&P ${pcu(M.volB)}` : has ? faltaTxt(20) : "", ""],
+    ["Sharpe", dec(M.sharpe), M.sharpeB != null ? `S&P ${dec(M.sharpeB)}` : has ? faltaTxt(20) : "", ""],
     ["Caída máxima", has ? pcu(M.mdd) : "—", has ? `S&P ${pcu(M.mddB)}` : "", M.mdd < 0 ? "neg" : ""],
-    ["Beta", dec(M.beta), M.corr != null ? `correl. ${dec(M.corr)}` : "desde 1 mes", ""],
-    ["Alfa anual", M.alpha != null ? pc(M.alpha) : "—", "vs S&P, ajustado", cls(M.alpha)],
+    ["Beta", dec(M.beta), M.corr != null ? `correl. ${dec(M.corr)}` : has ? faltaTxt(20) : "", ""],
+    ["Alfa anual", M.alpha != null ? pc(M.alpha) : "—", M.alpha != null ? "vs S&P, ajustado" : has ? faltaTxt(20) : "", cls(M.alpha)],
   ];
   q("kpis").innerHTML = K.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("");
 
@@ -394,36 +399,60 @@ function renderDash(root, A, o) {
   }
 
   // indicadores
-  q("mNote").textContent = has ? `${M.n} ruedas · ${A.pond ? "ponderado por lo invertido" : "cada compra pesa igual"}` : "";
-  const R = (l, a, b, h, ca) => `<tr><td>${esc(l)}${h ? `<span class="h">${esc(h)}</span>` : ""}</td><td class="n ${ca || ""}">${a}</td><td class="n s">${b}</td></tr>`;
+  q("mNote").textContent = has ? `${M.n} ruedas de historia · ${A.pond ? "ponderado por lo invertido" : "cada compra pesa igual"}` : "";
+  const info = q("mInfo");
+  if (!has) { info.hidden = false; info.innerHTML = "<b>Todavía no hay indicadores.</b> Aparecen solos con la primera compra y se completan a medida que pasan los días."; }
+  else if (M.n < 63) {
+    info.hidden = false;
+    info.innerHTML = `<b>¿Por qué algunos indicadores dicen "—"?</b> Hay <b>${M.n}</b> ${M.n === 1 ? "rueda" : "ruedas"} (días de mercado) de historia. ` +
+      (M.n < 20 ? `Los indicadores de riesgo (volatilidad, Sharpe, Sortino, beta, alfa, correlación, tracking error y capturas) aparecen con <b>20 ruedas</b>, más o menos 1 mes: faltan <b>${falta(20)}</b>. ` : "") +
+      `El anualizado y el Calmar aparecen con <b>63 ruedas</b>, unos 3 meses: faltan <b>${falta(63)}</b>. Con menos días esos números engañan: un par de días muy buenos o muy malos los dispararían.`;
+  } else info.hidden = true;
+
+  const NA = '<span title="No aplica: este indicador se mide contra el S&P 500">n/a</span>';
+  // [etiqueta, valor de la cartera (texto o null), S&P (texto), aclaración, clase, motivo si falta]
+  const need20 = `Falta: se calcula con 20 ruedas (≈1 mes). Faltan ${falta(20)}.`;
+  const need63 = `Falta: se calcula con 63 ruedas (≈3 meses). Faltan ${falta(63)}.`;
+  const R = (l, a, b, h, ca, why) => {
+    const miss = a == null || a === "—";
+    const hint = miss && why ? why : h;
+    return `<tr><td>${esc(l)}${hint ? `<span class="h${miss && why ? " why" : ""}">${esc(hint)}</span>` : ""}</td><td class="n ${miss ? "s" : ca || ""}">${miss ? "—" : a}</td><td class="n s">${b}</td></tr>`;
+  };
+  const v = (x, f) => (x == null || !isFinite(x) ? null : f(x));
   const G = (t) => `<tr class="grp"><td colspan="3">${esc(t)}</td></tr>`;
-  const posTxt = (x) => (x ? `${esc(x.e.t)} ${pc(x.c.r)}` : "—");
+  const posTxt = (x) => (x ? `${esc(x.e.t)} ${pc(x.c.r)}` : null);
+  const noLoss = "Todavía ninguna posición está en pérdida.", noWin = "Todavía ninguna posición está en ganancia.";
   q("metrics").innerHTML = has ? `<thead><tr><th>Indicador</th><th class="n">${esc(o.label)}</th><th class="n">S&amp;P 500</th></tr></thead><tbody>` +
     G("Rendimiento") +
-    R("Rendimiento total", pc(M.total), pc(M.totalB), "", cls(M.total)) +
-    R("Anualizado (CAGR)", pc(M.cagr), pc(M.cagrB), M.cagr == null ? "con 3 meses o más" : "", cls(M.cagr)) +
-    R("Mejor día", pc(M.best), pc(M.bestB)) + R("Peor día", pc(M.worst), pc(M.worstB)) +
-    R("Días en suba", pcu(M.pctUp), pcu(M.pctUpB)) +
+    R("Rendimiento total", v(M.total, pc), pc(M.totalB), "", cls(M.total)) +
+    R("Anualizado (CAGR)", v(M.cagr, pc), pc(M.cagrB), "", cls(M.cagr), need63) +
+    R("Mejor día", v(M.best, pc), pc(M.bestB)) + R("Peor día", v(M.worst, pc), pc(M.worstB)) +
+    R("Días en suba", v(M.pctUp, pcu), pcu(M.pctUpB)) +
     G("Riesgo") +
-    R("Volatilidad anual", pcu(M.vol), pcu(M.volB)) +
-    R("Caída máxima", pcu(M.mdd), pcu(M.mddB), "", M.mdd < 0 ? "neg" : "") +
-    R("Caída actual", pcu(M.curdd), pcu(M.curddB)) +
-    R("Ratio de Sharpe", dec(M.sharpe), dec(M.sharpeB), "tasa libre de riesgo 4 %") +
-    R("Ratio de Sortino", dec(M.sortino), dec(M.sortinoB)) +
-    R("Ratio de Calmar", dec(M.calmar), dec(M.calmarB)) +
+    R("Volatilidad anual", v(M.vol, pcu), pcu(M.volB), "", "", need20) +
+    R("Caída máxima", v(M.mdd, pcu), pcu(M.mddB), "", M.mdd < 0 ? "neg" : "") +
+    R("Caída actual", v(M.curdd, pcu), pcu(M.curddB)) +
+    R("Ratio de Sharpe", v(M.sharpe, dec), dec(M.sharpeB), "tasa libre de riesgo 4 %", "", need20) +
+    R("Ratio de Sortino", v(M.sortino, dec), dec(M.sortinoB), "", "", need20) +
+    R("Ratio de Calmar", v(M.calmar, dec), dec(M.calmarB), "", "", M.cagr == null ? need63 : "Sin caídas todavía: no hay contra qué dividir.") +
     G("Frente al S&P 500") +
-    R("Beta", dec(M.beta), "1,00") + R("Alfa anual (Jensen)", pc(M.alpha), "—", "", cls(M.alpha)) +
-    R("Correlación", dec(M.corr), "1,00") + R("Tracking error", pcu(M.te), "—") + R("Information ratio", dec(M.ir), "—") +
-    R("Captura alcista", pcu(M.upcap, 0), "100%", "días que el S&P sube") + R("Captura bajista", pcu(M.dncap, 0), "100%", "días que el S&P baja") +
+    R("Beta", v(M.beta, dec), "1,00", "", "", need20) + R("Alfa anual (Jensen)", v(M.alpha, pc), NA, "", cls(M.alpha), need20) +
+    R("Correlación", v(M.corr, dec), "1,00", "", "", need20) + R("Tracking error", v(M.te, pcu), NA, "", "", need20) +
+    R("Information ratio", v(M.ir, dec), NA, "", "", need20) +
+    R("Captura alcista", v(M.upcap, (x) => pcu(x, 0)), "100%", "días que el S&P sube", "", need20) +
+    R("Captura bajista", v(M.dncap, (x) => pcu(x, 0)), "100%", "días que el S&P baja", "", need20) +
     G("Posiciones") +
-    R("Abiertas / cerradas", `${M.nab} / ${M.nce}`, "") +
-    R("En ganancia", pcu(M.hit, 0), "") + R("Le ganan al S&P", pcu(M.beat, 0), "") +
-    R("Ganancia promedio", pc(M.avgWin), "", "", "pos") + R("Pérdida promedio", pc(M.avgLoss), "", "", M.avgLoss ? "neg" : "") +
-    R("Ganancia / pérdida promedio", dec(M.payoff), "") + R("Profit factor", dec(M.pf), "") +
-    R("Mejor posición", posTxt(M.bestPos), "") + R("Peor posición", posTxt(M.worstPos), "") +
-    R("Días promedio en cartera", M.hold != null ? String(M.hold) : "—", "") +
-    R("Mayor peso", pcu(M.maxW), "") + R("Posiciones efectivas", dec(M.effN, 1), "", "diversificación real") +
-    "</tbody>" : `<tbody><tr><td class="empty">${esc(o.emptyMsg)}</td></tr></tbody>`;
+    R("Abiertas / cerradas", `${M.nab} / ${M.nce}`, NA) +
+    R("En ganancia", v(M.hit, (x) => pcu(x, 0)), NA) + R("Le ganan al S&P", v(M.beat, (x) => pcu(x, 0)), NA) +
+    R("Ganancia promedio", v(M.avgWin, pc), NA, "", "pos", noWin) + R("Pérdida promedio", v(M.avgLoss, pc), NA, "", "neg", noLoss) +
+    R("Ganancia / pérdida promedio", v(M.payoff, dec), NA, "", "", M.avgWin == null ? noWin : noLoss) +
+    R("Profit factor", v(M.pf, dec), NA, "", "", M.avgLoss == null ? noLoss + " Sin pérdidas no hay contra qué dividir." : "") +
+    R("Mejor posición", posTxt(M.bestPos), NA) + R("Peor posición", posTxt(M.worstPos), NA) +
+    R("Días promedio en cartera", M.hold != null ? String(M.hold) : null, NA) +
+    R("Mayor peso", v(M.maxW, pcu), NA, "", "", "Sin posiciones abiertas.") +
+    R("Posiciones efectivas", v(M.effN, (x) => dec(x, 1)), NA, "diversificación real", "", "Sin posiciones abiertas.") +
+    "</tbody>" : "";
+  q("metrics").hidden = !has;
 
   // mensual
   const Y = has ? monthly(A) : {};
