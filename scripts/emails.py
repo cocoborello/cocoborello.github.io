@@ -80,77 +80,178 @@ def suscripciones():
             return out
 
 
-def nota(n, t=None):
+# ---------- diseño del email ----------
+# Tabla de 600 px, estilos en línea y fuentes de sistema: así se ve igual en Gmail, Outlook y Apple Mail.
+INK, SUB, MUT, LINE, BG, POS, NEG, ACC = "#0b1324", "#33415a", "#6b7890", "#e6ebf2", "#f2f5f9", "#0a8a5a", "#d6364f", "#0b9b65"
+FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+INDICES = [("SPY", "S&P 500"), ("QQQ", "Nasdaq 100"), ("DIA", "Dow Jones"), ("IWM", "Russell 2000"), ("EWZ", "Brasil"), ("GLD", "Oro")]
+
+
+def fecha_larga(d):
+    x = dt.date.fromisoformat(str(d)[:10])
+    return f"{DIAS[x.weekday()]} {x.day} de {MESES[x.month - 1]} de {x.year}"
+
+
+def pct(x):
+    if x is None:
+        return "—"
+    s = f"{abs(x) * 100:.2f}".replace(".", ",")
+    return ("+" if x > 0 else "−" if x < 0 else "") + s + "%"
+
+
+def col(x):
+    return POS if (x or 0) > 0 else NEG if (x or 0) < 0 else MUT
+
+
+def var_dia(precios, t):
+    """Variación del último cierre contra el anterior."""
+    a = [v for v in (precios.get("cierres", {}).get(t) or []) if v is not None]
+    return a[-1] / a[-2] - 1 if len(a) >= 2 and a[-2] else None
+
+
+def ultimo(precios, t):
+    a = [v for v in (precios.get("cierres", {}).get(t) or []) if v is not None]
+    return a[-1] if a else None
+
+
+def celda_mercado(nombre, valor, cambio):
+    return (f'<td width="50%" style="padding:6px" valign="top"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+            f'style="background:#ffffff;border:1px solid {LINE};border-radius:12px"><tr><td style="padding:12px 14px">'
+            f'<div style="font:600 12px {FONT};color:{MUT};letter-spacing:.02em">{ESC(nombre)}</div>'
+            f'<div style="font:700 17px {FONT};color:{INK};margin-top:2px">{valor}</div>'
+            f'<div style="font:700 13px {FONT};color:{col(cambio)};margin-top:2px">{pct(cambio)}</div>'
+            f'</td></tr></table></td>')
+
+
+def panel_mercado(precios, mep):
+    celdas = []
+    for t, nombre in INDICES:
+        v = ultimo(precios, t)
+        if v is None:
+            continue
+        celdas.append(celda_mercado(nombre, "US$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."), var_dia(precios, t)))
+    # dólar MEP del mismo día del cierre contra el día hábil anterior (los fines de semana repiten el valor)
+    hab = [m for m in mep if m.get("fecha", "") <= precios.get("actualizado", "9999") and dt.date.fromisoformat(m["fecha"][:10]).weekday() < 5]
+    if len(hab) >= 2:
+        a, b = hab[-2]["venta"], hab[-1]["venta"]
+        celdas.append(celda_mercado("Dólar MEP", "$ " + f"{b:,.0f}".replace(",", "."), b / a - 1 if a else None))
+    if not celdas:
+        return ""
+    filas = "".join("<tr>" + "".join(celdas[i:i + 2]) + ("<td width=\"50%\"></td>" if len(celdas[i:i + 2]) == 1 else "") + "</tr>" for i in range(0, len(celdas), 2))
+    return (f'<tr><td style="padding:22px 24px 6px"><div style="font:800 12px {FONT};color:{ACC};letter-spacing:.1em;text-transform:uppercase">El mercado hoy</div>'
+            f'<div style="font:13px {FONT};color:{MUT};margin-top:2px">Variación del último cierre · ETF en Wall Street</div></td></tr>'
+            f'<tr><td style="padding:0 18px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">{filas}</table></td></tr>')
+
+
+def titulo_seccion(txt, sub=""):
+    return (f'<tr><td style="padding:30px 24px 4px"><div style="font:800 12px {FONT};color:{ACC};letter-spacing:.1em;text-transform:uppercase">{ESC(txt)}</div>'
+            + (f'<div style="font:13px {FONT};color:{MUT};margin-top:2px">{ESC(sub)}</div>' if sub else "") + '</td></tr>')
+
+
+def fila_activo(t, cambio, n):
+    chip = (f'<span style="display:inline-block;font:800 13px {FONT};color:{INK};background:#eef7f2;border:1px solid #cfeedd;'
+            f'border-radius:8px;padding:3px 9px">{ESC(t)}</span>'
+            f'<div style="font:700 13px {FONT};color:{col(cambio)};margin-top:6px">{pct(cambio)}</div>'
+            f'<div style="font:11px {FONT};color:{MUT}">hoy</div>')
+    if n:
+        link = n.get("u") if str(n.get("u", "")).startswith("https://") else None
+        tit = ESC(n.get("ti", ""))
+        meta = " · ".join(x for x in [fdate(n["f"]) if n.get("f") else "", ESC(n.get("fu", ""))] if x)
+        cuerpo = (f'<div style="font:12px {FONT};color:{MUT}">{meta}</div>'
+                  f'<div style="font:700 16px/1.35 {FONT};color:{INK};margin:4px 0">{tit}</div>'
+                  f'<div style="font:14px/1.55 {FONT};color:{SUB}">{ESC(n.get("r", ""))}</div>'
+                  + (f'<div style="margin-top:6px"><a href="{ESC(link)}" style="font:700 13px {FONT};color:{ACC};text-decoration:none">Leer la nota →</a></div>' if link else ""))
+    else:
+        cuerpo = f'<div style="font:14px/1.5 {FONT};color:{MUT};padding-top:4px">Sin novedades relevantes en los últimos días.</div>'
+    return (f'<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-bottom:1px solid {LINE}">'
+            f'<tr><td width="78" valign="top" style="padding:16px 0">{chip}</td><td valign="top" style="padding:16px 0 16px 8px">{cuerpo}</td></tr></table></td></tr>')
+
+
+def fila_mercado(n):
     link = n.get("u") if str(n.get("u", "")).startswith("https://") else None
     tit = ESC(n.get("ti", ""))
     if link:
-        tit = f'<a href="{ESC(link)}" style="color:#0b1324;text-decoration:none">{tit}</a>'
-    chip = (f'<span style="display:inline-block;font:700 12px Arial,sans-serif;color:#0b9b65;background:#e6f7ef;'
-            f'border-radius:6px;padding:2px 8px;margin-right:6px">{ESC(t)}</span>') if t else ""
+        tit = f'<a href="{ESC(link)}" style="color:{INK};text-decoration:none">{tit}</a>'
     meta = " · ".join(x for x in [fdate(n["f"]) if n.get("f") else "", ESC(n.get("fu", ""))] if x)
-    return (f'<tr><td style="padding:12px 0;border-bottom:1px solid #e8edf4">'
-            f'<div style="font:12px Arial,sans-serif;color:#5d6b84">{chip}{meta}</div>'
-            f'<div style="font:700 16px/1.35 Arial,sans-serif;margin:6px 0 4px">{tit}</div>'
-            f'<div style="font:14px/1.5 Arial,sans-serif;color:#33415a">{ESC(n.get("r", ""))}</div></td></tr>')
+    return (f'<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-bottom:1px solid {LINE}"><tr><td style="padding:14px 0">'
+            f'<div style="font:12px {FONT};color:{MUT}">{meta}</div><div style="font:700 15px/1.35 {FONT};color:{INK};margin:4px 0">{tit}</div>'
+            f'<div style="font:14px/1.5 {FONT};color:{SUB}">{ESC(n.get("r", ""))}</div></td></tr></table></td></tr>')
 
 
-def sin_nota(t):
-    return (f'<tr><td style="padding:10px 0;border-bottom:1px solid #e8edf4;font:14px Arial,sans-serif;color:#5d6b84">'
-            f'<b style="color:#0b1324">{ESC(t)}</b> · sin novedades relevantes en los últimos días.</td></tr>')
-
-
-def seccion(titulo, filas):
-    if not filas:
-        return ""
-    return (f'<h2 style="font:800 18px Arial,sans-serif;color:#0b1324;margin:28px 0 4px">{ESC(titulo)}</h2>'
-            f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{"".join(filas)}</table>')
-
-
-def armar(sub, res, news, coco_t):
+def armar(sub, res, news, coco_t, precios=None, mep=None):
+    precios, mep = precios or {}, mep or []
     por_t = news.get("tickers", {})
+    top = lambda t: (sorted(por_t.get(t, []), key=lambda n: n.get("f", ""), reverse=True) or [None])[0]
     mios = [t for t in (sub.get("tickers") or []) if t] if sub.get("mia", True) else []
-    f_mios = []
-    for t in mios:
-        ns = sorted(por_t.get(t, []), key=lambda n: n.get("f", ""), reverse=True)
-        f_mios.append(nota(ns[0], t) if ns else sin_nota(t))
-    f_coco = []
-    for t in coco_t:
-        ns = sorted(por_t.get(t, []), key=lambda n: n.get("f", ""), reverse=True)
-        f_coco.append(nota(ns[0], t) if ns else sin_nota(t))
-    mercado = [nota(n) for n in (news.get("mercado") or [])[:3]]
-    parrafos = "".join(f'<p style="font:15px/1.6 Arial,sans-serif;color:#0b1324;margin:0 0 12px">{ESC(p)}</p>' for p in res.get("resumen", []))
-    claves = "".join(f'<li style="margin:0 0 6px">{ESC(k)}</li>' for k in res.get("claves", []))
-    claves = f'<ul style="font:14px/1.5 Arial,sans-serif;color:#33415a;padding-left:20px;margin:6px 0 0">{claves}</ul>' if claves else ""
-    cuerpo = f"""<!doctype html><html lang="es"><body style="margin:0;background:#eef2f8">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f8"><tr><td align="center" style="padding:20px 12px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#070b14;padding:20px 24px">
-  <table role="presentation" cellspacing="0" cellpadding="0"><tr>
-  <td><img src="{APP}logo-256.png" width="48" height="48" alt="" style="border-radius:50%;display:block;border:2px solid #2ee59d"></td>
-  <td style="padding-left:12px"><div style="font:800 18px Arial,sans-serif;color:#e9eef7">Coco Borello</div>
-  <div style="font:13px Arial,sans-serif;color:#8796b0">Resumen del día · {fdate(res.get("fecha", hoy_ar()))}</div></td></tr></table>
+    fecha = res.get("fecha", hoy_ar())
+    titulo = res.get("titulo", "Resumen del mercado")
+    claves = res.get("claves", [])
+    pre = ESC((titulo + " · " + " · ".join(claves[:3]))[:140])
+    parrafos = "".join(f'<p style="margin:0 0 12px;font:16px/1.65 {FONT};color:{INK}">{ESC(p)}</p>' for p in res.get("resumen", []))
+    claves_html = ""
+    if claves:
+        items = "".join(f'<tr><td width="22" valign="top" style="padding:6px 0"><div style="width:8px;height:8px;border-radius:4px;background:{ACC};margin-top:7px"></div></td>'
+                        f'<td style="padding:6px 0;font:600 15px/1.5 {FONT};color:{INK}">{ESC(k)}</td></tr>' for k in claves)
+        claves_html = (f'<tr><td style="padding:4px 24px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6faf8;border:1px solid #d8efe4;border-radius:14px">'
+                       f'<tr><td style="padding:14px 18px"><div style="font:800 12px {FONT};color:{ACC};letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Claves del día</div>'
+                       f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{items}</table></td></tr></table></td></tr>')
+    sec_mios = (titulo_seccion("Tu cartera", "La noticia más importante de cada activo") + "".join(fila_activo(t, var_dia(precios, t), top(t)) for t in mios)) if mios else ""
+    sec_coco = (titulo_seccion("Cartera Coco", "Las posiciones abiertas de Coco") + "".join(fila_activo(t, var_dia(precios, t), top(t)) for t in coco_t)) if coco_t else ""
+    merc = (news.get("mercado") or [])[:3]
+    sec_merc = (titulo_seccion("Más noticias del mercado") + "".join(fila_mercado(n) for n in merc)) if merc else ""
+
+    cuerpo = f"""<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{ESC(titulo)}</title></head>
+<body style="margin:0;padding:0;background:{BG};-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:{BG}">{pre}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:{BG}"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 2px 10px rgba(16,24,40,.06)">
+
+<tr><td style="background:#060a14;padding:0"><a href="{APP}" style="text-decoration:none"><img src="{APP}email-header.png" width="600" alt="Coco Borello · Análisis, trading y educación" style="display:block;width:100%;max-width:600px;height:auto;border:0;color:#ffffff;font:800 22px {FONT};padding:0"></a></td></tr>
+<tr><td style="background:#0b1324;padding:12px 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+  <td style="font:700 12px {FONT};color:#2ee59d;letter-spacing:.12em;text-transform:uppercase">Resumen del día</td>
+  <td align="right" style="font:13px {FONT};color:#a9b6cc">{ESC(fecha_larga(fecha))}</td></tr></table></td></tr>
+
+<tr><td style="padding:28px 24px 6px">
+  <div style="font:800 12px {FONT};color:{ACC};letter-spacing:.1em;text-transform:uppercase">Lo que pasó hoy</div>
+  <h1 style="margin:8px 0 14px;font:800 25px/1.25 {FONT};color:{INK};letter-spacing:-.01em">{ESC(titulo)}</h1>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="border-left:3px solid #2ee59d;padding:2px 0 2px 16px">{parrafos}</td></tr></table>
 </td></tr>
-<tr><td style="padding:24px">
-  <div style="font:700 12px Arial,sans-serif;color:#0b9b65;letter-spacing:.08em;text-transform:uppercase">Lo que pasó hoy en el mercado</div>
-  <h1 style="font:800 22px/1.25 Arial,sans-serif;color:#0b1324;margin:6px 0 14px">{ESC(res.get("titulo", "Resumen del mercado"))}</h1>
-  {parrafos}{claves}
-  {seccion("Noticias del mercado", mercado)}
-  {seccion("Tu cartera", f_mios)}
-  {seccion("Cartera Coco", f_coco)}
-  <p style="margin:28px 0 0"><a href="{APP}" style="display:inline-block;background:#0b9b65;color:#ffffff;font:700 15px Arial,sans-serif;text-decoration:none;padding:12px 20px;border-radius:12px">Abrir la app</a>
-  &nbsp; <a href="https://www.youtube.com/@cocoborello?sub_confirmation=1" style="font:700 14px Arial,sans-serif;color:#ff0033;text-decoration:none">YouTube @cocoborello</a></p>
+{claves_html}
+{panel_mercado(precios, mep)}
+{sec_mios}
+{sec_coco}
+{sec_merc}
+
+<tr><td style="padding:30px 24px 28px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0b1324;border-radius:16px">
+  <tr><td style="padding:22px 22px 8px"><div style="font:800 18px {FONT};color:#ffffff">Tu cartera, en vivo</div>
+  <div style="font:14px/1.5 {FONT};color:#a9b6cc;margin-top:4px">Rendimiento contra el S&amp;P 500, indicadores profesionales y la Cartera Coco, en la app.</div></td></tr>
+  <tr><td style="padding:10px 22px 22px">
+    <a href="{APP}" style="display:inline-block;background:#2ee59d;color:#04130c;font:800 15px {FONT};text-decoration:none;padding:12px 20px;border-radius:12px;margin:0 8px 8px 0">Abrir la app</a>
+    <a href="https://www.youtube.com/@cocoborello?sub_confirmation=1" style="display:inline-block;background:#ff0033;color:#ffffff;font:800 15px {FONT};text-decoration:none;padding:12px 20px;border-radius:12px;margin:0 0 8px">▶ Ver en YouTube</a>
+  </td></tr></table></td></tr>
+
+<tr><td style="background:#f7f9fc;border-top:1px solid {LINE};padding:22px 24px 26px">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+    <td width="48" valign="top"><img src="{APP}logo-256.png" width="40" height="40" alt="" style="display:block;border-radius:20px;border:2px solid #2ee59d"></td>
+    <td valign="top" style="padding-left:10px"><div style="font:800 14px {FONT};color:{INK}">Coco Borello</div>
+    <div style="font:12px {FONT};color:{MUT}">Análisis · Trading · Educación</div>
+    <div style="font:12px {FONT};margin-top:4px"><a href="{APP}" style="color:{ACC};text-decoration:none;font-weight:700">App</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/@cocoborello" style="color:{ACC};text-decoration:none;font-weight:700">YouTube</a></div></td></tr></table>
+  <p style="margin:16px 0 0;font:12px/1.55 {FONT};color:{MUT}">Resumen escrito por IA a partir de noticias del día (Bigdata.com y comunicados de las empresas) y precios de cierre (Yahoo Finance). Puede tener errores. Es información, no una recomendación de compra o venta.</p>
+  <p style="margin:10px 0 0;font:12px/1.55 {FONT};color:{MUT}">Te llega porque te suscribiste en la app de Coco Borello. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".</p>
 </td></tr>
-<tr><td style="padding:16px 24px 22px;background:#f6f8fc;font:12px/1.5 Arial,sans-serif;color:#5d6b84">
-  Resumen escrito por IA a partir de noticias del día (Bigdata.com y comunicados de las empresas). Puede tener errores. No es una recomendación de compra o venta.<br>
-  Lo recibís porque te suscribiste en la app. Para darte de baja: <a href="{APP}#news" style="color:#5d6b84">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".
-</td></tr></table></td></tr></table></body></html>"""
-    texto = (res.get("titulo", "") + "\n\n" + "\n\n".join(res.get("resumen", [])) + f"\n\nAbrí la app: {APP}\n"
-             "Para darte de baja: app → Noticias → destildá 'Recibir el resumen diario'.")
+</table></td></tr></table></body></html>"""
+    texto = (f"{titulo}\n{fecha_larga(fecha)}\n\n" + "\n\n".join(res.get("resumen", [])) + "\n\n" + "\n".join("• " + k for k in claves)
+             + f"\n\nAbrí la app: {APP}\nPara darte de baja: app → Noticias → destildá 'Recibir el resumen diario'.")
     return cuerpo, texto
 
 
 def main():
     res, news, cartera = leer("resumen.json", {}), leer("noticias.json", {}), leer("cartera.json", {})
+    precios, mep = leer("precios.json", {}), leer("mep.json", [])
     solo, forzar = os.environ.get("SOLO", "").strip().lower(), os.environ.get("FORZAR") == "1"
     if not res.get("resumen"):
         sys.exit("No hay resumen del día (data/resumen.json); no se manda nada.")
@@ -174,9 +275,9 @@ def main():
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=60) as smtp:
         smtp.login(user, pwd)
         for s in subs:
-            cuerpo, texto = armar(s, res, news, coco_t)
+            cuerpo, texto = armar(s, res, news, coco_t, precios, mep)
             m = MIMEMultipart("alternative")
-            m["Subject"] = f"Resumen del día · {res.get('titulo', 'Mercado')}"[:150]
+            m["Subject"] = f"{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
             m["From"] = formataddr(("Cartera Coco Borello", user))
             m["To"] = s["email"]
             m["List-Unsubscribe"] = f"<{APP}#news>"
