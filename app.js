@@ -474,9 +474,9 @@ function renderDash(root, A, o) {
   const maxW = Math.max(0.0001, ...GP.map((g) => g.w));
   q("nab").textContent = `${GP.length} ${GP.length === 1 ? "posición" : "posiciones"}`;
   q("pos").innerHTML = GP.length ? GP.map((g) => `<div class="prow"><div class="av">${esc(g.t.replace(/\..*/, "").slice(0, 4))}</div>
-      <div><div class="ptk">${esc(g.t)}</div><div class="pnm">${esc(g.n)}${SECT[g.t] ? " · " + esc(SECT[g.t]) : ""}</div></div>
+      <div><button type="button" class="ptk tkl" data-fund="${esc(g.t)}" title="Ver el análisis fundamental de ${esc(g.t)}">${esc(g.t)} <span class="tkl-i">›</span></button><div class="pnm">${esc(g.n)}${SECT[g.t] ? " · " + esc(SECT[g.t]) : ""}</div></div>
       <div class="pos-r ${cls(g.r)}">${pc(g.r)}<span class="pos-s">S&amp;P ${pc(g.rs)}</span></div>
-      <div class="pdet"><span>Peso <b>${pcu(g.w)}</b></span>${g.qty != null ? `<span><b>${nq(g.qty)}</b> acc.</span>` : ""}<span>${g.lots.length > 1 ? "Costo prom." : "Compra"} <b>${p2(g.avg)}</b></span><span>Hoy <b>${g.v != null ? p2(g.v) : "—"}</b></span>${g.qty != null && g.v != null ? `<span>Valor <b>${p2(g.qty * g.v)}</b></span>` : ""}<span>Desde ${fds(g.f0)} · ${days(g.f0, g.fe)} días</span></div>
+      <div class="pdet"><span>Peso <b>${pcu(g.w)}</b></span>${g.qty != null ? `<span><b>${nq(g.qty)}</b> acc.</span>` : ""}<span>${g.lots.length > 1 ? "Costo prom." : "Compra"} <b>${p2(g.avg)}</b></span><span>Hoy <b>${g.v != null ? p2(g.v) : "—"}</b></span>${g.qty != null && g.v != null ? `<span>Valor <b>${usd(g.qty * g.v)}</b></span>` : ""}<span>Desde ${fds(g.f0)} · ${days(g.f0, g.fe)} días</span></div>
       <div class="wbar"><i style="width:${(g.w / maxW) * 100}%"></i></div>${g.lots.length > 1 ? lotsHTML(g, o.lotActions) : ""}${o.groupActions ? o.groupActions(g) : ""}</div>`).join("")
     : `<div class="empty">${esc(o.emptyPos || "Sin posiciones abiertas por ahora.")}</div>`;
 
@@ -561,7 +561,7 @@ function renderDash(root, A, o) {
   };
   const v = (x, f) => (x == null || !isFinite(x) ? null : f(x));
   const G = (t) => `<tr class="grp"><td colspan="3">${esc(t)}</td></tr>`;
-  const posTxt = (x) => (x ? `${esc(x.e.t)} ${pc(x.c.r)}` : null);
+  const posTxt = (x) => (x ? `<button type="button" class="tkl" data-fund="${esc(x.e.t)}">${esc(x.e.t)}</button> ${pc(x.c.r)}` : null);
   const noLoss = "Todavía ninguna posición está en pérdida.", noWin = "Todavía ninguna posición está en ganancia.";
   q("metrics").innerHTML = has ? `<thead><tr><th>Indicador</th><th class="n">${esc(o.label)}</th><th class="n">S&amp;P 500</th></tr></thead><tbody>` +
     G("Rendimiento") +
@@ -627,13 +627,13 @@ function priceAlerts(A, S) {
   groupLots(A.ab, false).forEach((g) => {
     const s2 = S[g.t];
     if (s2 && s2.length > 1) { const [d1, p1] = s2[s2.length - 1], p0 = s2[s2.length - 2][1], ch = p1 / p0 - 1; if (Math.abs(ch) >= 0.05) out.push({ k: ch < 0 ? "neg" : "pos", ic: ch < 0 ? "▼" : "▲", t: `<b>${esc(g.t)}</b> ${ch < 0 ? "cayó" : "subió"} ${pc(ch)} en el último cierre (${fds(d1)}).` }); }
-    if (g.r != null && g.r <= -0.15) out.push({ k: "neg", ic: "!", t: `<b>${esc(g.t)}</b> está ${pc(g.r)} desde la compra.` });
+    if (g.r != null && g.r <= -0.15) out.push({ k: "neg", ic: "!", tk: g.t, t: `<b>${esc(g.t)}</b> está ${pc(g.r)} desde la compra.` });
   });
   return out;
 }
 function alertsCard(items, extraBtn) {
   if (!items.length) return "";
-  return `<section class="card alerts"><div class="card-h"><h2>Alertas</h2><span class="chip">${items.length}</span></div><ul class="al">${items.map((a) => `<li class="${a.k}"><span class="ic">${a.ic}</span><span>${a.t}</span></li>`).join("")}</ul>${extraBtn || ""}<p class="note">Avisos automáticos: movimientos de 5 % o más en un día y caídas de 15 % o más desde la compra.</p></section>`;
+  return `<section class="card alerts"><div class="card-h"><h2>Alertas</h2><span class="chip">${items.length}</span></div><ul class="al">${items.map((a) => a.tk ? `<li class="${a.k} clk"><button type="button" data-fund="${esc(a.tk)}"><span class="ic">${a.ic}</span><span>${a.t}</span><span class="al-go">Ver fundamental ›</span></button></li>` : `<li class="${a.k}"><span class="ic">${a.ic}</span><span>${a.t}</span></li>`).join("")}</ul>${extraBtn || ""}<p class="note">Avisos automáticos: movimientos de 5 % o más en un día y caídas de 15 % o más desde la compra.</p></section>`;
 }
 
 // ---------- compartir imagen ----------
@@ -674,6 +674,7 @@ async function shareImage(label, A) {
 
 // ======================= ESTADO Y DATOS =======================
 let D = null, PR = null, PRS = null, NEWS = null, RES = null, MIA = [], SNAP = {};
+const LAST = { mia: null, coco: null }; // últimos análisis, para el asistente
 function allSeries() { const s = Object.assign({}, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return s; }
 function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY && D.actualizado].filter(Boolean).sort().pop() || today(); }
 function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || ""; }
@@ -682,6 +683,7 @@ function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || ""; }
 function renderCoco() {
   if (!D) return;
   const hoy = hoyMia(), A = analyze(D.entradas || [], allSeries(), hoy), { E, ab } = A;
+  LAST.coco = A;
   const ini = D.inicio || (E.length ? D.entradas.map((e) => e.f).sort()[0] : "");
   $("upd").innerHTML = E.length
     ? `<span class="chip live" title="Se actualizan cada día hábil alrededor de las 19 h">Precios al ${fd(hoy)}</span> Desde el ${fd(ini)} · ${E.length} ${E.length === 1 ? "entrada" : "entradas"}`
@@ -768,6 +770,7 @@ function sellFIFO(t, f, qty, p) {
 
 function renderMia() {
   const S = allSeries(), hoy = hoyMia(), ents = MIA.map((m) => ({ ...m, n: nombre(m.t) })), A = analyze(ents, S, hoy);
+  LAST.mia = A;
   const nT = new Set(A.ab.map((x) => x.e.t)).size;
   $("mUpd").innerHTML = (A.E.length ? `<span class="chip live">Precios al ${fd(hoy)}</span> ${nT} ${nT === 1 ? "activo" : "activos"} en cartera · ${MIA.length} ${MIA.length === 1 ? "operación" : "operaciones"}` : "Agregá tu primera compra o importá el archivo de tu broker.");
   const nd = countDups();
@@ -986,6 +989,15 @@ function show(tab) {
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => show(b.dataset.tab)));
+// tocar un ticker (alertas, posiciones, análisis) abre su análisis fundamental
+window.__irA = (t, k = "fund") => { if (!t || !window.__graf || !window.__graf.ir) return; window.__graf.ir(t, k); show("graf"); };
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-fund],[data-graf]"); if (!b || b.closest("#gChips")) return; e.preventDefault(); window.__irA(b.dataset.fund || b.dataset.graf, b.dataset.fund ? "fund" : "tec"); });
+// datos para el asistente
+window.__datos = () => {
+  const plata = (A) => { if (!A || !A.pond) return null; let val = 0, cost = 0, real = 0; A.E.forEach((x) => { const e = x.e; if (x.c.fin) real += e.q * (e.pv - e.px); else { cost += e.q * e.px; val += e.q * (x.c.v ?? e.px); } }); return { val, cost, real }; };
+  return { logged: !!(window.__auth && window.__auth.uid), mia: LAST.mia, coco: LAST.coco, hoy: hoyMia(), res: RES, news: NEWS, sect: SECT, divon: DIVON,
+    grupos: (A) => (A ? groupLots(A.ab, false).sort((a, b) => b.w - a.w) : []), alertas: (A) => (A ? priceAlerts(A, allSeries()) : []), plata, newsFor, nombre, serie: (t) => allSeries()[t] || null, nOps: MIA.length };
+};
 // el logo lleva al inicio (Cartera Coco)
 $("brandHome").addEventListener("click", (e) => { e.preventDefault(); const d = document.querySelector("dialog[open]"); if (d) d.close(); show("coco"); if (location.hash) history.replaceState(null, "", location.pathname); });
 document.querySelector(".tabs").addEventListener("keydown", (e) => {

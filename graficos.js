@@ -1,7 +1,7 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611292231";
-import { renderFundamental } from "./fundamental.js?v=202611292231";
+import * as I from "./indicadores.js?v=202611292240";
+import { renderFundamental } from "./fundamental.js?v=202611292240";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -753,7 +753,13 @@ $("gFsX").onclick = () => pantalla(!fs);
 // redibuja cuando llegan (o cambian) las posiciones de la cuenta
 let refT = null;
 function refrescar() { clearTimeout(refT); refT = setTimeout(() => { if (listo && chart && !$("p-graf").hidden) { chips(); dibujar(); } }, 300); }
-window.__graf = { abrir, refrescar };
+// abrir un activo desde otra solapa (alertas, posiciones, asistente)
+function ir(t, k = "fund") {
+  t = String(t || "").toUpperCase().trim(); const b = baseCripto(t); if (b && !esLocal(t)) t = b;
+  st.t = t; st.tv = false; st.sub = k === "tec" ? "tec" : "fund"; st.dib = null; st.dibA = null; save();
+  document.querySelectorAll("#gSub [data-gs]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.gs === st.sub)));
+}
+window.__graf = { abrir, refrescar, ir };
 // moneda elegida: se actualizan cabecera, textos y fundamentales
 document.addEventListener("prefs", (e) => {
   if (e.detail === "tema" || !listo || $("p-graf").hidden) return;

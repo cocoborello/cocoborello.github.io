@@ -7,7 +7,7 @@ idx = raiz / "index.html"
 s = idx.read_text()
 s = re.sub(r'(href|src)="((?:estilos\.css|[a-z\-]+\.js))(?:\?v=\w+)?"', lambda m: f'{m.group(1)}="{m.group(2)}?v={V}"', s)
 idx.write_text(s)
-for f in ["graficos.js", "auth.js"]:
+for f in ["graficos.js", "auth.js", "asistente.js"]:
     p = raiz / f; t = p.read_text()
     t = re.sub(r'from "\./([a-z\-]+\.js)(?:\?v=\w+)?"', lambda m: f'from "./{m.group(1)}?v={V}"', t)
     p.write_text(t)

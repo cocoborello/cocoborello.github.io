@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611292231">
-<script src="prefs.js?v=202611292231"></script>
+<link rel="stylesheet" href="estilos.css?v=202611292240">
+<script src="prefs.js?v=202611292240"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -379,6 +379,14 @@
 
 <div id="lock" hidden><div class="lockin"><img src="logo-256.png" alt="" width="96" height="96"><h2>Cartera Coco</h2><p class="sub" id="lockTxt">Desbloqueá con tu huella o la cara para ver tu cartera.</p><button class="btn primary" id="lockGo" type="button">Desbloquear</button><button class="btn link" id="lockOut" type="button">Entrar con mi contraseña</button></div></div>
 
+<button class="as-fab" id="asFab" type="button" aria-expanded="false" aria-controls="asPanel" aria-label="Abrir el asistente"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg><span>Asistente</span></button>
+<section class="as-panel" id="asPanel" hidden role="dialog" aria-modal="false" aria-labelledby="asT">
+  <div class="as-h"><div class="as-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/></svg></div><div><b id="asT">Asistente</b><span>Tu cartera, el mercado y la app</span></div><button class="x" type="button" id="asX" aria-label="Cerrar el asistente">×</button></div>
+  <div class="as-log" id="asLog" aria-live="polite"></div>
+  <div class="as-chips" id="asChips"></div>
+  <form class="as-f" id="asForm" autocomplete="off"><input id="asIn" placeholder="Preguntá algo o escribí un ticker…" aria-label="Tu pregunta" maxlength="200"><button type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 20.5l18-8.5L3 3.5v6.6l12 1.9-12 1.9z"/></svg></button></form>
+  <p class="as-foot">Calcula todo en tu celular con los datos de la app. No es recomendación de inversión.</p>
+</section>
 <footer class="foot"><div class="wrap">
   <p>Es el registro de las operaciones de Coco para compartir con amigos, no una recomendación de compra o venta. Rendimientos pasados no garantizan resultados futuros. <a href="privacidad.html">Privacidad</a> · <a href="#" id="helpFoot">Ayuda y soporte</a>.</p>
   <details class="foot-more"><summary>Cómo se calcula y cuándo se actualiza</summary>
@@ -389,11 +397,12 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611292231"></script>
-<script type="module" src="auth.js?v=202611292231"></script>
-<script type="module" src="importar.js?v=202611292231"></script>
-<script type="module" src="soporte.js?v=202611292231"></script>
-<script type="module" src="graficos.js?v=202611292231"></script>
+<script type="module" src="app.js?v=202611292240"></script>
+<script type="module" src="auth.js?v=202611292240"></script>
+<script type="module" src="importar.js?v=202611292240"></script>
+<script type="module" src="soporte.js?v=202611292240"></script>
+<script type="module" src="asistente.js?v=202611292240"></script>
+<script type="module" src="graficos.js?v=202611292240"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

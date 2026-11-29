@@ -132,6 +132,16 @@ async function datos(t, base = "data/") {
   return cache.get(t);
 }
 
+// puntaje resumido (para el asistente)
+export async function puntaje(t, base = "data/") {
+  const f = await datos(t, base).catch(() => null);
+  if (!f) return null;
+  if (f.etf) return { etf: true, nombre: f.nombre || t };
+  const cats = evaluar(derivar(f), f.sector), ev = cats.filter((c) => c.score != null);
+  const total = ev.length ? Math.round(ev.reduce((s, c) => s + c.score, 0) / ev.length) : null;
+  return { nombre: f.nombre || t, total, texto: textoScore(total), cats: cats.map((c) => ({ t: c.t, score: c.score })) };
+}
+
 export async function renderFundamental(box, t, base = "data/", sinDatos = null) {
   box.innerHTML = `<div class="empty">Cargando los datos de ${esc(t)}…</div>`;
   const f = await datos(t, base).catch(() => null);
