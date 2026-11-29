@@ -1,0 +1,34 @@
+# Manda un email de prueba SOLO a la casilla de Coco (secreto GMAIL_USER).
+# Se dispara al cambiar data/prueba-email.txt.
+name: Email de prueba
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - data/prueba-email.txt
+  workflow_dispatch:
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests
+      - name: Mandar prueba a Coco
+        env:
+          BOT_EMAIL: ${{ secrets.BOT_EMAIL }}
+          BOT_PASS: ${{ secrets.BOT_PASS }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          SOLO: ${{ secrets.GMAIL_USER }}
+          FORZAR: "1"
+        run: |
+          for v in BOT_EMAIL BOT_PASS GMAIL_USER GMAIL_APP_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "FALTA el secreto $v"; else echo "OK $v"; fi
+          done
+          python scripts/emails.py
