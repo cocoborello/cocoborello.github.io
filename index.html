@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilos.css">
+<script src="prefs.js"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -31,7 +32,18 @@
       <img src="logo-256.png" alt="" width="40" height="40">
       <div><b>Coco Borello</b><span>Inversiones y mercados</span></div>
     </div>
-    <div class="top-act"><button class="help-btn" id="helpOpen" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 18h.01"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Ayuda</span></button>
+    <div class="top-act">
+    <button class="icon-btn" id="eyeBtn" type="button" aria-pressed="false" aria-label="Ocultar saldos" title="Ocultar saldos"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+    <div class="pref-w"><button class="pref-btn" id="prefBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="prefPop" title="Moneda, tema y saldos"><span class="pref-mon">US$</span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="pref-pop" id="prefPop" hidden role="group" aria-label="Preferencias">
+        <div class="pref-r"><span>Moneda</span><div class="pref-seg"><button type="button" data-pref="mon:usd">US$ Dólares</button><button type="button" data-pref="mon:ars">$ Pesos</button></div></div>
+        <div class="pref-r"><span>Apariencia</span><div class="pref-seg"><button type="button" data-pref="tema:light">☀ Día</button><button type="button" data-pref="tema:dark">☾ Noche</button></div></div>
+        <label class="pref-r pref-sw"><span>Ocultar saldos</span><input type="checkbox" id="prefOcultar" role="switch"><i aria-hidden="true"></i></label>
+        <p class="pref-n" id="prefMep"></p>
+        <button class="btn ghost sm pref-help" type="button" onclick="document.getElementById('prefPop').hidden=true;document.getElementById('helpOpen').click()">Ayuda y soporte</button>
+      </div>
+    </div>
+    <button class="help-btn" id="helpOpen" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 18h.01"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Ayuda</span></button>
     <a class="yt-mini" href="https://www.youtube.com/@cocoborello?sub_confirmation=1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>Suscribite</a></div>
   </div>
   <div class="wrap">
@@ -50,7 +62,7 @@
   <div class="wrap">
     <div class="page-head">
       <div>
-        <p class="eyebrow">Cartera modelo · En dólares</p>
+        <p class="eyebrow" id="cocoEye">Cartera modelo · En dólares</p>
         <h1>Cartera Coco Borello</h1>
         <p class="sub" id="upd">Cargando…</p>
       </div>

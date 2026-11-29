@@ -6,6 +6,7 @@ import { renderFundamental } from "./fundamental.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nf = (x, d = 2) => (x == null || !isFinite(x) ? "—" : Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const M = (x, d = 2) => window.money(x, d, { ocultable: false });
 const pc = (x) => (x == null || !isFinite(x) ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(Math.abs(x * 100)) + "%");
 const fd = (d) => String(d).slice(0, 10).split("-").reverse().join("/");
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* opcional */ } } };
@@ -308,8 +309,8 @@ async function dibujar() {
       });
       const cur = c[n - 1], niv = f.niveles.filter((x) => x.r <= 1).sort((a, b) => a.p - b.p);
       const abajo = niv.filter((x) => x.p <= cur).pop(), arriba = niv.find((x) => x.p > cur);
-      fibInfo.innerHTML = `<b>Auto Fibonacci</b> · ${f.alcista ? "tramo alcista" : "tramo bajista"} del ${fd(time[f.alcista ? f.li : f.hi])} (US$ ${nf(f.alcista ? f.L : f.H)}) al ${fd(time[f.alcista ? f.hi : f.li])} (US$ ${nf(f.alcista ? f.H : f.L)}). ` +
-        (abajo && arriba ? `Hoy está entre el <b>${nf(abajo.r * 100, 1)}%</b> (US$ ${nf(abajo.p)}) y el <b>${nf(arriba.r * 100, 1)}%</b> (US$ ${nf(arriba.p)}).` : "");
+      fibInfo.innerHTML = `<b>Auto Fibonacci</b> · ${f.alcista ? "tramo alcista" : "tramo bajista"} del ${fd(time[f.alcista ? f.li : f.hi])} (${M(f.alcista ? f.L : f.H)}) al ${fd(time[f.alcista ? f.hi : f.li])} (${M(f.alcista ? f.H : f.L)}). ` +
+        (abajo && arriba ? `Hoy está entre el <b>${nf(abajo.r * 100, 1)}%</b> (${M(abajo.p)}) y el <b>${nf(arriba.r * 100, 1)}%</b> (${M(arriba.p)}).` : "");
     } else fibInfo.textContent = "No hay un tramo claro para trazar Fibonacci en este período.";
   }
 
@@ -347,8 +348,8 @@ async function dibujar() {
     z.sop.forEach((x, i) => velasS.createPriceLine({ price: x.p, color: "rgba(46,229,157,.9)", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: `S${i + 1}` }));
     z.res.forEach((x, i) => velasS.createPriceLine({ price: x.p, color: "rgba(255,107,129,.9)", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: `R${i + 1}` }));
     srBox.innerHTML = `<b>Soportes y resistencias</b> · zonas donde el precio rebotó varias veces en el período. ` +
-      (z.sop.length ? `Soportes: ${z.sop.map((x, i) => `<b class="pos">S${i + 1}</b> US$ ${nf(x.p, dec)} (${x.n} ${x.n === 1 ? "toque" : "toques"})`).join(" · ")}. ` : "Sin soportes claros debajo. ") +
-      (z.res.length ? `Resistencias: ${z.res.map((x, i) => `<b class="neg">R${i + 1}</b> US$ ${nf(x.p, dec)} (${x.n} ${x.n === 1 ? "toque" : "toques"})`).join(" · ")}.` : "Sin resistencias claras arriba (zona de máximos).");
+      (z.sop.length ? `Soportes: ${z.sop.map((x, i) => `<b class="pos">S${i + 1}</b> ${M(x.p, dec)} (${x.n} ${x.n === 1 ? "toque" : "toques"})`).join(" · ")}. ` : "Sin soportes claros debajo. ") +
+      (z.res.length ? `Resistencias: ${z.res.map((x, i) => `<b class="neg">R${i + 1}</b> ${M(x.p, dec)} (${x.n} ${x.n === 1 ? "toque" : "toques"})`).join(" · ")}.` : "Sin resistencias claras arriba (zona de máximos).");
   }
   // dibujos del usuario
   const idxDe = (tt) => { const k = time.findIndex((x) => x >= tt); return k < 0 ? n - 1 : k; };
@@ -422,7 +423,7 @@ function analisis(d, raw) {
   const mu = r1.reduce((s2, x) => s2 + x, 0) / (r1.length || 1), vol = r1.length > 20 ? Math.sqrt(r1.reduce((s2, x) => s2 + (x - mu) ** 2, 0) / (r1.length - 1)) * Math.sqrt(A) : null;
   let pk = 0, mdd = 0; for (let i = Math.max(0, n - A); i < n; i++) { pk = Math.max(pk, c[i]); mdd = Math.min(mdd, c[i] / pk - 1); }
   const v3 = raw.v.slice(-63), c3 = c.slice(-63), volUsd = v3.length ? v3.reduce((s2, x, i) => s2 + x * c3[i], 0) / v3.length : null;
-  const plata = (x) => (x == null ? "—" : x >= 1e9 ? `US$ ${nf(x / 1e9, 1)} mil M` : `US$ ${nf(x / 1e6, 1)} M`);
+  const plata = (x) => window.moneyBig(x);
   $("gRend").innerHTML = `<div class="card-h"><h2>Rendimiento de ${esc(st.t)}</h2><span class="sub">sin dividendos</span></div>
     <div class="grend">${P.map(([k, v]) => `<div class="${v == null ? "" : v >= 0 ? "up" : "dn"}"><small>${k}</small><b>${pc(v)}</b></div>`).join("")}</div>
     <table class="mtab" style="margin-top:12px"><tr><td>Volatilidad anual (1 año)</td><td class="n">${vol == null ? "—" : nf(vol * 100, 1) + "%"}</td></tr>
@@ -451,8 +452,8 @@ function cabecera(raw) {
   const nom = nombreDe(st.t);
   const dec = c < 1 ? 6 : 2;
   const pos = H > L ? ((c - L) / (H - L)) * 100 : 50;
-  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span> ${favBtn()}</div><div class="gq-p">US$ ${nf(c, c < 1 ? 6 : 2)} <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span></div><div class="sub">${raw.fuente ? "Datos de " + esc(raw.fuente) + " · última vela " : "Cierre del "}${fd(raw.t[n - 1])}</div></div>
-    <div class="gq-r"><div class="lbl">Rango de 52 semanas</div><div class="r52"><span>${nf(L, dec)}</span><div class="r52b"><i style="left:${pos.toFixed(1)}%"></i></div><span>${nf(H, dec)}</span></div><div class="sub">${nf((c / H - 1) * 100, 1)}% del máximo · ${nf((c / L - 1) * 100, 1)}% sobre el mínimo</div></div></div>`;
+  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span> ${favBtn()}</div><div class="gq-p">${M(c, c < 1 ? 6 : 2)} <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>${window.PREF.enPesos() ? `<small class="gq-ars">al dólar MEP · el gráfico sigue en US$</small>` : ""}</div><div class="sub">${raw.fuente ? "Datos de " + esc(raw.fuente) + " · última vela " : "Cierre del "}${fd(raw.t[n - 1])}</div></div>
+    <div class="gq-r"><div class="lbl">Rango de 52 semanas</div><div class="r52"><span>${M(L, dec)}</span><div class="r52b"><i style="left:${pos.toFixed(1)}%"></i></div><span>${M(H, dec)}</span></div><div class="sub">${nf((c / H - 1) * 100, 1)}% del máximo · ${nf((c / L - 1) * 100, 1)}% sobre el mínimo</div></div></div>`;
   wireFav();
 }
 
@@ -621,4 +622,10 @@ $("gFsX").onclick = () => pantalla(!fs);
 let refT = null;
 function refrescar() { clearTimeout(refT); refT = setTimeout(() => { if (listo && chart && !$("p-graf").hidden) { chips(); dibujar(); } }, 300); }
 window.__graf = { abrir, refrescar };
+// moneda elegida: se actualizan cabecera, textos y fundamentales
+document.addEventListener("prefs", (e) => {
+  if (e.detail === "tema" || !listo || $("p-graf").hidden) return;
+  if (e.detail === "mep" && window.PREF.mon !== "ars") return;
+  if (st.sub === "fund") fundamental(); else if (chart) dibujar();
+});
 if (!$("p-graf").hidden) abrir();

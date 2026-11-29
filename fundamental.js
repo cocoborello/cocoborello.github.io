@@ -6,14 +6,9 @@ const nf = (x, d = 2) => (x == null || !isFinite(x) ? "—" : Number(x).toLocale
 const pct = (x, d = 1) => (x == null || !isFinite(x) ? "—" : nf(x * 100, d) + "%");
 const pcs = (x, d = 1) => (x == null || !isFinite(x) ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(Math.abs(x * 100), d) + "%");
 const veces = (x) => (x == null || !isFinite(x) ? "—" : nf(x, 1) + "x");
-function plata(x) {
-  if (x == null || !isFinite(x)) return "—";
-  const a = Math.abs(x), s = x < 0 ? "−" : "";
-  if (a >= 1e12) return `${s}US$ ${nf(a / 1e12, 2)} billones`;
-  if (a >= 1e9) return `${s}US$ ${nf(a / 1e9, 1)} mil M`;
-  if (a >= 1e6) return `${s}US$ ${nf(a / 1e6, 0)} M`;
-  return `${s}US$ ${nf(a, 0)}`;
-}
+// montos y precios en la moneda elegida (US$ o pesos al MEP)
+const plata = (x) => window.moneyBig(x);
+const M = (x, d = 2) => window.money(x, d, { ocultable: false });
 const corto = (x) => { if (x == null || !isFinite(x)) return "—"; const a = Math.abs(x), s = x < 0 ? "−" : ""; return a >= 1e9 ? `${s}${nf(a / 1e9, 1)} mil M` : a >= 1e6 ? `${s}${nf(a / 1e6, 0)} M` : `${s}${nf(a, 0)}`; };
 
 // regla: [verde si..., rojo si...] → devuelve "g" | "y" | "r" | null
@@ -170,12 +165,12 @@ export async function renderFundamental(box, t, base = "data/", sinDatos = null)
   const precio = x.precio;
   const r52 = f.max_52s && f.min_52s && precio ? ((precio - f.min_52s) / (f.max_52s - f.min_52s)) * 100 : null;
   const obj = f.objetivo_medio && precio ? `<section class="card"><div class="card-h"><h2>Precio objetivo de los analistas</h2><span class="chip">${f.analistas ? f.analistas + " analistas" : ""}</span></div>
-    <div class="vs2"><div><div class="lbl">Precio hoy</div><div class="mid">US$ ${nf(precio)}</div></div><div><div class="lbl">Objetivo promedio</div><div class="mid ${x.potencial >= 0 ? "pos" : "neg"}">US$ ${nf(f.objetivo_medio)} <span style="font-size:15px">${pcs(x.potencial)}</span></div></div></div>
-    ${f.objetivo_min && f.objetivo_max ? (() => { const lo = Math.min(f.objetivo_min, precio), hi = Math.max(f.objetivo_max, precio), p = (v) => ((v - lo) / (hi - lo || 1)) * 100; return `<div class="tgt"><div class="tgt-b"><span class="tgt-r" style="left:${p(f.objetivo_min)}%;width:${p(f.objetivo_max) - p(f.objetivo_min)}%"></span><i class="tgt-p" style="left:${p(precio)}%" title="Hoy"></i><i class="tgt-m" style="left:${p(f.objetivo_medio)}%" title="Promedio"></i></div><div class="tgt-l"><span>Mínimo US$ ${nf(f.objetivo_min)}</span><span>Máximo US$ ${nf(f.objetivo_max)}</span></div><div class="legend" style="margin-top:6px"><span><i style="background:var(--ink)"></i>Precio de hoy</span><span><i style="background:var(--accent)"></i>Objetivo promedio</span></div></div>`; })() : ""}
+    <div class="vs2"><div><div class="lbl">Precio hoy</div><div class="mid">${M(precio)}</div></div><div><div class="lbl">Objetivo promedio</div><div class="mid ${x.potencial >= 0 ? "pos" : "neg"}">${M(f.objetivo_medio)} <span style="font-size:15px">${pcs(x.potencial)}</span></div></div></div>
+    ${f.objetivo_min && f.objetivo_max ? (() => { const lo = Math.min(f.objetivo_min, precio), hi = Math.max(f.objetivo_max, precio), p = (v) => ((v - lo) / (hi - lo || 1)) * 100; return `<div class="tgt"><div class="tgt-b"><span class="tgt-r" style="left:${p(f.objetivo_min)}%;width:${p(f.objetivo_max) - p(f.objetivo_min)}%"></span><i class="tgt-p" style="left:${p(precio)}%" title="Hoy"></i><i class="tgt-m" style="left:${p(f.objetivo_medio)}%" title="Promedio"></i></div><div class="tgt-l"><span>Mínimo ${M(f.objetivo_min)}</span><span>Máximo ${M(f.objetivo_max)}</span></div><div class="legend" style="margin-top:6px"><span><i style="background:var(--ink)"></i>Precio de hoy</span><span><i style="background:var(--accent)"></i>Objetivo promedio</span></div></div>`; })() : ""}
     ${f.recomendacion ? `<p class="sub" style="margin-top:8px">Recomendación de consenso: <span class="fp ${{ strong_buy: "g", buy: "g", hold: "y", underperform: "r", sell: "r" }[f.recomendacion] || "y"}">${esc({ strong_buy: "Compra fuerte", buy: "Compra", hold: "Mantener", underperform: "Por debajo del mercado", sell: "Venta" }[f.recomendacion] || f.recomendacion)}</span></p>` : ""}</section>` : "";
 
-  const rango = r52 != null ? `<section class="card"><div class="card-h"><h2>Precio y medias</h2></div><div class="r52"><span>US$ ${nf(f.min_52s)}</span><div class="r52b"><i style="left:${Math.max(0, Math.min(100, r52)).toFixed(1)}%"></i></div><span>US$ ${nf(f.max_52s)}</span></div>
-    <p class="sub" style="margin-top:6px">Rango de 52 semanas. ${f.media_50 ? `Media de 50 días: <b class="${precio >= f.media_50 ? "pos" : "neg"}">US$ ${nf(f.media_50)}</b> (${precio >= f.media_50 ? "precio por encima" : "por debajo"}).` : ""} ${f.media_200 ? `Media de 200 días: <b class="${precio >= f.media_200 ? "pos" : "neg"}">US$ ${nf(f.media_200)}</b> (${precio >= f.media_200 ? "tendencia de fondo alcista" : "tendencia de fondo bajista"}).` : ""}</p></section>` : "";
+  const rango = r52 != null ? `<section class="card"><div class="card-h"><h2>Precio y medias</h2></div><div class="r52"><span>${M(f.min_52s)}</span><div class="r52b"><i style="left:${Math.max(0, Math.min(100, r52)).toFixed(1)}%"></i></div><span>${M(f.max_52s)}</span></div>
+    <p class="sub" style="margin-top:6px">Rango de 52 semanas. ${f.media_50 ? `Media de 50 días: <b class="${precio >= f.media_50 ? "pos" : "neg"}">${M(f.media_50)}</b> (${precio >= f.media_50 ? "precio por encima" : "por debajo"}).` : ""} ${f.media_200 ? `Media de 200 días: <b class="${precio >= f.media_200 ? "pos" : "neg"}">${M(f.media_200)}</b> (${precio >= f.media_200 ? "tendencia de fondo alcista" : "tendencia de fondo bajista"}).` : ""}</p></section>` : "";
 
   const catsHTML = cats.map((c) => `<section class="card" id="fc-${c.k}"><div class="card-h"><div><h2>${esc(c.t)}</h2><span class="sub">${esc(c.d)}</span></div><span class="fsc" style="color:${colorScore(c.score)};border-color:${colorScore(c.score)}">${c.score ?? "—"}</span></div>
     <div class="fm">${c.filas.map((r) => `<div class="fm-r"><div><b>${esc(r.l)}</b><small>${esc(r.h)}</small></div><div class="fm-v"><span class="fp ${r.c || "n"}">${r.txt}</span><small>${r.c ? ETIQ[r.c] : "Sin dato"}</small></div></div>`).join("")}</div></section>`).join("");

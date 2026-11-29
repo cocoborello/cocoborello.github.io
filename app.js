@@ -11,7 +11,8 @@ const pc = (x, d = 1) => (x == null || !isFinite(x) ? "—" : sign(x) + nfmt(x *
 const pcu = (x, d = 1) => (x == null || !isFinite(x) ? "—" : (x < 0 ? "−" : "") + nfmt(x * 100, d) + "%");
 const pts = (x) => (x == null || !isFinite(x) ? "—" : sign(x) + nfmt(x * 100, 1) + " pts");
 const dec = (x, d = 2) => (x == null || !isFinite(x) ? "—" : (x < 0 ? "−" : "") + nfmt(x, d));
-const p2 = (x) => "US$ " + Number(x).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// precios de mercado: se convierten a pesos si se elige, pero no se ocultan
+const p2 = (x) => window.money(x, 2, { ocultable: false });
 const fd = (d) => String(d).slice(0, 10).split("-").reverse().join("/");
 const fds = (d) => { const [y, m, dd] = String(d).split("-"); return `${dd}/${m}/${y.slice(2)}`; };
 const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -283,9 +284,10 @@ const setHdr = () => document.documentElement.style.setProperty("--hdr", documen
 new ResizeObserver(setHdr).observe(document.querySelector(".top"));
 const ro = new ResizeObserver((es) => es.forEach((en) => drawChart(en.target)));
 
-const nq = (x) => Number(x).toLocaleString("es-AR", { maximumFractionDigits: 4 });
-const usd = (x) => "US$ " + Number(x).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const usdS = (x) => (x > 0 ? "+" : x < 0 ? "−" : "") + "US$ " + Math.abs(x).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// cantidades y saldos: respetan "Ocultar saldos" y la moneda elegida
+const nq = (x) => (window.PREF && PREF.ocultar ? "••" : Number(x).toLocaleString("es-AR", { maximumFractionDigits: 4 }));
+const usd = (x) => window.money(x, 2);
+const usdS = (x) => window.money(x, 2, { signo: true });
 const rnd = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
 // Junta lotes del mismo activo (abiertas) o del mismo activo y misma venta (cerradas).
@@ -504,7 +506,7 @@ function renderDash(root, A, o) {
         ["Ganancia no realizada", usdS(un), cost ? pc(un / cost) : "", cls(un)], ["Ganancia realizada", usdS(real), costC ? pc(real / costC) + " sobre lo vendido" : "por ventas", cls(real)],
         ["Dividendos", usdS(divs), (o.broker || []).length ? "cobrados según tu broker" : "estimado bruto", cls(divs)],
         ["Ganancia total", usdS(tot), "con dividendos", cls(tot)]];
-      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Tu capital en dólares</h2><span class="sub">precios en EE. UU., sin comisiones</span></div><div class="kpis k6">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
+      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Tu capital en ${PREF.enPesos() ? "pesos" : "dólares"}</h2><span class="sub">${PREF.enPesos() ? "al dólar MEP de hoy" : "precios en EE. UU."}, sin comisiones</span></div><div class="kpis k6">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
     } else mon.innerHTML = `<div class="info">Para ver tu <b>capital en dólares</b> (valor de mercado, invertido y ganancia en US$) cargá la cantidad de acciones en todas tus compras, o importá el archivo de tu broker.</div>`;
   } else mon.innerHTML = "";
 
@@ -1008,6 +1010,13 @@ function load(btn) {
   }).finally(() => { if (btn) btn.disabled = false; });
 }
 $("refresh").addEventListener("click", (e) => load(e.currentTarget));
+// moneda, tema u ocultar saldos: se vuelve a dibujar todo con la nueva preferencia
+document.addEventListener("prefs", (e) => {
+  if (e.detail === "tema") { if (D) { renderCoco(); renderMia(); } return; }
+  if (e.detail === "mep" && PREF.mon !== "ars") return;
+  $("cocoEye").textContent = PREF.enPesos() ? "Cartera modelo · En pesos (dólar MEP)" : "Cartera modelo · En dólares";
+  if (D) { renderCoco(); renderMia(); }
+});
 const h = (location.hash || "").slice(1), saved = LS.get("cocoCartera.tab");
 show(TABS.includes(h) ? h : TABS.includes(saved) ? saved : "coco");
 load();
