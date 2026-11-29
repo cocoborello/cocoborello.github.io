@@ -320,6 +320,7 @@ function modo(k) {
 
 // ---------- cabecera con el precio ----------
 function cabecera(raw) {
+  setTimeout(() => { if (fs) cabeceraFs(); }, 0);
   const n = raw.c.length, c = raw.c[n - 1], ch = raw.c[n - 1] / raw.c[n - 2] - 1;
   const desde = Math.max(0, n - 252), H = Math.max(...raw.h.slice(desde)), L = Math.min(...raw.l.slice(desde));
   const nom = nombreDe(st.t);
@@ -413,5 +414,48 @@ async function abrir() {
   try { await cargarLib(); } catch (e) { $("gMsg").textContent = "No se pudo cargar el gráfico. Revisá tu conexión y volvé a abrir la solapa."; return; }
   sub(st.sub);
 }
+// ---------- pantalla completa ----------
+// Usa la pantalla completa del sistema donde se puede (Android, compu) y, si no (iPhone), ocupa toda la pantalla con CSS.
+let fs = false;
+const ICON_IN = '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>';
+const ICON_OUT = '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>';
+function cabeceraFs() {
+  const h = $("gHead").querySelector(".gq-t"), p = $("gHead").querySelector(".gq-p");
+  $("gFsH").innerHTML = `<div class="gfs-t">${h ? h.innerHTML : esc(st.t)}${p ? `<span class="gfs-p">${p.innerHTML}</span>` : ""}</div><button class="btn ghost sm" type="button" id="gFsOut"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON_OUT}</svg>Salir</button>`;
+  $("gFsOut").onclick = () => pantalla(false);
+}
+function pantalla(on, desdeAtras) {
+  if (on === fs) return;
+  fs = on;
+  const el = $("gTec");
+  el.classList.toggle("fs", on); document.body.classList.toggle("noscroll", on);
+  $("gFsB").setAttribute("aria-pressed", String(on));
+  $("gFsB").querySelector("span").textContent = on ? "Salir" : "Pantalla completa";
+  $("gFsX").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${on ? ICON_OUT : ICON_IN}</svg>`;
+  $("gFsX").setAttribute("aria-label", on ? "Salir de pantalla completa" : "Pantalla completa");
+  if (on) {
+    cabeceraFs();
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      try {
+        const pr = req.call(el, { navigationUI: "hide" });
+        if (pr && pr.then) pr.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {}); }).catch(() => {});
+      } catch (e) { /* queda la versión CSS */ }
+    }
+    history.pushState({ gfs: 1 }, "");
+    if (window.__track) window.__track("grafico-pantalla-completa");
+  } else {
+    const fe = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fe) { const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.catch) r.catch(() => {}); }
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* opcional */ }
+    if (!desdeAtras && history.state && history.state.gfs) history.back();
+  }
+}
+["fullscreenchange", "webkitfullscreenchange"].forEach((ev) => document.addEventListener(ev, () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && fs) pantalla(false); }));
+window.addEventListener("popstate", () => { if (fs) pantalla(false, true); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && fs) pantalla(false); });
+$("gFsB").onclick = () => pantalla(!fs);
+$("gFsX").onclick = () => pantalla(!fs);
+
 window.__graf = { abrir };
 if (!$("p-graf").hidden) abrir();

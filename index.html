@@ -236,9 +236,12 @@
     <nav class="subnav" id="gSub" role="tablist" aria-label="Tipo de análisis"><button type="button" role="tab" data-gs="tec" aria-selected="true">Técnico</button><button type="button" role="tab" data-gs="fund" aria-selected="false">Fundamental</button></nav>
     <div class="msg" id="gMsg" aria-live="polite"></div>
     <section id="gTec" class="card gtec">
+      <div class="gfs-h" id="gFsH"></div>
+      <div class="gbars">
       <div class="gbar">
         <div class="seg-p" id="gTf" role="group" aria-label="Velas"></div>
         <div class="seg-p" id="gRg" role="group" aria-label="Período"></div>
+        <button class="btn ghost sm gfs-b" id="gFsB" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Pantalla completa</span></button>
       </div>
       <div class="gbar gtog">
         <button class="btn primary sm" id="gIndBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 17l5-6 4 4 8-9"/></svg>Indicadores <span class="cnt" id="gIndN">0</span></button>
@@ -249,7 +252,8 @@
         <button class="tgl" id="gVol" type="button" aria-pressed="true">Volumen</button>
         <button class="tgl" id="gTvB" type="button" aria-pressed="false">Vista TradingView</button>
       </div>
-      <div class="gchart" id="gchartBox"><div class="gleg" id="gLeg"></div><div id="tvChart"></div></div>
+      </div>
+      <div class="gchart" id="gchartBox"><div class="gleg" id="gLeg"></div><button class="gfs-x" id="gFsX" type="button" aria-label="Pantalla completa" title="Pantalla completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div id="tvChart"></div></div>
       <div class="info gnote" id="gFib" hidden></div>
       <div class="info gnote" id="gEll" hidden></div>
       <p class="note" id="gNoteTv" hidden>Gráfico de TradingView: elegí indicadores con el botón "Indicadores" de arriba del gráfico y dibujá Fibonacci, tendencias y más con la barra de la izquierda. El promedio de compra y Elliott automático funcionan en los activos de la base de la app y en las criptos.</p>
