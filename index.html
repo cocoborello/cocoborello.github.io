@@ -2,557 +2,253 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cartera WhatsApp Coco Borello</title>
-<meta name="theme-color" content="#0b0b0b">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cartera Coco Borello</title>
+<meta name="description" content="La cartera de Coco Borello en vivo contra el S&P 500, tu propia cartera con métricas profesionales y noticias.">
+<meta name="theme-color" content="#070b14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Cartera Coco">
 <meta name="application-name" content="Cartera Coco">
+<meta property="og:title" content="Cartera Coco Borello">
+<meta property="og:description" content="Seguí la cartera de Coco contra el S&P 500 y armá la tuya con métricas profesionales.">
+<meta property="og:image" content="icon-512.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-/* VOICE: sobrio, de bolsillo, para leer en el grupo de WhatsApp en 10 segundos
-   IDEA: la libreta de entradas de un operador: fecha, precio, resultado; nada más
-   PICTURE: la curva de la cartera contra el S&P 500 bajo el número grande
-   COLOUR and TYPE: blanco y negro + un campo menta; Space Grotesk para cifras, Inter para texto
-   LAYOUT: barra fija con logo y 3 solapas; cada solapa una columna */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--mut:light-dark(#5f6368,#9aa0a6);--line:light-dark(#e6e6e6,#262626);--mint:#b8f5d0;--mintInk:light-dark(#0b0b0b,#b8f5d0);--field:light-dark(#b8f5d0,#0f1a14);--ok:light-dark(#0a7a3f,#6ee7a8);--bad:light-dark(#c0362c,#ff7b72);--spy:light-dark(#9aa0a6,#6b7075);--bar:light-dark(rgba(255,255,255,.92),rgba(11,11,11,.92))}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:760px;margin:0 auto}
-.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
-.hero{background:var(--field)}
-h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
-h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
-h2{font-size:22px;line-height:1.15;margin:0 0 12px}
-.sub{color:var(--mut);font-size:14px}
-.hero .sub{color:light-dark(#2d4a3a,#8fbfa3)}
-/* barra superior */
-.top{position:sticky;top:0;z-index:5;background:var(--bar);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:8px max(5vw,16px) 0}
-.brand{display:flex;align-items:center;gap:10px}
-.brand img{width:44px;height:44px;border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--mint)}
-.brand b{font-family:"Space Grotesk";font-size:17px;line-height:1.1;display:block}
-.brand span{font-size:12px;color:var(--mut)}
-.tabs{display:flex;gap:4px;margin-top:6px}
-.tab{flex:1;min-height:44px;border:0;background:none;color:var(--mut);font:600 15px Inter,sans-serif;border-bottom:3px solid transparent;cursor:pointer;padding:6px 4px}
-.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
-.tab:focus-visible{outline:3px solid var(--mint);outline-offset:-3px}
-.kpi{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;margin:18px 0 6px}
-.kpi .num{font-size:clamp(40px,10vw,64px);font-weight:700;line-height:1}
-.kpi .vs{font-size:15px}
-.kpi .vs b{font-family:"Space Grotesk";font-size:20px}
-.fig{position:relative;height:260px;margin-top:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.leg{display:flex;gap:16px;font-size:13px;margin-top:6px;flex-wrap:wrap}.leg i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
-.slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.slot{border:1.5px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center;min-height:74px;display:flex;flex-direction:column;justify-content:center}
-.slot.on{border-color:var(--ink);background:light-dark(#f6f6f6,#151515)}
-.slot b{font-family:"Space Grotesk";font-size:16px}.slot span{font-size:12px;color:var(--mut)}
-@media(max-width:480px){.slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.ent{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
-.ent:last-child{border-bottom:0}
-.ent .t{font-family:"Space Grotesk";font-weight:700;font-size:19px}
-.ent .n{color:var(--mut);font-size:14px}
-.ent .r{font-family:"Space Grotesk";font-weight:700;font-size:22px;text-align:right;white-space:nowrap}
-.ent .d{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px}
-.ent .d span{white-space:nowrap}
-.bar{grid-column:1/-1;height:8px;background:var(--line);border-radius:4px;position:relative;overflow:hidden}
-.bar i{position:absolute;top:0;bottom:0;border-radius:4px}
-.ent .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:6px}
-.ent .acts label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
-.ent .acts input{max-width:160px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.tile{border:1px solid var(--line);border-radius:12px;padding:12px}
-.tile small{display:block;color:var(--mut);font-size:13px}.tile b{font-family:"Space Grotesk";font-size:22px;white-space:nowrap}
-.pos{color:var(--ok)}.neg{color:var(--bad)}
-.steps{list-style:none;padding:0;margin:0;display:grid;gap:12px}
-.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
-.steps .k{width:44px;height:44px;border-radius:50%;background:var(--field);color:var(--mintInk);display:grid;place-items:center;font-family:"Space Grotesk";font-weight:700;font-size:18px;border:1px solid var(--line)}
-.steps p{margin:2px 0 0}.steps strong{display:block}
-.empty{color:var(--mut);font-size:15px;padding:8px 0}
-footer{font-size:13px;color:var(--mut)}
-button,input,textarea{font:inherit}
-.btn{min-height:44px;padding:10px 16px;border-radius:12px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
-.btn.ghost{background:transparent;color:var(--ink)}
-.btn.link{border:0;background:none;color:var(--ink);text-decoration:underline;padding:10px 4px;font-weight:500}
-.btn:disabled{opacity:.5}
-.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
-.toprow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
-input,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
-textarea{min-height:90px;font-family:ui-monospace,monospace;font-size:13px}
-.adm{border:2px dashed var(--line);border-radius:16px;padding:16px}
-.card{border:1px solid var(--line);border-radius:16px;padding:16px}
-.arow{padding:12px 0;border-bottom:1px solid var(--line)}.arow:last-child{border-bottom:0}
-.arow .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:end}
-.arow .acts input{max-width:160px}
-hr{border:0;border-top:1px solid var(--line);margin:0}
-.inst summary,.bk summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:10px;list-style:none}
-.inst summary::-webkit-details-marker,.bk summary::-webkit-details-marker{display:none}
-.inst summary img{width:40px;height:40px;border-radius:50%}
-.inst .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
-.inst ol{margin:6px 0 0;padding-left:20px}.inst li{margin:2px 0}
-/* noticias */
-.news{display:grid;gap:0}
-.nw{padding:14px 0;border-bottom:1px solid var(--line)}.nw:last-child{border-bottom:0}
-.nw .meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:13px;color:var(--mut)}
-.chip{font-family:"Space Grotesk";font-weight:700;font-size:13px;padding:2px 8px;border-radius:999px;background:var(--field);color:var(--mintInk);border:1px solid var(--line)}
-.nw h3{font-size:17px;line-height:1.3;margin:6px 0 4px}
-.nw h3 a{color:inherit;text-decoration:none}.nw h3 a:hover{text-decoration:underline}
-.nw p{margin:0;font-size:15px}
-.filt{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
-.filt button{min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--ink);font-weight:600;cursor:pointer}
-.filt button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-[hidden]{display:none!important}
-.authc{max-width:440px;background:var(--bg)}
-.gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0}
-.or{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--mut);font-size:13px}.or:before,.or:after{content:"";flex:1;border-top:1px solid var(--line)}
-.form1{display:grid;gap:10px}.form1 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
-.form1 .chk{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:44px}.chk input{width:20px;height:20px;min-height:0}
-.acct{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px}
-#lock{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:24px}
-.h3{font-family:"Space Grotesk",Inter,sans-serif;font-size:17px;margin:20px 0 8px}
-.imp-steps{margin:0 0 16px}
-.brk details{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:0 0 8px}
-.brk summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
-.brk ol{margin:0 0 12px;padding-left:20px}
-.drop{display:grid;gap:2px;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:16px;padding:22px 12px;margin-top:14px;cursor:pointer}
-.drop.over{border-color:var(--ink);background:var(--field)}
-.drop input{position:absolute;opacity:0;width:1px;height:1px}
-.drop:focus-within{outline:3px solid var(--mint);outline-offset:2px}
-.form select{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
-.seg{display:flex;flex-wrap:wrap;gap:8px}.seg label{display:flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;cursor:pointer}
-.opts{display:grid;gap:8px}.opt{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
-.opt:has(input:checked),.seg label:has(input:checked){border-color:var(--ink);background:light-dark(#f6f6f6,#151515)}
-.opt input,.seg input{width:18px;height:18px;min-height:0;margin:3px 0 0}
-.tag{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--field);color:var(--mintInk)}
-.prev{overflow-x:auto;margin-top:8px}.prev table{border-collapse:collapse;width:100%;font-size:14px}
-.prev th,.prev td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.prev th{color:var(--mut);font-weight:500}
-.lockin{text-align:center;display:grid;gap:12px;justify-items:center;max-width:320px}.lockin img{width:96px;height:96px;border-radius:50%}.lockin h2{margin:0}
-.yt-mini{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;background:#e62117;color:#fff;font:600 13px Inter,sans-serif;text-decoration:none;white-space:nowrap}
-.yt-mini svg{width:16px;height:16px}
-.yt{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:16px;background:light-dark(#fafafa,#121212)}
-.yt img{width:72px;height:72px;border-radius:50%}
-.yt h2{margin:0 0 2px;font-size:20px}
-.yt p{margin:0 0 10px}
-.yt .btn{background:#e62117;border-color:#e62117;color:#fff;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
-.yt .btn:focus-visible,.yt-mini:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
-</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <div class="brand"><img src="logo-256.png" alt="Logo de Coco Borello"><div><b>Coco Borello</b><span>Cartera WhatsApp</span></div><a class="yt-mini" href="https://www.youtube.com/@cocoborello?sub_confirmation=1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>Suscribite</a></div>
-  <nav class="tabs" role="tablist" aria-label="Secciones">
-    <button class="tab" role="tab" id="t-coco" aria-controls="p-coco" aria-selected="true" data-tab="coco" type="button">Cartera Coco</button>
-    <button class="tab" role="tab" id="t-mia" aria-controls="p-mia" aria-selected="false" data-tab="mia" type="button">Mi cartera</button>
-    <button class="tab" role="tab" id="t-news" aria-controls="p-news" aria-selected="false" data-tab="news" type="button">Noticias</button>
-  </nav>
-</div></header>
+<a class="skip" href="#contenido">Saltar al contenido</a>
 
-<!-- ============ SOLAPA 1: CARTERA COCO ============ -->
-<main id="p-coco" role="tabpanel" aria-labelledby="t-coco">
-<section class="band hero" id="cocoPort"><div class="wrap">
-  <h1>Cartera WhatsApp Coco Borello</h1>
-  <div class="toprow"><div class="sub" id="upd">Cargando…</div><button class="btn ghost" id="refresh" type="button">Actualizar precios</button></div>
-  <div class="sub" id="refMsg" style="font-size:13px">Los precios se actualizan una vez por día hábil, a las 19 h (hora argentina), con el cierre de Wall Street. Durante el día vas a ver el cierre del día anterior: es normal que no coincida con el precio en vivo hasta esa hora.</div>
-  <div class="kpi"><div class="num" data-k="tot">—</div><div class="vs">S&amp;P 500 en las mismas fechas: <b data-k="spy">—</b><br><span data-k="dif"></span></div></div>
-  <div class="fig"><svg data-k="chart" aria-label="Evolución de la cartera contra el S&amp;P 500"></svg></div>
-  <div class="leg"><span><i style="background:var(--ink)"></i>Cartera</span><span><i style="background:var(--spy)"></i>S&amp;P 500 (misma plata, mismas fechas)</span></div>
-</div></section>
-
-<section class="band"><div class="wrap">
-  <h2>Los 6 lugares</h2>
-  <div class="slots" id="slots"></div>
-  <p class="sub" id="slotTxt" style="margin:10px 0 0"></p>
-</div></section>
-<hr>
-<section class="band"><div class="wrap">
-  <h2>Entradas abiertas</h2>
-  <div id="abiertas"></div>
-</div></section>
-<hr>
-<section class="band"><div class="wrap">
-  <h2>Métricas</h2>
-  <div class="tiles" id="tiles"></div>
-</div></section>
-<hr>
-<section class="band" id="cerradasBox"><div class="wrap">
-  <h2>Operaciones cerradas</h2>
-  <div id="cerradas"></div>
-</div></section>
-<hr>
-<section class="band"><div class="wrap">
-  <h2>Cómo trabajo</h2>
-  <ol class="steps">
-    <li><div class="k">2</div><div><strong>Dos compras por mes</strong><p class="sub">Entro como máximo en dos empresas nuevas cada mes, de a poco y sin apuro.</p></div></li>
-    <li><div class="k">6</div><div><strong>Hasta 6 empresas a la vez</strong><p class="sub">La cartera nunca tiene más de 6 posiciones, así puedo seguir cada una de cerca.</p></div></li>
-    <li><div class="k">≠</div><div><strong>Sin concentrar en un sector</strong><p class="sub">Las empresas son de rubros distintos: si un sector se frena, no arrastra a toda la cartera.</p></div></li>
-    <li><div class="k">↻</div><div><strong>Los lugares se renuevan al vender</strong><p class="sub">Cuando vendo una, se libera su lugar y lo ocupa una entrada nueva en los meses siguientes.</p></div></li>
-    <li><div class="k">LB</div><div><strong>Todo se opera en LB Finanzas</strong><p class="sub">Todos los tickers de la cartera se encuentran en la app de LB Finanzas, que es donde opera Coco Borello.</p></div></li>
-  </ol>
-</div></section>
-<hr>
-<section class="band" id="instalar"><div class="wrap">
-  <details class="inst">
-    <summary><img src="icon-192.png" alt="">Tenela como app en tu celular</summary>
-    <p class="sub" style="margin:8px 0 0">Te queda un ícono en la pantalla de inicio y se abre directo, sin buscar el link en WhatsApp. No hace falta instalar nada de la tienda.</p>
-    <div class="cols">
-      <div><b>iPhone (Safari)</b><ol class="sub"><li>Abrí este link en <b>Safari</b> (si se abrió dentro de WhatsApp, tocá ⋯ y "Abrir en Safari").</li><li>Tocá el botón <b>Compartir</b> (cuadrado con flecha para arriba).</li><li>Elegí <b>"Agregar a pantalla de inicio"</b> y después <b>Agregar</b>.</li></ol></div>
-      <div><b>Android (Chrome)</b><ol class="sub"><li>Abrí este link en <b>Chrome</b> (desde WhatsApp: ⋮ y "Abrir en Chrome").</li><li>Tocá el menú <b>⋮</b> arriba a la derecha.</li><li>Elegí <b>"Agregar a pantalla principal"</b> o <b>"Instalar app"</b>.</li></ol></div>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <img src="logo-256.png" alt="" width="40" height="40">
+      <div><b>Coco Borello</b><span>Cartera WhatsApp</span></div>
     </div>
-  </details>
-</div></section>
-<hr>
+    <a class="yt-mini" href="https://www.youtube.com/@cocoborello?sub_confirmation=1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>Suscribite</a>
+  </div>
+  <div class="wrap">
+    <nav class="tabs" role="tablist" aria-label="Secciones">
+      <button class="tab" role="tab" id="t-coco" aria-controls="p-coco" aria-selected="true" data-tab="coco" type="button">Cartera Coco</button>
+      <button class="tab" role="tab" id="t-mia" aria-controls="p-mia" aria-selected="false" data-tab="mia" type="button">Mi cartera</button>
+      <button class="tab" role="tab" id="t-news" aria-controls="p-news" aria-selected="false" data-tab="news" type="button">Noticias</button>
+    </nav>
+  </div>
+</header>
+
+<div id="contenido">
+<!-- ================= CARTERA COCO ================= -->
+<main id="p-coco" class="panel" role="tabpanel" aria-labelledby="t-coco">
+  <div class="wrap">
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Cartera modelo · CEDEARs</p>
+        <h1>Cartera Coco Borello</h1>
+        <p class="sub" id="upd">Cargando…</p>
+      </div>
+      <button class="btn ghost sm" id="refresh" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>Actualizar</button>
+    </div>
+    <p class="note" id="refMsg">Los precios se actualizan cada día hábil después del cierre de Wall Street (alrededor de las 19 h). Durante el día ves el cierre anterior.</p>
+
+    <div class="dash" id="dCoco"></div>
+
+    <template id="cocoExtra">
+      <section class="card">
+        <div class="card-h"><h2>Los 6 lugares</h2><span class="chip" id="slotChip"></span></div>
+        <div class="slots" id="slots"></div>
+        <p class="sub" id="slotTxt"></p>
+      </section>
+    </template>
+
+    <section class="card">
+      <div class="card-h"><h2>Cómo trabajo</h2></div>
+      <ol class="steps">
+        <li><span class="k">2</span><div><b>Dos compras por mes</b><p>Entro como máximo en dos empresas nuevas cada mes, de a poco y sin apuro.</p></div></li>
+        <li><span class="k">6</span><div><b>Hasta 6 empresas a la vez</b><p>La cartera nunca tiene más de 6 posiciones, así puedo seguir cada una de cerca.</p></div></li>
+        <li><span class="k">≠</span><div><b>Sin concentrar en un sector</b><p>Las empresas son de rubros distintos: si un sector se frena, no arrastra a toda la cartera.</p></div></li>
+        <li><span class="k">↻</span><div><b>Los lugares se renuevan al vender</b><p>Cuando vendo una, se libera su lugar y lo ocupa una entrada nueva en los meses siguientes.</p></div></li>
+        <li><span class="k">LB</span><div><b>Todo se opera en LB Finanzas</b><p>Todos los tickers de la cartera se encuentran en la app de LB Finanzas, que es donde opera Coco Borello.</p></div></li>
+      </ol>
+    </section>
+
+    <details class="card fold" id="instalar">
+      <summary><img src="icon-192.png" alt="" width="36" height="36"><span>Tenela como app en tu celular</span></summary>
+      <p class="sub">Te queda un ícono en la pantalla de inicio y se abre directo, sin buscar el link en WhatsApp.</p>
+      <div class="cols2">
+        <div><b>iPhone (Safari)</b><ol class="sub"><li>Abrí el link en <b>Safari</b> (desde WhatsApp: ⋯ → "Abrir en Safari").</li><li>Tocá <b>Compartir</b> (cuadrado con flecha).</li><li>Elegí <b>"Agregar a pantalla de inicio"</b>.</li></ol></div>
+        <div><b>Android (Chrome)</b><ol class="sub"><li>Abrí el link en <b>Chrome</b> (desde WhatsApp: ⋮ → "Abrir en Chrome").</li><li>Tocá el menú <b>⋮</b>.</li><li>Elegí <b>"Instalar app"</b> o <b>"Agregar a pantalla principal"</b>.</li></ol></div>
+      </div>
+    </details>
+  </div>
 </main>
 
-<!-- ============ SOLAPA 2: MI CARTERA ============ -->
-<main id="p-mia" role="tabpanel" aria-labelledby="t-mia" hidden>
-<section class="band hero" id="miaAuth"><div class="wrap">
-  <h1>Mi cartera</h1>
-  <p class="sub" style="margin:0 0 16px">Armá tu propia cartera, aparte de la de Coco, con las mismas métricas. Entrá con tu cuenta y queda guardada aunque cambies de celular. Solo la ves vos.</p>
-  <div class="card authc">
-    <div id="authOff" class="sub" hidden>Mi cartera se activa en unos días. Mientras tanto podés ver la cartera de Coco y las noticias.</div>
-    <div id="authBox">
-      <button class="btn gbtn" id="gIn" type="button"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</button>
-      <div class="or"><span>o con tu email</span></div>
-      <form id="eForm" class="form1" novalidate>
-        <label id="nameL" hidden>Nombre de usuario<input id="eName" autocomplete="nickname" maxlength="40"></label>
-        <label>Email<input id="eMail" type="email" autocomplete="email" required></label>
-        <label>Contraseña<input id="ePass" type="password" autocomplete="current-password" minlength="6" required></label>
-        <label class="chk"><input type="checkbox" id="keep" checked> Mantener la sesión abierta</label>
-        <button class="btn" id="eGo" type="submit">Entrar</button>
-      </form>
-      <div class="toprow" style="margin-top:6px"><button class="btn link" id="eMode" type="button">¿No tenés cuenta? Creala</button><button class="btn link" id="eForgot" type="button">Olvidé mi contraseña</button></div>
-      <div class="sub" id="aMsg2" aria-live="polite" style="margin-top:6px"></div>
-      <p class="sub" style="font-size:12px;margin:10px 0 0">Al entrar aceptás la <a href="privacidad.html" style="color:inherit">política de privacidad</a>.</p>
+<!-- ================= MI CARTERA ================= -->
+<main id="p-mia" class="panel" role="tabpanel" aria-labelledby="t-mia" hidden>
+  <div class="wrap">
+    <section id="miaAuth" class="auth">
+      <div class="auth-intro">
+        <p class="eyebrow">Privada · solo la ves vos</p>
+        <h1>Mi cartera</h1>
+        <p class="sub">Armá tu propia cartera, aparte de la de Coco, con los mismos indicadores profesionales. Cargala a mano o importá el archivo de tu broker. Queda guardada en tu cuenta aunque cambies de celular.</p>
+        <ul class="bul">
+          <li>Rendimiento contra el S&amp;P 500, Sharpe, beta, caída máxima y más</li>
+          <li>Importación de Balanz, Cocos, IOL, Bull Market y otros</li>
+          <li>Entrás con Google o email, y después con tu huella</li>
+        </ul>
+      </div>
+      <div class="card authc">
+        <div id="authOff" class="sub" hidden>Mi cartera se activa en unos días. Mientras tanto podés ver la cartera de Coco y las noticias.</div>
+        <div id="authBox">
+          <button class="btn gbtn" id="gIn" type="button"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</button>
+          <div class="or"><span>o con tu email</span></div>
+          <form id="eForm" class="form1" novalidate>
+            <label id="nameL" hidden>Nombre de usuario<input id="eName" autocomplete="nickname" maxlength="40"></label>
+            <label>Email<input id="eMail" type="email" autocomplete="email" required></label>
+            <label>Contraseña<input id="ePass" type="password" autocomplete="current-password" minlength="6" required></label>
+            <label class="chk"><input type="checkbox" id="keep" checked> Mantener la sesión abierta</label>
+            <button class="btn primary" id="eGo" type="submit">Entrar</button>
+          </form>
+          <div class="row-links"><button class="btn link" id="eMode" type="button">¿No tenés cuenta? Creala</button><button class="btn link" id="eForgot" type="button">Olvidé mi contraseña</button></div>
+          <div class="msg" id="aMsg2" aria-live="polite"></div>
+          <p class="fine">Al entrar aceptás la <a href="privacidad.html">política de privacidad</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="miaApp" hidden>
+      <div class="acct"><span>Entraste como <b id="whoName"></b></span><span class="row-links"><button class="btn link" id="bioBtn" type="button" hidden></button><button class="btn link" id="outBtn" type="button">Salir</button></span></div>
+      <div class="msg" id="bioMsg" aria-live="polite"></div>
+
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Privada · solo la ves vos</p>
+          <h1>Mi cartera</h1>
+          <p class="sub" id="mUpd"></p>
+        </div>
+      </div>
+
+      <div class="dash" id="dMia"></div>
+
+      <section class="card" id="addCard">
+        <div class="card-h"><h2>Agregar una compra</h2></div>
+        <div class="form">
+          <label>Ticker<input id="mT" list="tickList" placeholder="AAPL" autocapitalize="characters" autocomplete="off"></label>
+          <label>Fecha de compra<input id="mF" type="date"></label>
+          <label>Precio por acción en US$<input id="mP" inputmode="decimal" placeholder="190,50"></label>
+          <label>Cantidad de acciones <span class="opt-l">(opcional)</span><input id="mQ" inputmode="decimal" placeholder="10"></label>
+        </div>
+        <datalist id="tickList"></datalist>
+        <div class="row-btns"><button class="btn primary" id="mAdd" type="button">Agregar</button><button class="btn ghost" id="mUse" type="button">Usar el cierre de ese día</button></div>
+        <div class="msg" id="mMsg" aria-live="polite"></div>
+        <p class="note">Precio de la acción en EE. UU. en dólares, no el del CEDEAR en pesos. Si compraste CEDEARs, tocá "Usar el cierre de ese día" o importá el archivo de tu broker. Con la cantidad cargada en todas tus compras, el rendimiento se pondera por lo invertido; si no, cada compra pesa lo mismo.</p>
+      </section>
+
+      <section class="card" id="impSec">
+        <div class="card-h"><h2>Importar desde mi broker</h2></div>
+        <p class="sub">Subí el archivo de movimientos u operaciones de tu broker (Balanz, Cocos Capital, InvertirOnline, Bull Market u otro) y se cargan solas tus compras y ventas. Sirve con <b>.csv</b> y <b>Excel (.xlsx o .xls)</b>. El archivo se lee en tu celular: no se sube a ningún lado.</p>
+        <ol class="steps compact">
+          <li><span class="k">1</span><div><b>Descargá el archivo de tu broker</b><p>Desde la web del broker, buscá Movimientos u Operaciones, elegí desde cuándo y exportá a Excel o CSV.</p></div></li>
+          <li><span class="k">2</span><div><b>Subilo acá</b><p>La app reconoce sola las columnas. Si alguna no la reconoce, la elegís vos.</p></div></li>
+          <li><span class="k">3</span><div><b>Elegí cómo pasar los CEDEARs a dólares</b><p>Precio en EE. UU. del día, o lo que pagaste en dólares MEP.</p></div></li>
+          <li><span class="k">4</span><div><b>Revisá y confirmá</b><p>Te muestra qué se va a cargar antes de guardar.</p></div></li>
+        </ol>
+        <div class="brk">
+          <details><summary>Balanz</summary><ol class="sub"><li>Entrá a Balanz desde la web (balanz.com → Ingresar).</li><li>Andá a <b>Reportes → Movimientos</b> (o <b>Mi cuenta → Movimientos</b>).</li><li>Elegí el período y tocá <b>Exportar / Descargar en Excel</b>.</li><li>Las compras y ventas figuran como <i>Boleto … COMPRA / VENTA</i>: la app las reconoce y saltea depósitos, dividendos y cauciones.</li></ol></details>
+          <details><summary>Cocos Capital</summary><ol class="sub"><li>Entrá a Cocos desde la web (app.cocos.capital).</li><li>Andá a <b>Movimientos</b> (o <b>Actividad</b>).</li><li>Filtrá las fechas y buscá el botón de <b>descarga / exportar</b>. Si no te deja, pedí el detalle a soporte o usá la planilla modelo.</li></ol></details>
+          <details><summary>InvertirOnline (IOL)</summary><ol class="sub"><li>Entrá a invertironline.com.</li><li>Andá a <b>Mi cuenta → Movimientos</b> (u <b>Operaciones</b>).</li><li>Elegí el rango y tocá <b>Exportar a Excel</b>.</li></ol></details>
+          <details><summary>Bull Market</summary><ol class="sub"><li>Entrá a bullmarketbrokers.com.</li><li>Andá a <b>Cuenta → Movimientos</b> (o <b>Boletos</b>).</li><li>Elegí las fechas y descargá en <b>Excel o CSV</b>.</li></ol></details>
+          <details><summary>Otro broker o planilla propia</summary><ol class="sub"><li>Sirve cualquier archivo con fecha, especie/ticker, tipo (compra/venta), cantidad y precio.</li><li>Si no tenés uno, bajá la <a href="#" id="tplDl">planilla modelo (CSV)</a>, completala y subila.</li></ol></details>
+          <p class="note">Los menús de cada broker cambian seguido: si no lo encontrás, buscá "movimientos", "operaciones" o "boletos".</p>
+        </div>
+
+        <label class="drop" id="drop"><input type="file" id="impFile" accept=".csv,.txt,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>Elegí el archivo</b> o arrastralo acá</span><span class="sub" id="impName">CSV o Excel</span></label>
+        <div class="msg" id="impMsg" aria-live="polite"></div>
+
+        <div id="impStep2" hidden>
+          <h3>Columnas del archivo</h3>
+          <p class="sub">Revisá que cada dato apunte a la columna correcta.</p>
+          <div class="form" id="impMap"></div>
+          <h3>Moneda de los precios</h3>
+          <div class="seg" role="radiogroup" id="impCur">
+            <label><input type="radio" name="cur" value="auto" checked> Detectar sola</label>
+            <label><input type="radio" name="cur" value="ARS"> Pesos</label>
+            <label><input type="radio" name="cur" value="USD"> Dólares</label>
+          </div>
+          <h3>Cómo pasar los CEDEARs a dólares</h3>
+          <div class="opts" role="radiogroup" id="impMode">
+            <label class="opt"><input type="radio" name="mode" value="us" checked><span><b>Precio de la acción en EE. UU. ese día</b> <span class="tag">Recomendado</span><br><span class="sub">Tu precio de compra es el cierre en Wall Street del día que compraste. Mide cuánto rindió la empresa, igual que la cartera de Coco, sin que el dólar ni la brecha del CEDEAR muevan los números.</span></span></label>
+            <label class="opt"><input type="radio" name="mode" value="mep"><span><b>Lo que pagaste en dólares MEP</b><br><span class="sub">Precio en pesos × ratio del CEDEAR ÷ dólar MEP de ese día. Es tu ganancia real en dólares MEP. Hoy se valúa con el precio en EE. UU., así que puede diferir un 1–3 % del valor del CEDEAR.</span></span></label>
+          </div>
+          <div class="msg" id="impMepMsg"></div>
+          <h3>Vista previa</h3>
+          <div id="impSum" class="sub"></div>
+          <div id="impPrev" class="tbl-wrap"></div>
+          <div class="row-btns"><button class="btn primary" id="impAdd" type="button" disabled>Agregar a mi cartera</button><button class="btn ghost" id="impRep" type="button" disabled>Reemplazar mi cartera</button><button class="btn link" id="impCancel" type="button">Cancelar</button></div>
+          <div class="msg" id="impDone" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <details class="card fold">
+        <summary><span>Traer mi cartera de la versión anterior</span></summary>
+        <p class="sub">Si armaste tu cartera en la versión anterior (la de claude.ai): allá tocá "Copiar mi código", pegalo acá y tocá Restaurar. Ojo: reemplaza lo que tengas cargado.</p>
+        <div class="row-btns"><button class="btn ghost" id="bkCopy" type="button">Copiar mi código</button></div>
+        <textarea id="bkTxt" placeholder="Pegá acá tu código para restaurar"></textarea>
+        <div class="row-btns"><button class="btn ghost" id="bkRest" type="button">Restaurar</button></div>
+        <div class="msg" id="bkMsg" aria-live="polite"></div>
+      </details>
     </div>
   </div>
-</div></section>
-<div id="miaApp" hidden>
-<section class="band" style="padding-top:12px;padding-bottom:12px"><div class="wrap">
-  <div class="acct"><span class="sub">Entraste como <b id="whoName"></b></span><span class="toprow"><button class="btn link" id="bioBtn" type="button" hidden></button><button class="btn link" id="outBtn" type="button">Salir</button></span></div>
-  <div class="sub" id="bioMsg" aria-live="polite"></div>
-</div></section>
-<section class="band hero" id="miaPort"><div class="wrap">
-  <h1>Mi cartera</h1>
-  <div class="sub" id="mUpd">Tu cartera privada, aparte de la de Coco. Se guarda en tu cuenta y solo la ves vos.</div>
-  <div class="kpi"><div class="num" data-k="tot">—</div><div class="vs">S&amp;P 500 en las mismas fechas: <b data-k="spy">—</b><br><span data-k="dif"></span></div></div>
-  <div class="fig"><svg data-k="chart" aria-label="Evolución de tu cartera contra el S&amp;P 500"></svg></div>
-  <div class="leg"><span><i style="background:var(--ink)"></i>Mi cartera</span><span><i style="background:var(--spy)"></i>S&amp;P 500 (misma plata, mismas fechas)</span></div>
-</div></section>
+</main>
 
-<section class="band"><div class="wrap">
-  <h2>Agregar una compra</h2>
-  <div class="form">
-    <label>Ticker<input id="mT" list="tickList" placeholder="AAPL" autocapitalize="characters" autocomplete="off"></label>
-    <label>Fecha de compra<input id="mF" type="date"></label>
-    <label>Precio de compra en US$<input id="mP" inputmode="decimal" placeholder="190,50"></label>
-    <label>Cantidad de acciones (opcional)<input id="mQ" inputmode="decimal" placeholder="10"></label>
-  </div>
-  <datalist id="tickList"></datalist>
-  <div class="toprow" style="margin-top:12px"><button class="btn" id="mAdd" type="button">Agregar</button><button class="btn link" id="mUse" type="button">Usar el cierre de ese día</button></div>
-  <div class="sub" id="mMsg" style="margin-top:8px" aria-live="polite"></div>
-  <p class="sub" style="margin:10px 0 0">Precio de la acción en EE. UU. en dólares (no el del CEDEAR en pesos; si compraste CEDEARs, tocá "Usar el cierre de ese día" o importá el archivo de tu broker abajo). Si cargás la cantidad en todas tus compras, el rendimiento se pondera por lo que invertiste en cada una; si no, cada compra pesa lo mismo, como en la cartera de Coco. Si tu activo no aparece en la lista, pedile a Coco que lo sume.</p>
-</div></section>
-<hr>
-<section class="band" id="impSec"><div class="wrap">
-  <h2>Importar desde mi broker</h2>
-  <p class="sub" style="margin:-4px 0 12px">Subí el archivo de movimientos u operaciones de tu broker (Balanz, Cocos Capital, InvertirOnline, Bull Market u otro) y se cargan solas tus compras y ventas. Sirve con archivos <b>.csv</b> y <b>Excel (.xlsx o .xls)</b>. El archivo se lee en tu celular: no se sube a ningún lado, solo se guardan las operaciones en tu cuenta.</p>
-
-  <ol class="steps imp-steps">
-    <li><div class="k">1</div><div><strong>Descargá el archivo de tu broker</strong><p class="sub">Desde la web del broker (en la compu o en el navegador del celular), buscá Movimientos u Operaciones, elegí desde cuándo y exportá a Excel o CSV. Abajo tenés la guía de cada uno.</p></div></li>
-    <li><div class="k">2</div><div><strong>Subilo acá</strong><p class="sub">La app reconoce sola las columnas de fecha, especie, operación, cantidad, precio y moneda. Si alguna no la reconoce, la elegís vos.</p></div></li>
-    <li><div class="k">3</div><div><strong>Elegí cómo pasar los CEDEARs a dólares</strong><p class="sub">Si compraste en pesos, elegís si querés medir la acción en EE. UU. o lo que pagaste en dólares MEP.</p></div></li>
-    <li><div class="k">4</div><div><strong>Revisá y confirmá</strong><p class="sub">Te muestra qué se va a cargar antes de guardar nada.</p></div></li>
-  </ol>
-
-  <div class="brk">
-    <details><summary>Balanz</summary><ol class="sub"><li>Entrá a Balanz desde la web (balanz.com → Ingresar).</li><li>Andá a <b>Reportes → Movimientos</b> (en algunas versiones está en <b>Mi cuenta → Movimientos</b>).</li><li>Elegí el período (por ejemplo, desde que empezaste a invertir) y tocá <b>Exportar / Descargar en Excel</b>. Te baja un archivo tipo <i>movimientos.xlsx</i>.</li><li>Las compras y ventas figuran como <i>Boleto … COMPRA / VENTA</i>: la app las reconoce y saltea depósitos, dividendos y cauciones.</li></ol></details>
-    <details><summary>Cocos Capital</summary><ol class="sub"><li>Entrá a Cocos desde la web (app.cocos.capital).</li><li>Andá a <b>Movimientos</b> (o <b>Actividad</b>).</li><li>Filtrá las fechas y buscá el botón de <b>descarga / exportar</b>. Si no te deja exportar, pedile el detalle de operaciones a soporte o usá la planilla modelo de abajo.</li></ol></details>
-    <details><summary>InvertirOnline (IOL)</summary><ol class="sub"><li>Entrá a invertironline.com.</li><li>Andá a <b>Mi cuenta → Movimientos</b> (o <b>Operaciones</b>).</li><li>Elegí el rango de fechas y tocá <b>Exportar a Excel</b>.</li></ol></details>
-    <details><summary>Bull Market</summary><ol class="sub"><li>Entrá a bullmarketbrokers.com.</li><li>Andá a <b>Cuenta → Movimientos</b> (o <b>Boletos</b>).</li><li>Elegí las fechas y descargá el archivo en <b>Excel o CSV</b>.</li></ol></details>
-    <details><summary>Otro broker o planilla propia</summary><ol class="sub"><li>Cualquier archivo con columnas de fecha, especie/ticker, tipo de operación (compra/venta), cantidad y precio sirve.</li><li>Si no tenés uno, descargá la <a href="#" id="tplDl">planilla modelo (CSV)</a>, completala en Excel o Google Sheets y subila.</li></ol></details>
-    <p class="sub" style="font-size:13px;margin:8px 0 0">Los nombres de los menús cambian seguido entre versiones de cada broker: si no lo encontrás, buscá "movimientos", "operaciones" o "boletos".</p>
-  </div>
-
-  <label class="drop" id="drop"><input type="file" id="impFile" accept=".csv,.txt,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><span><b>Elegí el archivo</b> o arrastralo acá</span><span class="sub" id="impName">CSV o Excel</span></label>
-  <div class="sub" id="impMsg" aria-live="polite" style="margin-top:8px"></div>
-
-  <div id="impStep2" hidden>
-    <h3 class="h3">Columnas del archivo</h3>
-    <p class="sub" style="margin:-4px 0 8px">Revisá que cada dato apunte a la columna correcta.</p>
-    <div class="form" id="impMap"></div>
-
-    <h3 class="h3">Moneda de los precios</h3>
-    <div class="seg" role="radiogroup" id="impCur">
-      <label><input type="radio" name="cur" value="auto" checked> Detectar sola</label>
-      <label><input type="radio" name="cur" value="ARS"> Pesos</label>
-      <label><input type="radio" name="cur" value="USD"> Dólares</label>
+<!-- ================= NOTICIAS ================= -->
+<main id="p-news" class="panel" role="tabpanel" aria-labelledby="t-news" hidden>
+  <div class="wrap">
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Resumen en español</p>
+        <h1>Noticias</h1>
+        <p class="sub" id="nUpd">Cargando…</p>
+      </div>
     </div>
-
-    <h3 class="h3">Cómo pasar los CEDEARs a dólares</h3>
-    <div class="opts" role="radiogroup" id="impMode">
-      <label class="opt"><input type="radio" name="mode" value="us" checked><span><b>Precio de la acción en EE. UU. ese día</b> <span class="tag">Recomendado</span><br><span class="sub">Tu precio de compra es el cierre de la acción en Wall Street del día que compraste. Mide cuánto rindió la empresa, igual que la cartera de Coco, sin que el dólar ni la brecha del CEDEAR muevan los números. No necesita saber el ratio ni el dólar de ese día.</span></span></label>
-      <label class="opt"><input type="radio" name="mode" value="mep"><span><b>Lo que pagaste en dólares MEP</b><br><span class="sub">Toma el precio en pesos que pagaste, lo multiplica por el ratio del CEDEAR y lo divide por el dólar MEP de ese día. Es tu ganancia real en dólares MEP. Hoy se valúa con el precio en EE. UU., así que puede diferir un 1–3 % del valor del CEDEAR por la brecha entre el MEP y el contado con liquidación.</span></span></label>
+    <div class="filt" role="group" aria-label="Filtrar noticias">
+      <button type="button" data-f="todas" aria-pressed="true">Todas</button>
+      <button type="button" data-f="coco" aria-pressed="false">Cartera Coco</button>
+      <button type="button" data-f="mia" aria-pressed="false">Mi cartera</button>
+      <button type="button" data-f="mercado" aria-pressed="false">Mercado</button>
     </div>
-    <div class="sub" id="impMepMsg" style="margin-top:6px"></div>
-
-    <h3 class="h3">Vista previa</h3>
-    <div id="impSum" class="sub"></div>
-    <div id="impPrev" class="prev"></div>
-    <div class="toprow" style="margin-top:12px"><button class="btn" id="impAdd" type="button" disabled>Agregar a mi cartera</button><button class="btn ghost" id="impRep" type="button" disabled>Reemplazar mi cartera</button><button class="btn link" id="impCancel" type="button">Cancelar</button></div>
-    <div class="sub" id="impDone" aria-live="polite" style="margin-top:8px"></div>
+    <section class="card" id="nCocoBox"><div class="card-h"><h2>De la cartera de Coco</h2></div><div class="news" id="nCoco"></div></section>
+    <section class="card" id="nMiaBox"><div class="card-h"><h2>De mi cartera</h2></div><div class="news" id="nMia"></div></section>
+    <section class="card" id="nMerBox"><div class="card-h"><h2>Mercado</h2></div><div class="news" id="nMer"></div></section>
   </div>
-</div></section>
-<hr>
-<section class="band"><div class="wrap">
-  <h2>Mis posiciones abiertas</h2>
-  <div id="mAb"></div>
-</div></section>
-<hr>
-<section class="band"><div class="wrap">
-  <h2>Métricas</h2>
-  <div class="tiles" id="mTiles"></div>
-</div></section>
-<hr>
-<section class="band" id="mCeBox" hidden><div class="wrap">
-  <h2>Mis operaciones cerradas</h2>
-  <div id="mCe"></div>
-</div></section>
-<hr>
-<section class="band"><div class="wrap">
-  <details class="bk card">
-    <summary>Traer mi cartera de la versión anterior</summary>
-    <p class="sub" style="margin:4px 0 10px">Tu cartera ya queda guardada en tu cuenta. Este código sirve para traer la cartera que armaste en la versión anterior de la app (la de claude.ai): copiá el código allá con "Copiar mi código", pegalo acá y tocá Restaurar. Ojo: reemplaza lo que tengas cargado.</p>
-    <div class="toprow"><button class="btn ghost" id="bkCopy" type="button">Copiar mi código</button></div>
-    <textarea id="bkTxt" placeholder="Pegá acá tu código para restaurar" style="margin-top:10px"></textarea>
-    <div class="toprow" style="margin-top:8px"><button class="btn ghost" id="bkRest" type="button">Restaurar</button></div>
-    <div class="sub" id="bkMsg" style="margin-top:8px" aria-live="polite"></div>
-  </details>
-</div></section>
+</main>
 </div>
-</main>
 
-<!-- ============ SOLAPA 3: NOTICIAS ============ -->
-<main id="p-news" role="tabpanel" aria-labelledby="t-news" hidden>
-<section class="band hero"><div class="wrap">
-  <h1>Noticias</h1>
-  <div class="sub" id="nUpd">Cargando…</div>
-  <div class="filt" role="group" aria-label="Filtrar noticias" style="margin-top:14px">
-    <button type="button" data-f="todas" aria-pressed="true">Todas</button>
-    <button type="button" data-f="coco" aria-pressed="false">Cartera Coco</button>
-    <button type="button" data-f="mia" aria-pressed="false">Mi cartera</button>
-    <button type="button" data-f="mercado" aria-pressed="false">Mercado</button>
-  </div>
-</div></section>
-<section class="band" id="nCocoBox"><div class="wrap">
-  <h2>De la cartera de Coco</h2>
-  <div class="news" id="nCoco"></div>
-</div></section>
-<hr>
-<section class="band" id="nMiaBox"><div class="wrap">
-  <h2>De mi cartera</h2>
-  <div class="news" id="nMia"></div>
-</div></section>
-<hr>
-<section class="band" id="nMerBox"><div class="wrap">
-  <h2>Mercado</h2>
-  <div class="news" id="nMer"></div>
-</div></section>
-</main>
-
-<section class="band" style="padding-bottom:0"><div class="wrap">
-  <div class="yt">
-    <img src="logo-256.png" alt="">
+<div class="wrap">
+  <section class="yt">
+    <img src="logo-256.png" alt="" width="64" height="64">
     <div>
       <h2>Seguime en YouTube</h2>
-      <p class="sub">Análisis, trading y educación: ahí explico cada compra y venta de esta cartera. Suscribite al canal y activá la campanita para no perderte ningún video.</p>
-      <a class="btn" href="https://www.youtube.com/@cocoborello?sub_confirmation=1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>Suscribirme al canal</a>
+      <p>Análisis, trading y educación: ahí explico cada compra y venta de esta cartera. Suscribite y activá la campanita.</p>
+      <a class="btn yt-btn" href="https://www.youtube.com/@cocoborello?sub_confirmation=1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>Suscribirme al canal</a>
     </div>
-  </div>
-</div></section>
-<div id="lock" hidden><div class="lockin"><img src="logo-256.png" alt=""><h2>Cartera Coco</h2><p class="sub" id="lockTxt">Desbloqueá con tu huella o la cara para ver tu cartera.</p><button class="btn" id="lockGo" type="button">Desbloquear</button><button class="btn link" id="lockOut" type="button">Entrar con mi contraseña</button></div></div>
-<footer class="band"><div class="wrap">
-  <p style="margin:0 0 6px"><b>Cuándo se actualiza:</b> de lunes a viernes a las 19 h (hora argentina), después del cierre de Wall Street. Antes de esa hora vas a ver los precios del cierre anterior; las compras y ventas nuevas de Coco también aparecen a esa hora, o antes si Coco las publica en el momento. Las noticias se renuevan a la misma hora.</p>
-  <p style="margin:0 0 6px">Precios de cierre de la acción en EE. UU., en dólares, sin dividendos ni comisiones. Cada compra pesa lo mismo en la cuenta, y el S&amp;P 500 se mide con la misma plata entrando y saliendo en las mismas fechas. Noticias resumidas en español a partir de <a href="https://bigdata.com" style="color:inherit">Bigdata.com</a> y comunicados de las empresas.</p>
-  <p style="margin:0">Es el registro de las operaciones de Coco para compartir con amigos, no una recomendación de compra o venta. <a href="privacidad.html" style="color:inherit">Privacidad</a>.</p>
+  </section>
+</div>
+
+<div id="lock" hidden><div class="lockin"><img src="logo-256.png" alt="" width="96" height="96"><h2>Cartera Coco</h2><p class="sub" id="lockTxt">Desbloqueá con tu huella o la cara para ver tu cartera.</p><button class="btn primary" id="lockGo" type="button">Desbloquear</button><button class="btn link" id="lockOut" type="button">Entrar con mi contraseña</button></div></div>
+
+<footer class="foot"><div class="wrap">
+  <p><b>Cuándo se actualiza:</b> de lunes a viernes después del cierre de Wall Street. Antes de esa hora ves los precios del cierre anterior. Las compras y ventas de Coco y las noticias se suman a las 19 h.</p>
+  <p><b>Cómo se calcula:</b> rendimiento ponderado en el tiempo (como los fondos), con precios de cierre en EE. UU. en dólares, sin dividendos ni comisiones. El S&amp;P 500 se mide con la misma plata entrando y saliendo en las mismas fechas. Tasa libre de riesgo para Sharpe y alfa: 4 % anual. Precios: Yahoo Finance. Noticias: <a href="https://bigdata.com">Bigdata.com</a> y comunicados de las empresas.</p>
+  <p>Es el registro de las operaciones de Coco para compartir con amigos, no una recomendación de compra o venta. Rendimientos pasados no garantizan resultados futuros. <a href="privacidad.html">Privacidad</a>.</p>
 </div></footer>
 
-<script type="module">
-{
-const $=id=>document.getElementById(id);
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pc=x=>x==null||isNaN(x)?'—':(x>0?'+':x<0?'−':'')+Math.abs(x*100).toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
-const p2=x=>'US$ '+Number(x).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
-const fd=d=>String(d).slice(0,10).split('-').reverse().join('/');
-const cls=x=>x>0?'pos':x<0?'neg':'';
-const days=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
-const num=x=>{x=String(x).trim();return x.includes(',')?parseFloat(x.replace(/\./g,'').replace(',','.')):parseFloat(x)};
-const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
-const MAX=6;
-
-/* ---------- motor común: una cartera = entradas + series de precios ---------- */
-function makeAt(series){return (t,d)=>{const s=series[t];if(!s||!s.length||s[0][0]>d)return null;let lo=0,hi=s.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(s[m][0]<=d)lo=m;else hi=m-1}return s[lo][1]}}
-function analyze(entradas,series,hoy){const at=makeAt(series);
-  const calc=e=>{const fin=e.pv!=null,fe=fin?e.fv:hoy,v=fin?e.pv:at(e.t,fe),s0=at('SPY',e.f),s1=at('SPY',fe);return {fin,fe,v,r:v!=null?v/e.px-1:null,rs:s0&&s1?s1/s0-1:null}};
-  const E=entradas.map(e=>({e,c:calc(e)}));let C=[];
-  // Si todas las entradas traen cantidad (q), se pondera por lo invertido; si no, cada compra pesa lo mismo.
-  const pond=entradas.length>0&&entradas.every(e=>e.q>0),W=e=>pond?e.q*e.px:1;
-  if(entradas.length&&series.SPY){const f0=entradas.map(e=>e.f).sort()[0];
-    C=series.SPY.filter(([d])=>d>=f0&&d<=hoy).map(([d])=>{let n=0,a=0,b=0;
-      entradas.forEach(e=>{if(e.f>d)return;const end=e.pv!=null&&e.fv<=d;const p=end?e.pv:(at(e.t,d)??e.px),s0=at('SPY',e.f),s=end?at('SPY',e.fv):at('SPY',d);if(!s0||!s)return;const w=W(e);n+=w;a+=w*p/e.px;b+=w*s/s0});
-      return n?{d,c:a/n-1,s:b/n-1}:null}).filter(Boolean)}
-  return {E,ab:E.filter(x=>!x.c.fin),ce:E.filter(x=>x.c.fin),C,L:C[C.length-1],pond}}
-
-function draw(svg,P,emptyMsg){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
-  if(P.length<2){svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6">${esc(emptyMsg)}</text>`;return}
-  const sm=W<520,m={t:12,r:sm?58:62,b:24,l:sm?6:40},v=P.flatMap(p=>[p.c,p.s]);let lo=Math.min(0,...v),hi=Math.max(0,...v);const pad=Math.max(.01,(hi-lo)*.1);lo-=pad;hi+=pad;
-  const x=i=>m.l+i/(P.length-1)*(W-m.l-m.r),y=val=>m.t+(hi-val)/(hi-lo)*(H-m.t-m.b);
-  let g='';const raw=(hi-lo)/4,mag=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw);
-  if(!sm)for(let t=Math.ceil(lo/st)*st;t<=hi+1e-9;t+=st){const tv=Math.abs(t)<st/1e6?0:t;g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(tv)}" y2="${y(tv)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(tv)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${Math.round(tv*100)}%</text>`}
-  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--mut)" stroke-dasharray="3 4"/>`;
-  const k=Math.max(1,Math.ceil(P.length/(sm?3:5)));P.forEach((p,i)=>{if((P.length-1-i)%k===0)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mut)">${fd(p.d).slice(0,5)}</text>`});
-  const ln=(key,col,w)=>`<polyline points="${P.map((p,i)=>x(i).toFixed(1)+','+y(p[key]).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
-  g+=ln('s','var(--spy)',2)+ln('c','var(--ink)',3);
-  const L=P[P.length-1],close=Math.abs(y(L.c)-y(L.s))<16,lab=(val,col,other)=>{const off=close?(val<other?9:-9):0;return `<circle cx="${x(P.length-1)}" cy="${y(val)}" r="4" fill="${col}"/><text x="${x(P.length-1)+8}" y="${y(val)+4+off}" font-size="12" font-weight="600" fill="${col}">${pc(val)}</text>`};
-  g+=lab(L.s,'var(--spy)',L.c)+lab(L.c,'var(--ink)',L.s);
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g}
-
-function entHTML(e,c,extra){const r=c.r,rs=c.rs,w=Math.min(100,Math.abs(r||0)*200);
-  return `<div class="ent"><div><div class="t">${esc(e.t)}</div><div class="n">${esc(e.n||'')}</div></div><div class="r ${cls(r)}">${pc(r)}</div>
-  <div class="d"><span>${e.q>0?`${Number(e.q).toLocaleString('es-AR',{maximumFractionDigits:4})} × `:''}Compra <b>${fd(e.f)}</b> a <b>${p2(e.px)}</b></span>${c.fin?`<span>Venta <b>${fd(e.fv)}</b> a <b>${p2(e.pv)}</b></span>`:`<span>Hoy <b>${c.v!=null?p2(c.v):'—'}</b></span>`}<span>S&amp;P mismo período <b>${pc(rs)}</b></span><span>${days(e.f,c.fe)} días</span></div>
-  <div class="bar"><i style="${r>=0?'left:50%':'right:50%'};width:${w/2}%;background:${r>=0?'var(--ok)':'var(--bad)'}"></i><i style="left:50%;width:1px;background:var(--mut)"></i></div>${extra||''}</div>`}
-
-function tilesHTML(A,label){const {E,C,L}=A;
-  const rs=E.map(x=>x.c.r).filter(r=>r!=null),best=E.filter(x=>x.c.r!=null).sort((a,b)=>b.c.r-a.c.r);
-  let pk=-1e9,dd=0;C.forEach(p=>{const v=1+p.c;pk=Math.max(pk,v);dd=Math.min(dd,v/pk-1)});
-  let pks=-1e9,dds=0;C.forEach(p=>{const v=1+p.s;pks=Math.max(pks,v);dds=Math.min(dds,v/pks-1)});
-  const gan=E.filter(x=>x.c.r>0).length,vsS=E.filter(x=>x.c.r!=null&&x.c.rs!=null&&x.c.r>x.c.rs).length,prom=E.length?Math.round(E.reduce((a,x)=>a+days(x.e.f,x.c.fe),0)/E.length):null,avg=rs.length?rs.reduce((a,b)=>a+b,0)/rs.length:null;
-  const T=[['Rendimiento de '+label,L?pc(L.c):'—',L?cls(L.c):''],['S&P 500 mismas fechas',L?pc(L.s):'—',L?cls(L.s):''],
-    ['En ganancia',E.length?`${gan} de ${E.length}`:'—',''],['Le ganan al S&P',E.length?`${vsS} de ${E.length}`:'—',''],
-    ['Mejor entrada',best.length?`${best[0].e.t} ${pc(best[0].c.r)}`:'—',best.length?cls(best[0].c.r):''],['Peor entrada',best.length?`${best[best.length-1].e.t} ${pc(best[best.length-1].c.r)}`:'—',best.length?cls(best[best.length-1].c.r):''],
-    ['Caída máxima de '+label,C.length?pc(dd):'—',dd<0?'neg':''],['Caída máxima del S&P',C.length?pc(dds):'—',dds<0?'neg':''],
-    ['Promedio por entrada',avg!=null?pc(avg):'—',avg!=null?cls(avg):''],['Días promedio en cartera',prom!=null?String(prom):'—','']];
-  return T.map(([l,v,c])=>`<div class="tile"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b></div>`).join('')+(A.pond?'<p class="sub" style="grid-column:1/-1;margin:0">Rendimiento ponderado por lo invertido en cada compra.</p>':'')}
-
-function heroKPI(root,A,emptyMsg){const q=k=>root.querySelector(`[data-k="${k}"]`),L=A.L;
-  q('tot').textContent=L?pc(L.c):'—';q('spy').textContent=L?pc(L.s):'—';
-  q('dif').innerHTML=L?`<span class="${cls(L.c-L.s)}" style="font-weight:600">${L.c>=L.s?'Le gana al S&amp;P por ':'Abajo del S&amp;P por '}${Math.abs((L.c-L.s)*100).toLocaleString('es-AR',{maximumFractionDigits:1})} puntos</span>`:'';
-  root._curve=A.C;root._empty=emptyMsg;draw(q('chart'),A.C,emptyMsg)}
-const ro=new ResizeObserver(es=>es.forEach(en=>{const r=en.target.closest('section');if(r&&r._curve)draw(en.target.querySelector('svg'),r._curve,r._empty)}));
-document.querySelectorAll('.fig').forEach(f=>ro.observe(f));
-
-/* ---------- estado ---------- */
-let D=null,PR=null,PRS=null,NEWS=null,MIA=[];
-/* Mi cartera vive en Firestore: users/<uid>/posiciones/<id>. SNAP = último estado leído del servidor. */
-let SNAP={};
-function saveMia(){const A=window.__auth;if(!A||!A.uid)return false;const cur={};MIA.forEach(m=>{const o={t:m.t,f:m.f,px:m.px};if(m.q>0)o.q=m.q;if(m.pv!=null){o.fv=m.fv;o.pv=m.pv}cur[m.id]=o});
-  for(const id in cur)if(JSON.stringify(cur[id])!==JSON.stringify(SNAP[id]))A.put(id,cur[id]).catch(e=>{$('mMsg').textContent='No se pudo guardar: '+(e.code||e.message)});
-  for(const id in SNAP)if(!cur[id])A.del(id).catch(e=>{$('mMsg').textContent='No se pudo borrar: '+(e.code||e.message)});
-  SNAP=JSON.parse(JSON.stringify(cur));return true}
-window.__mia={series:()=>allSeries(),list:()=>MIA,hoy:()=>hoyMia(),nombre:t=>nombre(t),logged:()=>!!(window.__auth&&window.__auth.uid),
-  apply(entries,replace){if(replace)MIA=[];MIA.push(...entries);const ok=saveMia();renderMia();renderNews();return ok}};
-window.__setMia=(docs)=>{SNAP={};MIA=docs.map(d=>{SNAP[d.id]=d.data;return {id:d.id,...d.data}});renderMia();renderNews()};
-
-/* ---------- solapa Coco ---------- */
-function renderCoco(){if(!D)return;const hoyC=hoyMia();const A=analyze(D.entradas,allSeries(),hoyC),{E,ab,ce}=A;
-  $('upd').textContent=E.length?`Comenzó el ${fd(D.inicio||D.entradas.map(e=>e.f).sort()[0])} · actualizado al ${fd(hoyC)} · ${E.length} ${E.length===1?'entrada':'entradas'}`:`La cartera comienza el ${fd(D.inicio)}. Las primeras entradas aparecen acá.`;
-  heroKPI($('cocoPort'),A,'El gráfico arranca con la primera entrada, desde el 1 de diciembre.');
-  $('slots').innerHTML=Array.from({length:MAX},(_,i)=>{const x=ab[i];return x?`<div class="slot on"><b>${esc(x.e.t)}</b><span class="${cls(x.c.r)}">${pc(x.c.r)}</span></div>`:`<div class="slot"><b style="color:var(--mut)">Libre</b><span>lugar ${i+1}</span></div>`}).join('');
-  $('slotTxt').textContent=`${ab.length} de ${MAX} lugares ocupados. Se suman hasta 2 entradas por mes, y cada venta libera un lugar.`;
-  $('abiertas').innerHTML=ab.length?ab.sort((a,b)=>a.e.f<b.e.f?1:-1).map(x=>entHTML(x.e,x.c)).join(''):'<div class="empty">Sin posiciones abiertas por ahora.</div>';
-  $('cerradasBox').hidden=!ce.length;$('cerradas').innerHTML=ce.sort((a,b)=>a.e.fv<b.e.fv?1:-1).map(x=>entHTML(x.e,x.c)).join('');
-  $('tiles').innerHTML=tilesHTML(A,'la cartera')}
-
-/* ---------- solapa Mi cartera ---------- */
-function allSeries(){const s=Object.assign({},PRS||{});if(D&&D.series)for(const k in D.series)if(!s[k]||s[k][s[k].length-1][0]<D.series[k][D.series[k].length-1][0])s[k]=D.series[k];return s}
-function hoyMia(){return [PR&&PR.actualizado,D&&D.actualizado].filter(Boolean).sort().pop()||today()}
-function nombre(t){return (PR&&PR.nombres&&PR.nombres[t])||''}
-function renderMia(){const S=allSeries(),hoy=hoyMia(),ents=MIA.map(m=>({...m,n:nombre(m.t)})),A=analyze(ents,S,hoy),{E,ab,ce}=A;
-  $('mUpd').textContent=(E.length?`${ab.length} abiertas · ${ce.length} cerradas · precios al ${fd(hoy)}. `:'')+'Tu cartera privada, aparte de la de Coco. Se guarda en tu cuenta y solo la ves vos.';
-  heroKPI($('miaPort'),A,E.length?'Falta un día de precios para armar el gráfico.':'Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.');
-  const sellUI=id=>`<div class="acts"><label>Fecha de venta<input type="date" data-vf="${esc(id)}" max="${today()}"></label><label>Precio de venta US$<input inputmode="decimal" data-vp="${esc(id)}" placeholder="US$"></label><button class="btn ghost" data-sell="${esc(id)}" type="button">Cerrar</button><button class="btn link" data-del="${esc(id)}" type="button">Borrar</button></div>`;
-  const delUI=id=>`<div class="acts"><button class="btn link" data-reopen="${esc(id)}" type="button">Reabrir</button><button class="btn link" data-del="${esc(id)}" type="button">Borrar</button></div>`;
-  $('mAb').innerHTML=ab.length?ab.sort((a,b)=>a.e.f<b.e.f?1:-1).map(x=>entHTML(x.e,x.c,sellUI(x.e.id))).join(''):'<div class="empty">Todavía no agregaste compras.</div>';
-  $('mCeBox').hidden=!ce.length;$('mCe').innerHTML=ce.sort((a,b)=>a.e.fv<b.e.fv?1:-1).map(x=>entHTML(x.e,x.c,delUI(x.e.id))).join('');
-  $('mTiles').innerHTML=tilesHTML(A,'mi cartera');
-  document.querySelectorAll('#p-mia [data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='¿Seguro? Tocá de nuevo';setTimeout(()=>{b.dataset.armed='';b.textContent='Borrar'},4000);return}
-    MIA=MIA.filter(m=>m.id!==b.dataset.del);saveMia();renderMia();renderNews()});
-  document.querySelectorAll('#p-mia [data-reopen]').forEach(b=>b.onclick=()=>{const m=MIA.find(m=>m.id===b.dataset.reopen);if(m){delete m.fv;delete m.pv;saveMia();renderMia();renderNews()}});
-  document.querySelectorAll('#p-mia [data-sell]').forEach(b=>b.onclick=()=>{const id=b.dataset.sell,m=MIA.find(m=>m.id===id),fi=document.querySelector(`[data-vf="${CSS.escape(id)}"]`),pi=document.querySelector(`[data-vp="${CSS.escape(id)}"]`);
-    let f=fi.value,p=num(pi.value);if(!f){f=today();}
-    if(!(p>0)){const c=makeAt(allSeries())(m.t,f);if(c){pi.value=String(c).replace('.',',');p=c}}
-    if(!(p>0)){$('mMsg').textContent='Para cerrar, poné el precio de venta.';return}
-    if(f<m.f){$('mMsg').textContent='La venta no puede ser antes de la compra.';return}
-    m.fv=f;m.pv=p;saveMia();renderMia();renderNews()})}
-
-function fillDatalist(){const S=allSeries(),ks=Object.keys(S).filter(k=>k!=='SPY'||true).sort();
-  $('tickList').innerHTML=ks.map(k=>`<option value="${esc(k)}">${esc(nombre(k))}</option>`).join('');
-  if(PR&&PR.fechas&&PR.fechas.length){$('mF').min=PR.fechas[0]}$('mF').max=today()}
-function precioDe(t,f){return makeAt(allSeries())(t,f)}
-$('mF').value=today();
-$('mUse').onclick=()=>{const t=$('mT').value.trim().toUpperCase(),f=$('mF').value;if(!t||!f){$('mMsg').textContent='Elegí ticker y fecha primero.';return}
-  const c=precioDe(t,f);if(c==null){$('mMsg').textContent=allSeries()[t]?'No hay cierre para esa fecha.':`Todavía no tenemos precios de ${t}. Pedile a Coco que lo sume a la lista.`;return}
-  $('mP').value=String(c).replace('.',',');$('mMsg').textContent=`Cierre de ${t} al ${fd(f)}: ${p2(c)}.`};
-$('mAdd').onclick=()=>{const t=$('mT').value.trim().toUpperCase().replace(/[^A-Z0-9.]/g,''),f=$('mF').value,p=num($('mP').value),S=allSeries();
-  if(!t||!f||!(p>0)){$('mMsg').textContent='Completá ticker, fecha y precio.';return}
-  if(f>today()){$('mMsg').textContent='La fecha no puede ser futura.';return}
-  if(!S[t]){$('mMsg').textContent=PR?`Todavía no tenemos precios de ${t}. Pedile a Coco que lo sume a la lista; mientras tanto no se puede seguir.`:'Los precios para tu cartera todavía se están cargando. Probá en un rato.';return}
-  if(!S.SPY||S.SPY[0][0]>f){$('mMsg').textContent=`Por ahora se pueden cargar compras desde el ${fd(S.SPY?S.SPY[0][0]:'2025-01-02')}.`;return}
-  const q=num($('mQ').value);MIA.push({id:t+'-'+f+'-'+Date.now().toString(36),t,f,px:p,...(q>0?{q}:{})});
-  if(!saveMia()){$('mMsg').textContent='Entrá con tu cuenta para guardar.'}else{$('mMsg').textContent=`Listo: ${t} agregada.`}
-  $('mT').value='';$('mP').value='';$('mQ').value='';renderMia();renderNews()};
-$('bkCopy').onclick=async()=>{const code='CC1:'+btoa(unescape(encodeURIComponent(JSON.stringify(MIA))));$('bkTxt').value=code;
-  try{await navigator.clipboard.writeText(code);$('bkMsg').textContent='Código copiado. Guardalo en un lugar seguro.'}catch(e){$('bkTxt').select();$('bkMsg').textContent='Copiá el código que aparece en el recuadro.'}};
-$('bkRest').onclick=()=>{try{const s=$('bkTxt').value.trim();if(!s.startsWith('CC1:'))throw 0;const arr=JSON.parse(decodeURIComponent(escape(atob(s.slice(4)))));
-    if(!Array.isArray(arr))throw 0;const ok=arr.filter(m=>m&&typeof m.t==='string'&&/^\d{4}-\d\d-\d\d$/.test(m.f)&&m.px>0).map(m=>({id:String(m.id||m.t+'-'+m.f),t:m.t.slice(0,12),f:m.f,px:+m.px,...(m.q>0?{q:+m.q}:{}),...(m.pv>0&&/^\d{4}-\d\d-\d\d$/.test(m.fv)?{fv:m.fv,pv:+m.pv}:{})}));
-    MIA=ok;saveMia();renderMia();renderNews();$('bkMsg').textContent=`Restaurada: ${ok.length} ${ok.length===1?'operación':'operaciones'}.`}catch(e){$('bkMsg').textContent='Ese código no sirve. Revisá que esté completo.'}};
-
-/* ---------- solapa Noticias ---------- */
-let FILT='todas';
-function newsHTML(list,emptyMsg){if(!list.length)return `<div class="empty">${esc(emptyMsg)}</div>`;
-  return list.map(n=>{const u=/^https:\/\//.test(n.u||'')?n.u:null;return `<article class="nw"><div class="meta">${n.t?`<span class="chip">${esc(n.t)}</span>`:''}<span>${esc(fd(n.f||''))}</span>${n.fu?`<span>· ${esc(n.fu)}</span>`:''}</div>
-  <h3>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>`:esc(n.ti)}</h3>${n.r?`<p class="sub">${esc(n.r)}</p>`:''}</article>`}).join('')}
-function newsFor(ts){if(!NEWS||!NEWS.tickers)return [];const seen=new Set();return [...new Set(ts)].flatMap(t=>(NEWS.tickers[t]||[]).map(n=>({...n,t}))).filter(n=>{const k=n.ti+'|'+n.f;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>(a.f<b.f?1:-1)).slice(0,30)}
-function renderNews(){
-  $('nUpd').textContent=NEWS?`Resumen en español de lo último sobre cada empresa · actualizado ${fd(NEWS.actualizado)}`:'Las noticias se renuevan cada día hábil a las 19 h. Si recién se activó esta sección, aparecen con la próxima actualización.';
-  const tc=D?D.entradas.filter(e=>e.pv==null).map(e=>e.t):[],tm=MIA.filter(m=>m.pv==null).map(m=>m.t);
-  $('nCoco').innerHTML=newsHTML(newsFor(tc),tc.length?'Sin noticias nuevas de estas empresas.':'Las noticias aparecen cuando Coco tenga posiciones abiertas (desde el 1/12).');
-  $('nMia').innerHTML=newsHTML(newsFor(tm),tm.length?'Sin noticias nuevas de tus empresas en los últimos días.':'Agregá compras en "Mi cartera" y acá ves las noticias de tus empresas.');
-  $('nMer').innerHTML=newsHTML(NEWS&&NEWS.mercado?NEWS.mercado.slice(0,12):[],'Todavía no hay noticias del mercado.');
-  $('nCocoBox').hidden=!(FILT==='todas'||FILT==='coco');$('nMiaBox').hidden=!(FILT==='todas'||FILT==='mia');$('nMerBox').hidden=!(FILT==='todas'||FILT==='mercado')}
-document.querySelectorAll('.filt button').forEach(b=>b.onclick=()=>{FILT=b.dataset.f;document.querySelectorAll('.filt button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderNews()});
-
-/* ---------- solapas ---------- */
-function show(tab){['coco','mia','news'].forEach(k=>{$('p-'+k).hidden=k!==tab;$('t-'+k).setAttribute('aria-selected',String(k===tab))});LS.set('cocoCartera.tab',tab);
-  if(tab==='coco')renderCoco();if(tab==='mia')renderMia();if(tab==='news')renderNews();window.scrollTo(0,0)}
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));
-document.querySelector('.tabs').addEventListener('keydown',e=>{const t=[...document.querySelectorAll('.tab')],i=t.indexOf(document.activeElement);if(i<0)return;
-  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const j=(i+(e.key==='ArrowRight'?1:-1)+t.length)%t.length;t[j].focus();show(t[j].dataset.tab)}});
-
-/* ---------- carga de datos ---------- */
-const getJSON=f=>fetch(f+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
-function load(btn){if(btn){btn.disabled=true;$('refMsg').textContent='Buscando los últimos precios…'}
-  const prev=hoyMia();
-  return Promise.allSettled([getJSON('data/cartera.json'),getJSON('data/precios.json'),getJSON('data/noticias.json')]).then(([c,p,n])=>{
-    if(c.status==='fulfilled')D=c.value;else if(!D)$('upd').textContent='No se pudieron cargar los datos. Probá de nuevo.';
-    if(p.status==='fulfilled'&&p.value&&p.value.fechas){PR=p.value;PRS={};const F=PR.fechas;for(const t in PR.cierres){const a=PR.cierres[t],s=[];for(let i=0;i<F.length;i++)if(a[i]!=null)s.push([F[i],a[i]]);PRS[t]=s}}
-    if(n.status==='fulfilled')NEWS=n.value;
-    fillDatalist();renderCoco();renderMia();renderNews();
-    if(btn&&D)$('refMsg').textContent=hoyMia()!==prev?`Listo: precios al cierre del ${fd(hoyMia())}.`:`Ya tenés lo último: precios al cierre del ${fd(hoyMia())}. Se actualizan cada día hábil a las 19 h.`})
-  .finally(()=>{if(btn)btn.disabled=false})}
-$('refresh').addEventListener('click',e=>load(e.currentTarget));
-const h=(location.hash||'').slice(1),saved=LS.get('cocoCartera.tab');show(['coco','mia','news'].includes(h)?h:['coco','mia','news'].includes(saved)?saved:'coco');
-load();
-}
-</script>
-
+<script type="module" src="app.js"></script>
 <script type="module" src="auth.js"></script>
 <script type="module" src="importar.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
