@@ -585,3 +585,7 @@ a.brand:active img { transform: scale(.94); }
 .pref-btn .pref-mon { display: none; }
 @media (max-width: 430px) { .brand > div { display: none; } .top-act { gap: 6px; } }
 @media (max-width: 350px) { .yt-mini { padding: 6px 10px; font-size: 12px; } }
+/* encabezado prolijo en celulares */
+.top-in { min-height: 56px; }
+.brand img { flex: none; }
+@media (max-width: 430px) { .yt-mini { padding: 6px 11px; } .top-act { flex: none; } }

@@ -1,0 +1,14 @@
+"""Pone una versión nueva (?v=...) a los CSS y JS propios, para que los navegadores
+no mezclen archivos viejos guardados en caché con la página nueva. Correr antes de cada publicación."""
+import re, time, pathlib
+V = time.strftime("%Y%m%d%H%M")
+raiz = pathlib.Path(__file__).resolve().parent.parent
+idx = raiz / "index.html"
+s = idx.read_text()
+s = re.sub(r'(href|src)="((?:estilos\.css|[a-z\-]+\.js))(?:\?v=\w+)?"', lambda m: f'{m.group(1)}="{m.group(2)}?v={V}"', s)
+idx.write_text(s)
+for f in ["graficos.js", "auth.js"]:
+    p = raiz / f; t = p.read_text()
+    t = re.sub(r'from "\./([a-z\-]+\.js)(?:\?v=\w+)?"', lambda m: f'from "./{m.group(1)}?v={V}"', t)
+    p.write_text(t)
+print("versión", V)
