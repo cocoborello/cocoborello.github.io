@@ -461,8 +461,8 @@ window.__mia={series:()=>allSeries(),list:()=>MIA,hoy:()=>hoyMia(),nombre:t=>nom
 window.__setMia=(docs)=>{SNAP={};MIA=docs.map(d=>{SNAP[d.id]=d.data;return {id:d.id,...d.data}});renderMia();renderNews()};
 
 /* ---------- solapa Coco ---------- */
-function renderCoco(){if(!D)return;const A=analyze(D.entradas,D.series,D.actualizado),{E,ab,ce}=A;
-  $('upd').textContent=E.length?`Comenzó el ${fd(D.inicio||D.entradas.map(e=>e.f).sort()[0])} · actualizado al ${fd(D.actualizado)} · ${E.length} ${E.length===1?'entrada':'entradas'}`:`La cartera comienza el ${fd(D.inicio)}. Las primeras entradas aparecen acá.`;
+function renderCoco(){if(!D)return;const hoyC=hoyMia();const A=analyze(D.entradas,allSeries(),hoyC),{E,ab,ce}=A;
+  $('upd').textContent=E.length?`Comenzó el ${fd(D.inicio||D.entradas.map(e=>e.f).sort()[0])} · actualizado al ${fd(hoyC)} · ${E.length} ${E.length===1?'entrada':'entradas'}`:`La cartera comienza el ${fd(D.inicio)}. Las primeras entradas aparecen acá.`;
   heroKPI($('cocoPort'),A,'El gráfico arranca con la primera entrada, desde el 1 de diciembre.');
   $('slots').innerHTML=Array.from({length:MAX},(_,i)=>{const x=ab[i];return x?`<div class="slot on"><b>${esc(x.e.t)}</b><span class="${cls(x.c.r)}">${pc(x.c.r)}</span></div>`:`<div class="slot"><b style="color:var(--mut)">Libre</b><span>lugar ${i+1}</span></div>`}).join('');
   $('slotTxt').textContent=`${ab.length} de ${MAX} lugares ocupados. Se suman hasta 2 entradas por mes, y cada venta libera un lugar.`;
@@ -471,7 +471,7 @@ function renderCoco(){if(!D)return;const A=analyze(D.entradas,D.series,D.actuali
   $('tiles').innerHTML=tilesHTML(A,'la cartera')}
 
 /* ---------- solapa Mi cartera ---------- */
-function allSeries(){const s=Object.assign({},PRS||{});if(D)for(const k in D.series)if(!s[k]||s[k][s[k].length-1][0]<D.series[k][D.series[k].length-1][0])s[k]=D.series[k];return s}
+function allSeries(){const s=Object.assign({},PRS||{});if(D&&D.series)for(const k in D.series)if(!s[k]||s[k][s[k].length-1][0]<D.series[k][D.series[k].length-1][0])s[k]=D.series[k];return s}
 function hoyMia(){return [PR&&PR.actualizado,D&&D.actualizado].filter(Boolean).sort().pop()||today()}
 function nombre(t){return (PR&&PR.nombres&&PR.nombres[t])||''}
 function renderMia(){const S=allSeries(),hoy=hoyMia(),ents=MIA.map(m=>({...m,n:nombre(m.t)})),A=analyze(ents,S,hoy),{E,ab,ce}=A;
@@ -539,13 +539,13 @@ document.querySelector('.tabs').addEventListener('keydown',e=>{const t=[...docum
 /* ---------- carga de datos ---------- */
 const getJSON=f=>fetch(f+'?v='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 function load(btn){if(btn){btn.disabled=true;$('refMsg').textContent='Buscando los últimos precios…'}
-  const prev=D&&D.actualizado;
+  const prev=hoyMia();
   return Promise.allSettled([getJSON('data/cartera.json'),getJSON('data/precios.json'),getJSON('data/noticias.json')]).then(([c,p,n])=>{
     if(c.status==='fulfilled')D=c.value;else if(!D)$('upd').textContent='No se pudieron cargar los datos. Probá de nuevo.';
     if(p.status==='fulfilled'&&p.value&&p.value.fechas){PR=p.value;PRS={};const F=PR.fechas;for(const t in PR.cierres){const a=PR.cierres[t],s=[];for(let i=0;i<F.length;i++)if(a[i]!=null)s.push([F[i],a[i]]);PRS[t]=s}}
     if(n.status==='fulfilled')NEWS=n.value;
     fillDatalist();renderCoco();renderMia();renderNews();
-    if(btn&&D)$('refMsg').textContent=D.actualizado!==prev?`Listo: precios al cierre del ${fd(D.actualizado)}.`:`Ya tenés lo último: precios al cierre del ${fd(D.actualizado)}. Se actualizan cada día hábil a las 19 h.`})
+    if(btn&&D)$('refMsg').textContent=hoyMia()!==prev?`Listo: precios al cierre del ${fd(hoyMia())}.`:`Ya tenés lo último: precios al cierre del ${fd(hoyMia())}. Se actualizan cada día hábil a las 19 h.`})
   .finally(()=>{if(btn)btn.disabled=false})}
 $('refresh').addEventListener('click',e=>load(e.currentTarget));
 const h=(location.hash||'').slice(1),saved=LS.get('cocoCartera.tab');show(['coco','mia','news'].includes(h)?h:['coco','mia','news'].includes(saved)?saved:'coco');

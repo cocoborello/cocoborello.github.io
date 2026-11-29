@@ -1,0 +1,115 @@
+"""Arma data/precios.json (cierres diarios desde 2023) y data/mep.json (dólar MEP).
+
+precios.json: {"actualizado", "fechas": [...ruedas de SPY...], "cierres": {TICKER: [...alineados, null si falta...]},
+               "nombres": {TICKER: "nombre corto"}}
+Cierres sin ajustar por dividendos (sí por splits), igual que en la app.
+"""
+import json
+import math
+import os
+import sys
+
+import requests
+import yfinance as yf
+
+INICIO = "2023-01-03"
+DATA = os.path.join(os.path.dirname(__file__), "..", "data")
+
+NOMBRES = {
+    "SPY": "S&P 500 (ETF)", "QQQ": "Nasdaq 100 (ETF)", "DIA": "Dow Jones (ETF)", "IWM": "Russell 2000 (ETF)",
+    "EEM": "Emergentes (ETF)", "EWZ": "Brasil (ETF)", "GLD": "Oro (ETF)", "SLV": "Plata (ETF)",
+    "XLE": "Energía (ETF)", "XLF": "Financieras (ETF)", "ARKK": "ARK Innovation (ETF)",
+    "AAPL": "Apple", "MSFT": "Microsoft", "GOOGL": "Alphabet (Google)", "AMZN": "Amazon", "META": "Meta",
+    "NVDA": "NVIDIA", "TSLA": "Tesla", "NFLX": "Netflix", "AMD": "AMD", "INTC": "Intel", "AVGO": "Broadcom",
+    "TSM": "TSMC", "QCOM": "Qualcomm", "MU": "Micron", "ORCL": "Oracle", "CRM": "Salesforce", "ADBE": "Adobe",
+    "PYPL": "PayPal", "SHOP": "Shopify", "UBER": "Uber", "SPOT": "Spotify", "PLTR": "Palantir",
+    "COIN": "Coinbase", "MSTR": "Strategy (MicroStrategy)", "MELI": "MercadoLibre", "NU": "Nu Holdings",
+    "BABA": "Alibaba", "JD": "JD.com", "PDD": "PDD (Temu)", "KO": "Coca-Cola", "PEP": "PepsiCo",
+    "MCD": "McDonald's", "WMT": "Walmart", "COST": "Costco", "PG": "Procter & Gamble", "JNJ": "Johnson & Johnson",
+    "PFE": "Pfizer", "MRK": "Merck", "ABBV": "AbbVie", "LLY": "Eli Lilly", "UNH": "UnitedHealth", "V": "Visa",
+    "MA": "Mastercard", "JPM": "JPMorgan", "BAC": "Bank of America", "GS": "Goldman Sachs", "C": "Citigroup",
+    "WFC": "Wells Fargo", "BRK.B": "Berkshire Hathaway", "XOM": "ExxonMobil", "CVX": "Chevron", "DIS": "Disney",
+    "NKE": "Nike", "SBUX": "Starbucks", "BA": "Boeing", "CAT": "Caterpillar", "GE": "GE Aerospace", "T": "AT&T",
+    "VZ": "Verizon", "YPF": "YPF", "GGAL": "Grupo Galicia", "BMA": "Banco Macro", "PAM": "Pampa Energía",
+    "TGS": "Transportadora Gas del Sur", "CEPU": "Central Puerto", "VIST": "Vista Energy", "LOMA": "Loma Negra",
+    "SUPV": "Grupo Supervielle", "CRESY": "Cresud", "IRS": "IRSA", "TEO": "Telecom Argentina", "EDN": "Edenor",
+    "BBAR": "BBVA Argentina",
+}
+
+
+def leer(nombre, defecto):
+    try:
+        with open(os.path.join(DATA, nombre), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defecto
+
+
+def escribir(nombre, obj):
+    with open(os.path.join(DATA, nombre), "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+
+
+def yahoo(t):
+    return t.replace(".", "-")
+
+
+def main():
+    universo = list(NOMBRES)
+    cartera = leer("cartera.json", {})
+    extra = leer("extra.json", [])
+    for t in [e.get("t") for e in cartera.get("entradas", [])] + list(extra):
+        t = str(t or "").upper().strip()
+        if t and len(t) <= 10 and t not in universo:
+            universo.append(t)
+
+    df = yf.download([yahoo(t) for t in universo], start=INICIO, interval="1d", auto_adjust=False,
+                     group_by="ticker", threads=True, progress=False)
+    if df is None or df.empty:
+        sys.exit("Yahoo no devolvió datos")
+
+    def serie(t):
+        try:
+            s = df[yahoo(t)]["Close"].dropna()
+        except KeyError:
+            return {}
+        return {d.strftime("%Y-%m-%d"): float(v) for d, v in s.items() if v and not math.isnan(v)}
+
+    spy = serie("SPY")
+    if len(spy) < 200:
+        sys.exit("Faltan datos de SPY; no se toca nada")
+    fechas = sorted(spy)
+    cierres, nombres, faltan = {}, {}, []
+    for t in universo:
+        s = serie(t)
+        if len(s) < 5:
+            faltan.append(t)
+            continue
+        cierres[t] = [round(s[d], 2) if d in s else None for d in fechas]
+        nombres[t] = NOMBRES.get(t) or t
+    for t in nombres:
+        if t not in NOMBRES:
+            try:
+                nombres[t] = (yf.Ticker(yahoo(t)).info.get("shortName") or t)[:40]
+            except Exception:  # noqa: BLE001 - el nombre es opcional
+                pass
+
+    escribir("precios.json", {"actualizado": fechas[-1], "fechas": fechas, "cierres": cierres, "nombres": nombres})
+    print(f"precios.json: {len(cierres)} tickers, {len(fechas)} ruedas, último cierre {fechas[-1]}")
+    if faltan:
+        print("Sin datos:", ", ".join(faltan))
+
+    try:
+        r = requests.get("https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa", timeout=30)
+        r.raise_for_status()
+        mep = [{"fecha": x["fecha"][:10], "venta": x["venta"]} for x in r.json()
+               if x.get("fecha", "") >= "2022-12-01" and x.get("venta")]
+        if len(mep) > 100:
+            escribir("mep.json", mep)
+            print(f"mep.json: {len(mep)} días, último {mep[-1]['fecha']}")
+    except Exception as e:  # noqa: BLE001 - el MEP es opcional
+        print("No se pudo bajar el MEP:", e)
+
+
+if __name__ == "__main__":
+    main()
