@@ -1,0 +1,240 @@
+// Indicadores técnicos. Cada función recibe arreglos de números (mismo largo) y devuelve
+// arreglos del mismo largo, con null mientras no hay datos suficientes.
+// Fórmulas estándar (las mismas que usa TradingView): medias de Wilder en RSI, ATR y ADX.
+
+const N = (n) => new Array(n).fill(null);
+
+export function sma(x, p) {
+  const out = N(x.length); let s = 0, c = 0;
+  for (let i = 0; i < x.length; i++) {
+    if (x[i] == null) continue;
+    s += x[i]; c++;
+    if (i >= p && x[i - p] != null) { s -= x[i - p]; c--; }
+    if (i >= p - 1 && c === p) out[i] = s / p;
+  }
+  return out;
+}
+
+export function ema(x, p) {
+  const out = N(x.length), k = 2 / (p + 1); let prev = null, s = 0, c = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = x[i]; if (v == null) continue;
+    if (prev == null) { s += v; c++; if (c === p) { prev = s / p; out[i] = prev; } continue; }
+    prev = v * k + prev * (1 - k); out[i] = prev;
+  }
+  return out;
+}
+
+function rma(x, p) { // media de Wilder
+  const out = N(x.length); let prev = null, s = 0, c = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = x[i]; if (v == null) continue;
+    if (prev == null) { s += v; c++; if (c === p) { prev = s / p; out[i] = prev; } continue; }
+    prev = (prev * (p - 1) + v) / p; out[i] = prev;
+  }
+  return out;
+}
+
+function stdev(x, p, mean) {
+  const out = N(x.length);
+  for (let i = p - 1; i < x.length; i++) {
+    if (mean[i] == null) continue;
+    let s = 0; for (let j = i - p + 1; j <= i; j++) s += (x[j] - mean[i]) ** 2;
+    out[i] = Math.sqrt(s / p);
+  }
+  return out;
+}
+
+export function bollinger(c, p = 20, k = 2) {
+  const mid = sma(c, p), sd = stdev(c, p, mid);
+  return { mid, up: mid.map((m, i) => (m == null ? null : m + k * sd[i])), lo: mid.map((m, i) => (m == null ? null : m - k * sd[i])) };
+}
+
+export function rsi(c, p = 14) {
+  const up = N(c.length), dn = N(c.length);
+  for (let i = 1; i < c.length; i++) { const d = c[i] - c[i - 1]; up[i] = Math.max(d, 0); dn[i] = Math.max(-d, 0); }
+  const au = rma(up, p), ad = rma(dn, p);
+  return au.map((u, i) => (u == null || ad[i] == null ? null : ad[i] === 0 ? 100 : 100 - 100 / (1 + u / ad[i])));
+}
+
+export function macd(c, f = 12, s = 26, g = 9) {
+  const ef = ema(c, f), es = ema(c, s);
+  const m = ef.map((v, i) => (v == null || es[i] == null ? null : v - es[i]));
+  const sig = ema(m, g);
+  return { macd: m, signal: sig, hist: m.map((v, i) => (v == null || sig[i] == null ? null : v - sig[i])) };
+}
+
+const hiLo = (h, l, i, p) => { let H = -Infinity, L = Infinity; for (let j = i - p + 1; j <= i; j++) { if (h[j] > H) H = h[j]; if (l[j] < L) L = l[j]; } return [H, L]; };
+
+export function stoch(h, l, c, kp = 14, ks = 3, dp = 3) {
+  const raw = N(c.length);
+  for (let i = kp - 1; i < c.length; i++) { const [H, L] = hiLo(h, l, i, kp); raw[i] = H === L ? 50 : ((c[i] - L) / (H - L)) * 100; }
+  const k = sma(raw, ks); return { k, d: sma(k, dp) };
+}
+
+export function trueRange(h, l, c) {
+  return h.map((v, i) => (i === 0 ? v - l[i] : Math.max(v - l[i], Math.abs(v - c[i - 1]), Math.abs(l[i] - c[i - 1]))));
+}
+export function atr(h, l, c, p = 14) { return rma(trueRange(h, l, c), p); }
+
+export function adx(h, l, c, p = 14) {
+  const n = c.length, pdm = N(n), mdm = N(n);
+  for (let i = 1; i < n; i++) {
+    const u = h[i] - h[i - 1], d = l[i - 1] - l[i];
+    pdm[i] = u > d && u > 0 ? u : 0; mdm[i] = d > u && d > 0 ? d : 0;
+  }
+  const tr = rma(trueRange(h, l, c).map((v, i) => (i === 0 ? null : v)), p), sp = rma(pdm, p), sm = rma(mdm, p);
+  const pdi = tr.map((t, i) => (t ? (100 * sp[i]) / t : null)), mdi = tr.map((t, i) => (t ? (100 * sm[i]) / t : null));
+  const dx = pdi.map((v, i) => (v == null || mdi[i] == null || v + mdi[i] === 0 ? null : (100 * Math.abs(v - mdi[i])) / (v + mdi[i])));
+  return { adx: rma(dx, p), pdi, mdi };
+}
+
+export function cci(h, l, c, p = 20) {
+  const tp = c.map((v, i) => (h[i] + l[i] + v) / 3), m = sma(tp, p), out = N(c.length);
+  for (let i = p - 1; i < c.length; i++) { let md = 0; for (let j = i - p + 1; j <= i; j++) md += Math.abs(tp[j] - m[i]); md /= p; out[i] = md ? (tp[i] - m[i]) / (0.015 * md) : 0; }
+  return out;
+}
+
+export function willr(h, l, c, p = 14) {
+  const out = N(c.length);
+  for (let i = p - 1; i < c.length; i++) { const [H, L] = hiLo(h, l, i, p); out[i] = H === L ? -50 : ((H - c[i]) / (H - L)) * -100; }
+  return out;
+}
+
+export function obv(c, v) {
+  const out = N(c.length); let s = 0;
+  for (let i = 0; i < c.length; i++) { if (i > 0) s += c[i] > c[i - 1] ? v[i] : c[i] < c[i - 1] ? -v[i] : 0; out[i] = s; }
+  return out;
+}
+
+export function mfi(h, l, c, v, p = 14) {
+  const tp = c.map((x, i) => (h[i] + l[i] + x) / 3), out = N(c.length);
+  for (let i = p; i < c.length; i++) {
+    let pos = 0, neg = 0;
+    for (let j = i - p + 1; j <= i; j++) { const f = tp[j] * v[j]; if (tp[j] > tp[j - 1]) pos += f; else if (tp[j] < tp[j - 1]) neg += f; }
+    out[i] = neg === 0 ? 100 : 100 - 100 / (1 + pos / neg);
+  }
+  return out;
+}
+
+export function roc(c, p = 12) { return c.map((v, i) => (i < p || !c[i - p] ? null : (v / c[i - p] - 1) * 100)); }
+
+export function donchian(h, l, p = 20) {
+  const up = N(h.length), lo = N(h.length), mid = N(h.length);
+  for (let i = p - 1; i < h.length; i++) { const [H, L] = hiLo(h, l, i, p); up[i] = H; lo[i] = L; mid[i] = (H + L) / 2; }
+  return { up, lo, mid };
+}
+
+export function keltner(h, l, c, p = 20, ap = 10, k = 2) {
+  const mid = ema(c, p), a = atr(h, l, c, ap);
+  return { mid, up: mid.map((m, i) => (m == null || a[i] == null ? null : m + k * a[i])), lo: mid.map((m, i) => (m == null || a[i] == null ? null : m - k * a[i])) };
+}
+
+// Ichimoku: líneas de conversión y base, nube (adelantada 26 períodos) y Chikou (atrasada 26).
+export function ichimoku(h, l, c, a = 9, b = 26, d = 52) {
+  const mid = (p) => h.map((_, i) => (i < p - 1 ? null : (([H, L]) => (H + L) / 2)(hiLo(h, l, i, p))));
+  const tenkan = mid(a), kijun = mid(b), sb = mid(d);
+  const spanA = tenkan.map((t, i) => (t == null || kijun[i] == null ? null : (t + kijun[i]) / 2));
+  return { tenkan, kijun, spanA, spanB: sb, shift: b, chikou: c.map((_, i) => (i + b < c.length ? c[i + b] : null)) };
+}
+
+// Parabolic SAR (0,02 / 0,02 / 0,2)
+export function psar(h, l, step = 0.02, max = 0.2) {
+  const n = h.length, out = N(n); if (n < 3) return out;
+  let up = h[1] > h[0], af = step, ep = up ? h[1] : l[1], sar = up ? l[0] : h[0];
+  for (let i = 1; i < n; i++) {
+    sar = sar + af * (ep - sar);
+    if (up) {
+      sar = Math.min(sar, l[i - 1], i > 1 ? l[i - 2] : l[i - 1]);
+      if (l[i] < sar) { up = false; sar = ep; ep = l[i]; af = step; }
+      else if (h[i] > ep) { ep = h[i]; af = Math.min(af + step, max); }
+    } else {
+      sar = Math.max(sar, h[i - 1], i > 1 ? h[i - 2] : h[i - 1]);
+      if (h[i] > sar) { up = true; sar = ep; ep = h[i]; af = step; }
+      else if (l[i] < ep) { ep = l[i]; af = Math.min(af + step, max); }
+    }
+    out[i] = sar;
+  }
+  return out;
+}
+
+// SuperTrend (10, 3)
+export function supertrend(h, l, c, p = 10, m = 3) {
+  const a = atr(h, l, c, p), n = c.length, line = N(n), dir = N(n);
+  let fu = null, fl = null, d = 1;
+  for (let i = 0; i < n; i++) {
+    if (a[i] == null) continue;
+    const hl2 = (h[i] + l[i]) / 2, bu = hl2 + m * a[i], bl = hl2 - m * a[i];
+    fu = fu == null || bu < fu || c[i - 1] > fu ? bu : fu;
+    fl = fl == null || bl > fl || c[i - 1] < fl ? bl : fl;
+    if (d === 1 && c[i] < fl) d = -1; else if (d === -1 && c[i] > fu) d = 1;
+    dir[i] = d; line[i] = d === 1 ? fl : fu;
+  }
+  return { line, dir };
+}
+
+// ---------- Pivotes (ZigZag) para Fibonacci y Elliott ----------
+// Marca un nuevo pivote cuando el precio se da vuelta más que "umbral" (fracción, ej. 0,06 = 6 %).
+export function zigzag(h, l, umbral) {
+  const n = h.length, piv = [];
+  if (n < 3) return piv;
+  let dir = 0, ei = 0, ev = l[0], hi = 0, hv = h[0], li = 0, lv = l[0];
+  for (let i = 1; i < n; i++) {
+    if (dir === 0) {
+      if (h[i] > hv) { hv = h[i]; hi = i; }
+      if (l[i] < lv) { lv = l[i]; li = i; }
+      if (hv / lv - 1 >= umbral) {
+        if (li < hi) { piv.push({ i: li, p: lv, t: "L" }); dir = 1; ei = hi; ev = hv; }
+        else { piv.push({ i: hi, p: hv, t: "H" }); dir = -1; ei = li; ev = lv; }
+      }
+      continue;
+    }
+    if (dir === 1) {
+      if (h[i] >= ev) { ev = h[i]; ei = i; }
+      else if (1 - l[i] / ev >= umbral) { piv.push({ i: ei, p: ev, t: "H" }); dir = -1; ev = l[i]; ei = i; }
+    } else {
+      if (l[i] <= ev) { ev = l[i]; ei = i; }
+      else if (h[i] / ev - 1 >= umbral) { piv.push({ i: ei, p: ev, t: "L" }); dir = 1; ev = h[i]; ei = i; }
+    }
+  }
+  if (dir !== 0) piv.push({ i: ei, p: ev, t: dir === 1 ? "H" : "L", ult: true }); // pivote en curso
+  return piv;
+}
+
+// ---------- Auto Fibonacci ----------
+// Toma el máximo y el mínimo más relevantes de los últimos "look" períodos y traza los retrocesos
+// desde el último extremo (como el Auto Fib Retracement de TradingView).
+export const FIB_NIVELES = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618];
+export function autoFib(h, l, look) {
+  const n = h.length, d = Math.max(0, n - look);
+  let hi = d, li = d;
+  for (let i = d; i < n; i++) { if (h[i] > h[hi]) hi = i; if (l[i] < l[li]) li = i; }
+  if (hi === li) return null;
+  const alcista = li < hi, H = h[hi], L = l[li], rango = H - L;
+  // nivel 0 = último extremo; 1 = el extremo anterior; >1 = extensiones más allá del último
+  const precio = (r) => (alcista ? H - rango * r : L + rango * r);
+  return { alcista, desde: Math.min(hi, li), hi, li, H, L, niveles: FIB_NIVELES.map((r) => ({ r, p: alcista ? (r <= 1 ? precio(r) : H + rango * (r - 1)) : (r <= 1 ? precio(r) : L - rango * (r - 1)) })) };
+}
+
+// ---------- Auto Elliott ----------
+// Busca, entre los pivotes del ZigZag, la secuencia de 5 ondas más reciente que cumpla las reglas de Elliott:
+// la onda 2 no pasa el inicio de la 1, la 3 no es la más corta, la 4 no se superpone con la 1 y la 5 supera a la 3.
+// Si hay pivotes después de la onda 5, los rotula A-B-C (corrección).
+export function autoElliott(piv) {
+  const ok = (s, up) => {
+    const v = s.map((x) => x.p), sg = up ? 1 : -1;
+    const [p0, p1, p2, p3, p4, p5] = v.map((x) => x * sg);
+    const w1 = p1 - p0, w3 = p3 - p2, w5 = p5 - p4;
+    return w1 > 0 && w3 > 0 && w5 > 0 && p2 > p0 && p3 > p1 && p4 > p1 && p5 > p3 && w3 >= Math.min(w1, w5) && p4 < p3 && p2 < p1;
+  };
+  for (let k = piv.length - 6; k >= 0; k--) {
+    const s = piv.slice(k, k + 6), up = s[0].t === "L";
+    if (!ok(s, up)) continue;
+    const ondas = s.map((x, j) => ({ ...x, lab: String(j) })); ondas[0].lab = "0";
+    const corr = piv.slice(k + 6, k + 9).map((x, j) => ({ ...x, lab: "ABC"[j] }));
+    // la corrección no debería pasar el inicio del impulso
+    const corrOk = corr.filter((x) => (up ? x.p > s[0].p : x.p < s[0].p));
+    return { up, ondas, corr: corrOk.length === corr.length ? corr : corr.slice(0, corrOk.length), fase: corr.length ? "corrección" : "impulso terminado" };
+  }
+  return null;
+}

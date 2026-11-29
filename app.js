@@ -972,13 +972,15 @@ $("mailSw").onchange = async () => { $("mailMia").disabled = !$("mailSw").checke
 $("mailMia").onchange = () => saveSub("Listo, guardado.");
 $("mailLogin").onclick = () => show("mia");
 window.__track = (n) => track(n);
+window.__coco = () => (D && D.entradas) || [];
 
 // ---------- solapas ----------
-const TABS = ["coco", "mia", "news"];
+const TABS = ["coco", "mia", "graf", "news"];
 function show(tab) {
   TABS.forEach((k) => { $("p-" + k).hidden = k !== tab; $("t-" + k).setAttribute("aria-selected", String(k === tab)); });
   LS.set("cocoCartera.tab", tab); track("solapa-" + tab);
   if (tab === "coco") renderCoco(); if (tab === "mia") renderMia(); if (tab === "news") renderNews();
+  if (tab === "graf" && window.__graf) window.__graf.abrir();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => show(b.dataset.tab)));

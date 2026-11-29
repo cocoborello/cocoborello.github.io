@@ -36,8 +36,9 @@
   </div>
   <div class="wrap">
     <nav class="tabs" role="tablist" aria-label="Secciones">
-      <button class="tab" role="tab" id="t-coco" aria-controls="p-coco" aria-selected="true" data-tab="coco" type="button">Cartera Coco</button>
+      <button class="tab" role="tab" id="t-coco" aria-controls="p-coco" aria-selected="true" data-tab="coco" type="button"><span class="tl-x">Cartera </span>Coco</button>
       <button class="tab" role="tab" id="t-mia" aria-controls="p-mia" aria-selected="false" data-tab="mia" type="button">Mi cartera</button>
+      <button class="tab" role="tab" id="t-graf" aria-controls="p-graf" aria-selected="false" data-tab="graf" type="button">Gráficos</button>
       <button class="tab" role="tab" id="t-news" aria-controls="p-news" aria-selected="false" data-tab="news" type="button">Noticias</button>
     </nav>
   </div>
@@ -222,6 +223,43 @@
   </div>
 </main>
 
+<!-- ================= GRÁFICOS ================= -->
+<main id="p-graf" class="panel" role="tabpanel" aria-labelledby="t-graf" hidden>
+  <div class="wrap">
+    <div class="page-head"><div><p class="eyebrow">Análisis técnico y fundamental</p><h1>Gráficos</h1></div></div>
+    <div class="gpick">
+      <div class="gsearch"><input id="gTick" list="gList" placeholder="Buscar activo: AAPL, MELI, GGAL…" autocapitalize="characters" autocomplete="off" aria-label="Buscar activo"><button class="btn primary sm" id="gGo" type="button">Ver</button></div>
+      <datalist id="gList"></datalist>
+      <div id="gChips"></div>
+    </div>
+    <div id="gHead" class="card gqcard"></div>
+    <nav class="subnav" id="gSub" role="tablist" aria-label="Tipo de análisis"><button type="button" role="tab" data-gs="tec" aria-selected="true">Técnico</button><button type="button" role="tab" data-gs="fund" aria-selected="false">Fundamental</button></nav>
+    <div class="msg" id="gMsg" aria-live="polite"></div>
+    <section id="gTec" class="card gtec">
+      <div class="gbar">
+        <div class="seg-p" id="gTf" role="group" aria-label="Velas"></div>
+        <div class="seg-p" id="gRg" role="group" aria-label="Período"></div>
+      </div>
+      <div class="gbar gtog">
+        <button class="btn primary sm" id="gIndBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 17l5-6 4 4 8-9"/></svg>Indicadores <span class="cnt" id="gIndN">0</span></button>
+        <button class="tgl" id="gProm" type="button" aria-pressed="true">Mi promedio</button>
+        <button class="tgl" id="gOps" type="button" aria-pressed="true">Compras</button>
+        <button class="tgl" id="gFibB" type="button" aria-pressed="false">Auto Fibonacci</button>
+        <button class="tgl" id="gEllB" type="button" aria-pressed="false">Auto Elliott</button>
+        <button class="tgl" id="gVol" type="button" aria-pressed="true">Volumen</button>
+      </div>
+      <div class="gchart"><div class="gleg" id="gLeg"></div><div id="tvChart"></div></div>
+      <div class="info gnote" id="gFib" hidden></div>
+      <div class="info gnote" id="gEll" hidden></div>
+      <p class="note">Velas diarias con precios en dólares de la acción en EE. UU. "Mi promedio" es tu precio promedio de compra (azul) y el de la Cartera Coco (amarillo, punteado); las flechas son tus compras y ventas. Fibonacci y Elliott se detectan solos a partir de los máximos y mínimos del período elegido: son una ayuda para analizar, no una recomendación.</p>
+    </section>
+    <div id="gFund" hidden></div>
+  </div>
+  <dialog id="gInd" aria-labelledby="gIndT"><div class="dlg-in"><div class="dlg-h"><h2 id="gIndT">Indicadores</h2><button class="x" type="button" onclick="this.closest('dialog').close()" aria-label="Cerrar">×</button></div>
+    <div id="gIndList" class="indlist"></div>
+    <div class="row-btns"><button class="btn primary" id="gIndOk" type="button">Aplicar</button><button class="btn ghost" id="gIndClear" type="button">Quitar todos</button></div></div></dialog>
+</main>
+
 <!-- ================= NOTICIAS ================= -->
 <main id="p-news" class="panel" role="tabpanel" aria-labelledby="t-news" hidden>
   <div class="wrap">
@@ -305,6 +343,7 @@
 <script type="module" src="auth.js"></script>
 <script type="module" src="importar.js"></script>
 <script type="module" src="soporte.js"></script>
+<script type="module" src="graficos.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

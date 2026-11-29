@@ -1,0 +1,316 @@
+// Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
+// y análisis fundamental. La librería se carga recién al abrir la solapa.
+import * as I from "./indicadores.js";
+import { renderFundamental } from "./fundamental.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = (x, d = 2) => (x == null || !isFinite(x) ? "—" : Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const pc = (x) => (x == null || !isFinite(x) ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(Math.abs(x * 100)) + "%");
+const fd = (d) => String(d).slice(0, 10).split("-").reverse().join("/");
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* opcional */ } } };
+
+// ---------- catálogo de indicadores ----------
+const IND = [
+  { k: "sma20", g: "Medias móviles", l: "SMA 20", d: "Media simple de 20 períodos" },
+  { k: "sma50", g: "Medias móviles", l: "SMA 50", d: "Media simple de 50 períodos" },
+  { k: "sma200", g: "Medias móviles", l: "SMA 200", d: "Media simple de 200: tendencia de largo plazo" },
+  { k: "ema9", g: "Medias móviles", l: "EMA 9", d: "Media exponencial de 9" },
+  { k: "ema21", g: "Medias móviles", l: "EMA 21", d: "Media exponencial de 21" },
+  { k: "ema50", g: "Medias móviles", l: "EMA 50", d: "Media exponencial de 50" },
+  { k: "ema200", g: "Medias móviles", l: "EMA 200", d: "Media exponencial de 200" },
+  { k: "bb", g: "Tendencia y bandas", l: "Bandas de Bollinger", d: "20 períodos, 2 desvíos" },
+  { k: "kc", g: "Tendencia y bandas", l: "Canal de Keltner", d: "EMA 20 ± 2 ATR" },
+  { k: "dc", g: "Tendencia y bandas", l: "Canal de Donchian", d: "Máximo y mínimo de 20" },
+  { k: "ichi", g: "Tendencia y bandas", l: "Ichimoku", d: "Tenkan, Kijun y nube (9, 26, 52)" },
+  { k: "psar", g: "Tendencia y bandas", l: "Parabolic SAR", d: "0,02 / 0,2" },
+  { k: "st", g: "Tendencia y bandas", l: "SuperTrend", d: "10 períodos, ATR × 3" },
+  { k: "rsi", g: "Osciladores", l: "RSI 14", d: "Sobrecompra arriba de 70, sobreventa abajo de 30", pane: 1 },
+  { k: "macd", g: "Osciladores", l: "MACD", d: "12, 26, 9", pane: 1 },
+  { k: "stoch", g: "Osciladores", l: "Estocástico", d: "14, 3, 3", pane: 1 },
+  { k: "cci", g: "Osciladores", l: "CCI 20", d: "Fuerza fuera de ±100", pane: 1 },
+  { k: "willr", g: "Osciladores", l: "Williams %R", d: "14 períodos", pane: 1 },
+  { k: "roc", g: "Osciladores", l: "ROC 12", d: "Variación % en 12 períodos", pane: 1 },
+  { k: "adx", g: "Fuerza y volatilidad", l: "ADX / DMI", d: "Tendencia fuerte arriba de 25", pane: 1 },
+  { k: "atr", g: "Fuerza y volatilidad", l: "ATR 14", d: "Rango promedio verdadero", pane: 1 },
+  { k: "obv", g: "Volumen", l: "OBV", d: "Volumen acumulado", pane: 1 },
+  { k: "mfi", g: "Volumen", l: "MFI 14", d: "RSI con volumen", pane: 1 },
+];
+const COL = { a: "#f5b942", b: "#4c8dff", c: "#c084fc", d: "#f472b6", e: "#22d3ee", up: "#2ee59d", dn: "#ff6b81", mut: "#8a97ad" };
+const MA_COL = { sma20: "#f5b942", sma50: "#4c8dff", sma200: "#c084fc", ema9: "#22d3ee", ema21: "#f472b6", ema50: "#60a5fa", ema200: "#e879f9" };
+const RANGOS = [["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260], ["Todo", 0]];
+const TF = { D: 1, S: 5, M: 21 };
+
+const st = {
+  t: LS.get("graf.t") || "", tf: LS.get("graf.tf") || "D", rango: LS.get("graf.rango") || "1A",
+  ind: new Set(JSON.parse(LS.get("graf.ind") || '["sma50","sma200","rsi"]')),
+  prom: LS.get("graf.prom") !== "0", ops: LS.get("graf.ops") !== "0", fib: LS.get("graf.fib") === "1", ell: LS.get("graf.ell") === "1", vol: LS.get("graf.vol") !== "0",
+  sub: LS.get("graf.sub") || "tec",
+};
+const save = () => { LS.set("graf.t", st.t); LS.set("graf.tf", st.tf); LS.set("graf.rango", st.rango); LS.set("graf.ind", JSON.stringify([...st.ind])); ["prom", "ops", "fib", "ell"].forEach((k) => LS.set("graf." + k, st[k] ? "1" : "0")); LS.set("graf.vol", st.vol ? "1" : "0"); LS.set("graf.sub", st.sub); };
+
+// ---------- datos ----------
+const cache = new Map();
+async function velas(t) {
+  if (cache.has(t)) return cache.get(t);
+  const r = await fetch(`data/velas/${encodeURIComponent(t)}.json?v=${new Date().toISOString().slice(0, 10)}`);
+  if (!r.ok) throw new Error("sin velas");
+  const d = await r.json(); cache.set(t, d); return d;
+}
+function agrupar(d, tf) {
+  if (tf === "D") return d;
+  const key = (s) => { if (tf === "M") return s.slice(0, 7); const x = new Date(s + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  const o = { t: [], o: [], h: [], l: [], c: [], v: [] }; let k0 = null;
+  d.t.forEach((t, i) => {
+    const k = key(t);
+    if (k !== k0) { k0 = k; o.t.push(t); o.o.push(d.o[i]); o.h.push(d.h[i]); o.l.push(d.l[i]); o.c.push(d.c[i]); o.v.push(d.v[i]); return; }
+    const j = o.t.length - 1; o.h[j] = Math.max(o.h[j], d.h[i]); o.l[j] = Math.min(o.l[j], d.l[i]); o.c[j] = d.c[i]; o.v[j] += d.v[i];
+  });
+  return o;
+}
+const futuro = (desde, n, tf) => { const out = []; const x = new Date(desde + "T12:00:00Z"); while (out.length < n) { x.setUTCDate(x.getUTCDate() + (tf === "M" ? 30 : tf === "S" ? 7 : 1)); if (tf !== "D" || (x.getUTCDay() % 6 !== 0)) out.push(x.toISOString().slice(0, 10)); } return out; };
+
+// compras y ventas propias y de Coco
+function operaciones(t) {
+  const mias = (window.__mia ? window.__mia.list() : []).filter((m) => m.t === t);
+  const coco = (window.__coco ? window.__coco() : []).filter((e) => e.t === t);
+  const prom = (L) => { const ab = L.filter((m) => m.pv == null); if (!ab.length) return null; const allQ = ab.every((m) => m.q > 0); return allQ ? ab.reduce((s, m) => s + m.q * m.px, 0) / ab.reduce((s, m) => s + m.q, 0) : ab.reduce((s, m) => s + m.px, 0) / ab.length; };
+  return { mias, coco, promMio: prom(mias), promCoco: prom(coco) };
+}
+
+// ---------- tema del gráfico, desde las variables de CSS ----------
+function tema() {
+  const cs = getComputedStyle(document.documentElement), v = (n) => cs.getPropertyValue(n).trim();
+  return { bg: v("--surface"), txt: v("--mut"), grid: v("--grid") || "rgba(135,150,176,.14)", line: v("--line"), ink: v("--ink") };
+}
+
+// ---------- armado del gráfico ----------
+let chart = null, ro = null;
+async function dibujar() {
+  const box = $("tvChart"), msg = $("gMsg");
+  if (!window.LightweightCharts || !st.t) return;
+  let raw;
+  try { raw = await velas(st.t); } catch (e) { msg.textContent = `Todavía no hay gráfico de ${st.t}. Se agrega en la próxima actualización de precios.`; box.innerHTML = ""; return; }
+  msg.textContent = "";
+  const d = agrupar(raw, st.tf), n = d.t.length, LW = window.LightweightCharts, T = tema();
+  cabecera(raw);
+  if (chart) { chart.remove(); chart = null; }
+  chart = LW.createChart(box, {
+    autoSize: true,
+    layout: { background: { type: "solid", color: T.bg }, textColor: T.txt, fontFamily: "Inter, system-ui, sans-serif", fontSize: 11, panes: { separatorColor: T.line, separatorHoverColor: T.line, enableResize: true } },
+    grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
+    rightPriceScale: { borderColor: T.line },
+    timeScale: { borderColor: T.line, rightOffset: 8, timeVisible: false },
+    crosshair: { mode: 0 },
+    localization: { locale: "es-AR", dateFormat: "dd/MM/yy" },
+  });
+  const time = d.t, pts = (arr, off = 0) => arr.map((v, i) => (v == null || i + off < 0 ? { time: time[i] } : { time: time[i], value: v })).filter((p) => p.time);
+  const line = (data, color, w = 1.5, pane = 0, extra = {}) => { const s = chart.addSeries(LW.LineSeries, { color, lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane); s.setData(data); return s; };
+
+  const velasS = chart.addSeries(LW.CandlestickSeries, { upColor: COL.up, downColor: COL.dn, borderVisible: false, wickUpColor: COL.up, wickDownColor: COL.dn, priceFormat: { type: "price", precision: d.c[n - 1] < 10 ? 3 : 2, minMove: d.c[n - 1] < 10 ? 0.001 : 0.01 } }, 0);
+  velasS.setData(time.map((t, i) => ({ time: t, open: d.o[i], high: d.h[i], low: d.l[i], close: d.c[i] })));
+  if (st.vol) {
+    const v = chart.addSeries(LW.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }, 0);
+    v.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    v.setData(time.map((t, i) => ({ time: t, value: d.v[i], color: d.c[i] >= d.o[i] ? "rgba(46,229,157,.35)" : "rgba(255,107,129,.35)" })));
+  }
+
+  // superpuestos
+  const { o, h, l, c, v } = d;
+  for (const k of ["sma20", "sma50", "sma200"]) if (st.ind.has(k)) line(pts(I.sma(c, +k.slice(3))), MA_COL[k], k === "sma200" ? 2 : 1.5, 0, { title: k.toUpperCase().replace("SMA", "SMA ") });
+  for (const k of ["ema9", "ema21", "ema50", "ema200"]) if (st.ind.has(k)) line(pts(I.ema(c, +k.slice(3))), MA_COL[k], 1.5, 0, { title: k.toUpperCase().replace("EMA", "EMA ") });
+  if (st.ind.has("bb")) { const b = I.bollinger(c); line(pts(b.up), "rgba(76,141,255,.8)", 1); line(pts(b.mid), "rgba(245,185,66,.8)", 1, 0, { lineStyle: 2 }); line(pts(b.lo), "rgba(76,141,255,.8)", 1); }
+  if (st.ind.has("kc")) { const k = I.keltner(h, l, c); line(pts(k.up), "rgba(34,211,238,.8)", 1); line(pts(k.mid), "rgba(34,211,238,.5)", 1, 0, { lineStyle: 2 }); line(pts(k.lo), "rgba(34,211,238,.8)", 1); }
+  if (st.ind.has("dc")) { const k = I.donchian(h, l); line(pts(k.up), "rgba(192,132,252,.85)", 1); line(pts(k.mid), "rgba(192,132,252,.5)", 1, 0, { lineStyle: 2 }); line(pts(k.lo), "rgba(192,132,252,.85)", 1); }
+  if (st.ind.has("ichi")) {
+    const k = I.ichimoku(h, l, c), fut = futuro(time[n - 1], k.shift, st.tf), tt = time.concat(fut);
+    const sh = (arr) => arr.map((x, i) => ({ time: tt[i + k.shift], value: x })).filter((p) => p.time && p.value != null);
+    line(pts(k.tenkan), "#22d3ee", 1, 0, { title: "Tenkan" }); line(pts(k.kijun), "#f472b6", 1, 0, { title: "Kijun" });
+    line(sh(k.spanA), "rgba(46,229,157,.75)", 1); line(sh(k.spanB), "rgba(255,107,129,.75)", 1);
+    line(pts(k.chikou), "rgba(138,151,173,.6)", 1);
+  }
+  if (st.ind.has("psar")) line(pts(I.psar(h, l)), "#f5b942", 1, 0, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 });
+  if (st.ind.has("st")) { const s = I.supertrend(h, l, c); line(pts(s.line.map((x, i) => (s.dir[i] === 1 ? x : null))), COL.up, 2); line(pts(s.line.map((x, i) => (s.dir[i] === -1 ? x : null))), COL.dn, 2); }
+
+  // paneles inferiores
+  let pane = 0;
+  const nivel = (s, p, col = "rgba(138,151,173,.6)") => s.createPriceLine({ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+  const panel = () => ++pane;
+  if (st.ind.has("rsi")) { const p = panel(), s = line(pts(I.rsi(c)), "#c084fc", 1.5, p, { title: "RSI 14", lastValueVisible: true }); nivel(s, 70); nivel(s, 30); nivel(s, 50, "rgba(138,151,173,.25)"); }
+  if (st.ind.has("macd")) {
+    const p = panel(), m = I.macd(c);
+    const hs = chart.addSeries(LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, p);
+    hs.setData(time.map((t, i) => (m.hist[i] == null ? { time: t } : { time: t, value: m.hist[i], color: m.hist[i] >= 0 ? (i && m.hist[i] < m.hist[i - 1] ? "rgba(46,229,157,.45)" : "rgba(46,229,157,.9)") : (i && m.hist[i] > m.hist[i - 1] ? "rgba(255,107,129,.45)" : "rgba(255,107,129,.9)") })));
+    line(pts(m.macd), "#4c8dff", 1.5, p, { title: "MACD", lastValueVisible: true }); line(pts(m.signal), "#f5b942", 1.5, p, { title: "Señal" });
+  }
+  if (st.ind.has("stoch")) { const p = panel(), s = I.stoch(h, l, c); const a = line(pts(s.k), "#4c8dff", 1.5, p, { title: "%K", lastValueVisible: true }); line(pts(s.d), "#f5b942", 1.5, p, { title: "%D" }); nivel(a, 80); nivel(a, 20); }
+  if (st.ind.has("cci")) { const p = panel(), s = line(pts(I.cci(h, l, c)), "#22d3ee", 1.5, p, { title: "CCI 20", lastValueVisible: true }); nivel(s, 100); nivel(s, -100); }
+  if (st.ind.has("willr")) { const p = panel(), s = line(pts(I.willr(h, l, c)), "#f472b6", 1.5, p, { title: "%R", lastValueVisible: true }); nivel(s, -20); nivel(s, -80); }
+  if (st.ind.has("roc")) { const p = panel(), s = line(pts(I.roc(c)), "#60a5fa", 1.5, p, { title: "ROC 12", lastValueVisible: true }); nivel(s, 0); }
+  if (st.ind.has("adx")) { const p = panel(), a = I.adx(h, l, c); const s = line(pts(a.adx), "#f5b942", 2, p, { title: "ADX", lastValueVisible: true }); line(pts(a.pdi), COL.up, 1, p, { title: "+DI" }); line(pts(a.mdi), COL.dn, 1, p, { title: "−DI" }); nivel(s, 25); }
+  if (st.ind.has("atr")) line(pts(I.atr(h, l, c)), "#22d3ee", 1.5, panel(), { title: "ATR 14", lastValueVisible: true });
+  if (st.ind.has("obv")) line(pts(I.obv(c, v)), "#4c8dff", 1.5, panel(), { title: "OBV", lastValueVisible: true, priceFormat: { type: "volume" } });
+  if (st.ind.has("mfi")) { const p = panel(), s = line(pts(I.mfi(h, l, c, v)), "#2ee59d", 1.5, p, { title: "MFI 14", lastValueVisible: true }); nivel(s, 80); nivel(s, 20); }
+  const panes = chart.panes();
+  box.parentElement.style.height = panes.length > 2 ? `calc(clamp(380px, 64vh, 680px) + ${(panes.length - 2) * 120}px)` : "";
+  if (panes.length > 1) { panes[0].setStretchFactor(panes.length > 3 ? 2.2 : 3); for (let i = 1; i < panes.length; i++) panes[i].setStretchFactor(1); }
+
+  // rango visible
+  const [, bars] = RANGOS.find(([k]) => k === st.rango) || RANGOS[2];
+  const vis = bars ? Math.max(20, Math.round(bars / TF[st.tf])) : n;
+  const desde = Math.max(0, n - vis);
+
+  // promedio de compra y operaciones
+  const ops = operaciones(st.t), marks = [];
+  if (st.prom) {
+    if (ops.promMio) velasS.createPriceLine({ price: ops.promMio, color: "#4c8dff", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "Tu promedio" });
+    if (ops.promCoco) velasS.createPriceLine({ price: ops.promCoco, color: "#f5b942", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "Prom. Coco" });
+  }
+  const enBarra = (f) => { let k = time.findIndex((t) => t >= f); if (k < 0) return null; if (time[k] > f && k > 0 && st.tf !== "D") k--; return time[k]; };
+  if (st.ops) {
+    ops.mias.forEach((m) => { const t1 = enBarra(m.f); if (t1) marks.push({ time: t1, position: "belowBar", color: "#4c8dff", shape: "arrowUp", text: "C" }); if (m.pv != null) { const t2 = enBarra(m.fv); if (t2) marks.push({ time: t2, position: "aboveBar", color: "#ff6b81", shape: "arrowDown", text: "V" }); } });
+    ops.coco.forEach((m) => { const t1 = enBarra(m.f); if (t1) marks.push({ time: t1, position: "belowBar", color: "#f5b942", shape: "arrowUp", text: "Coco" }); if (m.pv != null) { const t2 = enBarra(m.fv); if (t2) marks.push({ time: t2, position: "aboveBar", color: "#f5b942", shape: "arrowDown", text: "Coco V" }); } });
+  }
+
+  // Auto Fibonacci (sobre el período elegido)
+  const fibInfo = $("gFib");
+  fibInfo.hidden = !st.fib;
+  if (st.fib) {
+    const f = I.autoFib(h, l, vis);
+    if (f) {
+      const fin = futuro(time[n - 1], 6, st.tf).pop();
+      const colF = { 0: "#8a97ad", 0.236: "#ff6b81", 0.382: "#f5b942", 0.5: "#2ee59d", 0.618: "#22d3ee", 0.786: "#4c8dff", 1: "#8a97ad", 1.272: "#c084fc", 1.618: "#f472b6" };
+      f.niveles.forEach(({ r, p }) => {
+        const s = chart.addSeries(LW.LineSeries, { color: colF[r], lineWidth: r === 0.618 || r === 0.5 ? 2 : 1, lineStyle: r > 1 ? 2 : 0, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: `${nf(r * 100, r * 100 % 1 ? 1 : 0)}%` }, 0);
+        s.setData([{ time: time[f.desde], value: p }, { time: fin, value: p }]);
+      });
+      const cur = c[n - 1], niv = f.niveles.filter((x) => x.r <= 1).sort((a, b) => a.p - b.p);
+      const abajo = niv.filter((x) => x.p <= cur).pop(), arriba = niv.find((x) => x.p > cur);
+      fibInfo.innerHTML = `<b>Auto Fibonacci</b> · ${f.alcista ? "tramo alcista" : "tramo bajista"} del ${fd(time[f.alcista ? f.li : f.hi])} (US$ ${nf(f.alcista ? f.L : f.H)}) al ${fd(time[f.alcista ? f.hi : f.li])} (US$ ${nf(f.alcista ? f.H : f.L)}). ` +
+        (abajo && arriba ? `Hoy está entre el <b>${nf(abajo.r * 100, 1)}%</b> (US$ ${nf(abajo.p)}) y el <b>${nf(arriba.r * 100, 1)}%</b> (US$ ${nf(arriba.p)}).` : "");
+    } else fibInfo.textContent = "No hay un tramo claro para trazar Fibonacci en este período.";
+  }
+
+  // Auto Elliott
+  const ellInfo = $("gEll");
+  ellInfo.hidden = !st.ell;
+  if (st.ell) {
+    const a = I.atr(h, l, c).slice(desde).filter((x) => x != null), atrPct = a.length ? a.reduce((s, x) => s + x, 0) / a.length / c[n - 1] : 0.02;
+    // prueba varios tamaños de giro y se queda con el conteo que termina más cerca de hoy
+    let umbral = Math.min(0.25, Math.max(0.04, atrPct * 2.8)), piv = [], e = null, mejor = -1;
+    for (const k of [4, 3, 2.2, 1.6]) {
+      const u = Math.min(0.3, Math.max(0.03, atrPct * k));
+      const pv = I.zigzag(h.slice(desde), l.slice(desde), u).map((p) => ({ ...p, i: p.i + desde }));
+      const ee = I.autoElliott(pv);
+      const fin = ee ? (ee.corr.length ? ee.corr[ee.corr.length - 1].i : ee.ondas[5].i) : -1;
+      if (fin > mejor + (n - desde) * 0.05) { mejor = fin; e = ee; umbral = u; piv = pv; }
+      if (!piv.length) { piv = pv; umbral = u; }
+    }
+    const zz = chart.addSeries(LW.LineSeries, { color: "rgba(138,151,173,.55)", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, 0);
+    zz.setData(piv.map((p) => ({ time: time[p.i], value: p.p })));
+    if (e) {
+      const ondas = e.ondas.concat(e.corr);
+      const ws = chart.addSeries(LW.LineSeries, { color: "#22d3ee", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, 0);
+      ws.setData(ondas.map((p) => ({ time: time[p.i], value: p.p })));
+      ondas.forEach((p) => marks.push({ time: time[p.i], position: p.t === "H" ? "aboveBar" : "belowBar", color: /[ABC]/.test(p.lab) ? "#f472b6" : "#22d3ee", shape: "circle", text: p.lab === "0" ? "" : p.lab, size: 0.6 }));
+      ellInfo.innerHTML = `<b>Auto Elliott</b> · impulso ${e.up ? "alcista" : "bajista"} de 5 ondas del ${fd(time[e.ondas[0].i])} al ${fd(time[e.ondas[5].i])}` + (e.corr.length ? `, y corrección ${e.corr.map((x) => x.lab).join("-")} en curso.` : ". Después de un impulso completo suele venir una corrección A-B-C.") + ` <span class="sub">Pivotes de ${nf(umbral * 100, 0)}% o más.</span>`;
+    } else ellInfo.innerHTML = `<b>Auto Elliott</b> · en este período no aparece un conteo de 5 ondas que cumpla las reglas. Se muestra el zigzag de los giros de ${nf(umbral * 100, 0)}% o más; probá con un período más largo o la vista semanal.`;
+  }
+  if (marks.length) LW.createSeriesMarkers(velasS, marks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)));
+
+  if (bars) chart.timeScale().setVisibleLogicalRange({ from: desde, to: n + 6 }); else chart.timeScale().fitContent();
+
+  // leyenda con los valores de la vela bajo la cruz
+  const leg = $("gLeg");
+  const show = (i) => {
+    if (i == null || i < 0 || i >= n) i = n - 1;
+    const ch = i > 0 ? d.c[i] / d.c[i - 1] - 1 : null;
+    leg.innerHTML = `<b>${esc(st.t)}</b> <span class="lg-d">${fd(time[i])}</span> A <b>${nf(d.o[i])}</b> M <b>${nf(d.h[i])}</b> m <b>${nf(d.l[i])}</b> C <b class="${ch >= 0 ? "pos" : "neg"}">${nf(d.c[i])}</b> <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>`;
+  };
+  show(n - 1);
+  chart.subscribeCrosshairMove((p) => { if (!p || !p.time) return show(n - 1); show(time.indexOf(typeof p.time === "string" ? p.time : `${p.time.year}-${String(p.time.month).padStart(2, "0")}-${String(p.time.day).padStart(2, "0")}`)); });
+}
+
+// ---------- cabecera con el precio ----------
+function cabecera(raw) {
+  const n = raw.c.length, c = raw.c[n - 1], ch = raw.c[n - 1] / raw.c[n - 2] - 1;
+  const desde = Math.max(0, n - 252), H = Math.max(...raw.h.slice(desde)), L = Math.min(...raw.l.slice(desde));
+  const nom = window.__mia ? window.__mia.nombre(st.t) : "";
+  const pos = H > L ? ((c - L) / (H - L)) * 100 : 50;
+  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span></div><div class="gq-p">US$ ${nf(c)} <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span></div><div class="sub">Cierre del ${fd(raw.t[n - 1])}</div></div>
+    <div class="gq-r"><div class="lbl">Rango de 52 semanas</div><div class="r52"><span>${nf(L)}</span><div class="r52b"><i style="left:${pos.toFixed(1)}%"></i></div><span>${nf(H)}</span></div><div class="sub">${nf((c / H - 1) * 100, 1)}% del máximo · ${nf((c / L - 1) * 100, 1)}% sobre el mínimo</div></div></div>`;
+}
+
+// ---------- interfaz ----------
+function tickers() {
+  const S = window.__mia ? window.__mia.series() : {};
+  return Object.keys(S).sort();
+}
+function chips() {
+  const mias = [...new Set((window.__mia ? window.__mia.list() : []).filter((m) => m.pv == null).map((m) => m.t))];
+  const coco = [...new Set((window.__coco ? window.__coco() : []).filter((e) => e.pv == null).map((e) => e.t))];
+  const grupo = (tit, ts) => (ts.length ? `<div class="gch"><span class="sub">${tit}</span>${ts.map((t) => `<button type="button" data-gt="${esc(t)}" class="${t === st.t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>` : "");
+  $("gChips").innerHTML = grupo("Mis activos", mias) + grupo("Cartera Coco", coco) + grupo("Índices", ["SPY", "QQQ", "DIA", "IWM"]) + (mias.length ? "" : grupo("Populares", ["AAPL", "NVDA", "MSFT", "MELI", "GGAL", "YPF"]));
+  $("gChips").querySelectorAll("[data-gt]").forEach((b) => (b.onclick = () => elegir(b.dataset.gt)));
+}
+function elegir(t) {
+  t = String(t || "").toUpperCase().trim(); if (!t) return;
+  if (!tickers().includes(t)) { $("gMsg").textContent = `No tenemos datos de ${t}. Pedile a Coco que lo sume desde Ayuda.`; return; }
+  st.t = t; save(); $("gTick").value = ""; chips();
+  if (st.sub === "tec") dibujar(); else renderFundamental($("gFund"), t);
+  if (window.__track) window.__track("grafico-" + t);
+}
+function toolbar() {
+  const seg = (id, items, cur, fn) => { $(id).innerHTML = items.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === cur}">${l}</button>`).join(""); $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { fn(b.dataset.v); $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); })); };
+  seg("gTf", [["D", "Diario"], ["S", "Semanal"], ["M", "Mensual"]], st.tf, (v) => { st.tf = v; save(); dibujar(); });
+  seg("gRg", RANGOS.map(([k]) => [k, k]), st.rango, (v) => { st.rango = v; save(); dibujar(); });
+  const tg = (id, k) => { const b = $(id); b.setAttribute("aria-pressed", String(st[k])); b.onclick = () => { st[k] = !st[k]; b.setAttribute("aria-pressed", String(st[k])); save(); dibujar(); }; };
+  tg("gProm", "prom"); tg("gOps", "ops"); tg("gFibB", "fib"); tg("gEllB", "ell"); tg("gVol", "vol");
+  $("gIndN").textContent = st.ind.size;
+}
+function panelIndicadores() {
+  const grupos = [...new Set(IND.map((x) => x.g))];
+  $("gIndList").innerHTML = grupos.map((g) => `<fieldset><legend>${esc(g)}</legend>${IND.filter((x) => x.g === g).map((x) => `<label class="ind"><input type="checkbox" value="${x.k}" ${st.ind.has(x.k) ? "checked" : ""}><span><b>${esc(x.l)}</b><small>${esc(x.d)}</small></span></label>`).join("")}</fieldset>`).join("");
+  $("gIndList").querySelectorAll("input").forEach((i) => (i.onchange = () => { if (i.checked) st.ind.add(i.value); else st.ind.delete(i.value); save(); $("gIndN").textContent = st.ind.size; }));
+}
+
+let listo = false, cargando = null;
+function cargarLib() {
+  if (window.LightweightCharts) return Promise.resolve();
+  return cargando || (cargando = new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "vendor/lightweight-charts.js"; s.onload = ok; s.onerror = () => { cargando = null; ko(new Error("no se pudo cargar el gráfico")); }; document.head.appendChild(s); }));
+}
+function sub(k) {
+  st.sub = k; save();
+  document.querySelectorAll("#gSub [data-gs]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gs === k)));
+  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund";
+  if (k === "tec") dibujar(); else renderFundamental($("gFund"), st.t);
+}
+
+const esperarDatos = async () => { for (let i = 0; i < 50 && !tickers().length; i++) await new Promise((r) => setTimeout(r, 200)); };
+async function abrir() {
+  await esperarDatos();
+  if (!listo) {
+    listo = true;
+    const ts = tickers();
+    $("gList").innerHTML = ts.map((t) => `<option value="${esc(t)}">${esc(window.__mia.nombre(t))}</option>`).join("");
+    $("gTick").addEventListener("change", (e) => elegir(e.target.value));
+    $("gTick").addEventListener("keydown", (e) => { if (e.key === "Enter") elegir(e.target.value); });
+    $("gGo").onclick = () => elegir($("gTick").value);
+    document.querySelectorAll("#gSub [data-gs]").forEach((b) => (b.onclick = () => sub(b.dataset.gs)));
+    $("gIndBtn").onclick = () => { panelIndicadores(); $("gInd").showModal(); };
+    $("gIndOk").onclick = () => { $("gInd").close(); dibujar(); };
+    $("gIndClear").onclick = () => { st.ind.clear(); panelIndicadores(); $("gIndN").textContent = 0; };
+    toolbar();
+    new MutationObserver(() => { if (chart && !$("p-graf").hidden) dibujar(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+  if (!st.t || !tickers().includes(st.t)) {
+    const mias = (window.__mia ? window.__mia.list() : []).filter((m) => m.pv == null).map((m) => m.t);
+    const coco = (window.__coco ? window.__coco() : []).filter((e) => e.pv == null).map((e) => e.t);
+    st.t = mias[0] || coco[0] || "SPY";
+  }
+  chips();
+  try { await cargarLib(); } catch (e) { $("gMsg").textContent = "No se pudo cargar el gráfico. Revisá tu conexión y volvé a abrir la solapa."; return; }
+  sub(st.sub);
+}
+window.__graf = { abrir };
+if (!$("p-graf").hidden) abrir();

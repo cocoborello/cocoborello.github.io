@@ -22,7 +22,7 @@ $("helpCancel").onclick = close;
 dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
 
 function tech() {
-  const tab = ["coco", "mia", "news"].find((k) => !$("p-" + k).hidden) || "?";
+  const tab = ["coco", "mia", "graf", "news"].find((k) => !$("p-" + k).hidden) || "?";
   const sub = (document.querySelector(`#p-${tab} .subnav [aria-selected="true"]`) || {}).textContent || "";
   return [
     `Versión: ${VERSION}`,
