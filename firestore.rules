@@ -5,7 +5,7 @@ service cloud.firestore {
     match /users/{uid}/posiciones/{id} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['t', 'f', 'px', 'fv', 'pv'])
+        && request.resource.data.keys().hasOnly(['t', 'f', 'px', 'q', 'fv', 'pv'])
         && request.resource.data.t is string && request.resource.data.t.size() <= 12
         && request.resource.data.f is string && request.resource.data.px is number;
     }
