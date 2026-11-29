@@ -1,0 +1,192 @@
+// Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
+import { FB_CONFIG } from "./firebase-config.js";
+
+const mk = (s) => ({
+  get(k) { try { return s().getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { s().setItem(k, v); } catch (e) {} },
+  del(k) { try { s().removeItem(k); } catch (e) {} },
+});
+const localSafe = mk(() => localStorage);
+const sessionStorageSafe = mk(() => sessionStorage);
+
+const $ = (id) => document.getElementById(id);
+const msg = (t) => { $("aMsg2").textContent = t || ""; };
+
+const ready = FB_CONFIG && FB_CONFIG.apiKey && !/PEGAR/.test(FB_CONFIG.apiKey);
+if (!ready) {
+  $("authOff").hidden = false;
+  $("authBox").hidden = true;
+} else {
+  start().catch((e) => { msg("No se pudo cargar el inicio de sesión. Revisá tu conexión y recargá."); console.error(e); });
+}
+
+async function start() {
+  const V = "10.12.2";
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`),
+  ]);
+  const app = initializeApp(FB_CONFIG);
+  const auth = A.getAuth(app);
+  auth.languageCode = "es";
+  const db = F.getFirestore(app);
+
+  // ---------- errores en castellano ----------
+  const ERR = {
+    "auth/invalid-email": "Ese email no es válido.",
+    "auth/missing-password": "Poné tu contraseña.",
+    "auth/weak-password": "La contraseña tiene que tener al menos 6 caracteres.",
+    "auth/email-already-in-use": "Ya hay una cuenta con ese email. Tocá \"Entrar\".",
+    "auth/invalid-credential": "Email o contraseña incorrectos.",
+    "auth/wrong-password": "Email o contraseña incorrectos.",
+    "auth/user-not-found": "No hay una cuenta con ese email. Creala abajo.",
+    "auth/too-many-requests": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
+    "auth/popup-closed-by-user": "Cerraste la ventana de Google antes de terminar.",
+    "auth/network-request-failed": "Sin conexión. Probá de nuevo.",
+    "auth/unauthorized-domain": "Falta autorizar este sitio en Firebase (avisale a Coco).",
+    "auth/operation-not-allowed": "Esta forma de entrar todavía no está activada (avisale a Coco).",
+  };
+  const say = (e) => msg(ERR[e && e.code] || "No se pudo: " + ((e && (e.code || e.message)) || e));
+
+  const keep = () => $("keep").checked;
+  const persist = () => A.setPersistence(auth, keep() ? A.browserLocalPersistence : A.browserSessionPersistence);
+
+  // ---------- Google ----------
+  const inApp = /WhatsApp|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
+  $("gIn").onclick = async () => {
+    if (inApp) { msg("Google no deja entrar desde el navegador de WhatsApp. Abrí este link en Chrome o Safari (menú ⋮ o ⋯ → Abrir en el navegador) o entrá con tu email."); return; }
+    msg("");
+    try {
+      await persist();
+      const prov = new A.GoogleAuthProvider();
+      prov.setCustomParameters({ prompt: "select_account" });
+      try { await A.signInWithPopup(auth, prov); }
+      catch (e) { if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") await A.signInWithRedirect(auth, prov); else throw e; }
+    } catch (e) { say(e); }
+  };
+  A.getRedirectResult(auth).catch(say);
+
+  // ---------- email y contraseña ----------
+  let reg = false;
+  const setMode = (r) => {
+    reg = r;
+    $("nameL").hidden = !r;
+    $("eGo").textContent = r ? "Crear cuenta" : "Entrar";
+    $("ePass").autocomplete = r ? "new-password" : "current-password";
+    $("eMode").textContent = r ? "¿Ya tenés cuenta? Entrá" : "¿No tenés cuenta? Creala";
+    $("eForgot").hidden = r;
+    msg("");
+  };
+  $("eMode").onclick = () => setMode(!reg);
+  $("eForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const em = $("eMail").value.trim(), pw = $("ePass").value, nm = $("eName").value.trim();
+    if (!em || !pw) { msg("Completá email y contraseña."); return; }
+    if (reg && !nm) { msg("Elegí un nombre de usuario."); return; }
+    $("eGo").disabled = true;
+    try {
+      await persist();
+      if (reg) {
+        const c = await A.createUserWithEmailAndPassword(auth, em, pw);
+        await A.updateProfile(c.user, { displayName: nm.slice(0, 40) });
+        $("whoName").textContent = nm;
+        A.sendEmailVerification(c.user).catch(() => {});
+      } else {
+        await A.signInWithEmailAndPassword(auth, em, pw);
+      }
+      $("ePass").value = "";
+    } catch (e) { say(e); }
+    $("eGo").disabled = false;
+  };
+  $("eForgot").onclick = async () => {
+    const em = $("eMail").value.trim();
+    if (!em) { msg("Escribí tu email arriba y tocá de nuevo \"Olvidé mi contraseña\"."); return; }
+    try { await A.sendPasswordResetEmail(auth, em); msg("Te mandamos un email para elegir una contraseña nueva (mirá también en spam)."); }
+    catch (e) { say(e); }
+  };
+  $("outBtn").onclick = () => { sessionStorageSafe.del("cc.unlocked"); A.signOut(auth); };
+
+  // ---------- sesión ----------
+  let unsub = null, current = null;
+  A.onAuthStateChanged(auth, (u) => {
+    current = u;
+    if (unsub) { unsub(); unsub = null; }
+    $("miaAuth").hidden = !!u;
+    $("miaApp").hidden = !u;
+    if (!u) {
+      window.__auth = null;
+      window.__setMia && window.__setMia([]);
+      hideLock();
+      return;
+    }
+    $("whoName").textContent = u.displayName || u.email || "vos";
+    const col = F.collection(db, "users", u.uid, "posiciones");
+    window.__auth = {
+      uid: u.uid,
+      put: (id, o) => F.setDoc(F.doc(col, id), o),
+      del: (id) => F.deleteDoc(F.doc(col, id)),
+    };
+    const tm = setTimeout(() => { $("mMsg").textContent = "Tarda en cargar tu cartera… revisá tu conexión."; }, 10000);
+    unsub = F.onSnapshot(col, (s) => {
+      clearTimeout(tm);
+      window.__setMia && window.__setMia(s.docs.map((d) => ({ id: d.id, data: d.data() })));
+    }, (e) => { clearTimeout(tm); $("mMsg").textContent = "No se pudo leer tu cartera: " + (e.code || e.message); });
+    bioUI();
+    maybeLock();
+  });
+
+  // ---------- huella / cara (WebAuthn del propio celular) ----------
+  // Es un candado de este dispositivo: la sesión sigue abierta y para ver Mi cartera
+  // se pide la huella o la cara (o el PIN del teléfono, según cómo lo tengas configurado).
+  const bioKey = () => current && "cc.bio." + current.uid;
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const rnd = () => crypto.getRandomValues(new Uint8Array(32));
+  let bioOK = false;
+  try { bioOK = !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { bioOK = false; }
+
+  function bioUI() {
+    const b = $("bioBtn");
+    if (!bioOK || !current || !keep()) { b.hidden = true; return; }
+    b.hidden = false;
+    b.textContent = localSafe.get(bioKey()) ? "Quitar desbloqueo con huella" : "Activar desbloqueo con huella";
+  }
+  $("keep").addEventListener("change", bioUI);
+  $("bioBtn").onclick = async () => {
+    if (localSafe.get(bioKey())) { localSafe.del(bioKey()); $("bioMsg").textContent = "Listo, ya no se pide la huella."; bioUI(); return; }
+    try {
+      const cred = await navigator.credentials.create({ publicKey: {
+        challenge: rnd(),
+        rp: { name: "Cartera Coco" },
+        user: { id: new TextEncoder().encode(current.uid).slice(0, 64), name: current.email || current.uid, displayName: current.displayName || current.email || "Usuario" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+        timeout: 60000,
+      } });
+      localSafe.set(bioKey(), b64(cred.rawId));
+      sessionStorageSafe.set("cc.unlocked", current.uid);
+      $("bioMsg").textContent = "Listo: la próxima vez que abras Mi cartera te pide la huella o la cara.";
+    } catch (e) { $("bioMsg").textContent = "No se activó la huella" + (e && e.name === "NotAllowedError" ? " (cancelado)." : ": " + (e && e.message || e)); }
+    bioUI();
+  };
+
+  function hideLock() { $("lock").hidden = true; document.body.style.overflow = ""; }
+  function maybeLock() {
+    const id = current && localSafe.get(bioKey());
+    const onMia = !$("p-mia").hidden;
+    if (id && onMia && sessionStorageSafe.get("cc.unlocked") !== current.uid) { $("lock").hidden = false; document.body.style.overflow = "hidden"; }
+    else hideLock();
+  }
+  new MutationObserver(maybeLock).observe($("p-mia"), { attributes: true, attributeFilter: ["hidden"] });
+  $("lockGo").onclick = async () => {
+    const id = localSafe.get(bioKey());
+    try {
+      await navigator.credentials.get({ publicKey: { challenge: rnd(), allowCredentials: [{ type: "public-key", id: unb64(id) }], userVerification: "required", timeout: 60000 } });
+      sessionStorageSafe.set("cc.unlocked", current.uid);
+      hideLock();
+    } catch (e) { $("lockTxt").textContent = "No se pudo desbloquear. Probá de nuevo o entrá con tu contraseña."; }
+  };
+  $("lockOut").onclick = () => { localSafe.del(bioKey()); sessionStorageSafe.del("cc.unlocked"); hideLock(); A.signOut(auth); };
+}
+
