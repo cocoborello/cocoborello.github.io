@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611292346";
+import { renderPro, alertasPropias } from "./pro.js?v=202611292358";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -718,9 +718,33 @@ async function shareImage(label, A) {
 // ======================= ESTADO Y DATOS =======================
 let D = null, PR = null, PRS = null, NEWS = null, RES = null, MIA = [], SNAP = {}, CAL = null;
 const LAST = { mia: null, coco: null }; // últimos análisis, para el asistente
-function allSeries() { const s = Object.assign({}, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return s; }
+// precios de la base amplia (~1.200 acciones y ETF, rama "datos") para activos de Mi cartera que no están en la base principal
+const DATOS = "https://raw.githubusercontent.com/cocoborello/cartera-coco/datos/";
+const EXTRA = {}, EXTRA_P = new Map(); let AMP = null;
+async function universoAmplio() {
+  if (AMP) return AMP;
+  try { const r = await fetch(DATOS + "universo.json"); AMP = r.ok ? await r.json() : {}; } catch (e) { AMP = {}; }
+  return AMP;
+}
+function cargarExtra(ts) {
+  const falt = [...new Set(ts)].filter((t) => t && !(PRS && PRS[t]) && !EXTRA[t]);
+  if (!falt.length) return Promise.resolve(false);
+  return universoAmplio().then((U) => {
+    const set = new Set(U.t || []);
+    return Promise.all(falt.filter((t) => set.has(t)).map((t) => {
+      if (!EXTRA_P.has(t)) EXTRA_P.set(t, fetch(DATOS + "velas/" + encodeURIComponent(t) + ".json").then((r) => (r.ok ? r.json() : null)).then((v) => {
+        if (!v || !v.t) return;
+        const ini = PR && PR.fechas ? PR.fechas[0] : "2023-01-01", out = [];
+        v.t.forEach((d, i) => { if (d >= ini && v.c[i] > 0) out.push([d, v.c[i]]); });
+        if (out.length > 5) EXTRA[t] = out;
+      }).catch(() => {}));
+      return EXTRA_P.get(t);
+    })).then(() => true);
+  });
+}
+function allSeries() { const s = Object.assign({}, EXTRA, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return s; }
 function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY && D.actualizado].filter(Boolean).sort().pop() || today(); }
-function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || ""; }
+function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || (AMP && AMP.nombres && AMP.nombres[t]) || ""; }
 
 // ---------- Cartera Coco ----------
 function renderCoco() {
@@ -760,7 +784,7 @@ function saveMia() {
   return true;
 }
 window.__mia = {
-  series: () => allSeries(), list: () => MIA, hoy: () => hoyMia(), nombre: (t) => nombre(t), logged: () => !!(window.__auth && window.__auth.uid),
+  series: () => allSeries(), cargarSeries: (ts) => cargarExtra(ts).then(() => allSeries()), list: () => MIA, hoy: () => hoyMia(), nombre: (t) => nombre(t), logged: () => !!(window.__auth && window.__auth.uid),
   apply(entries, replace) { if (replace) MIA = []; MIA.push(...entries); const ok = saveMia(); renderMia(); renderNews(); return ok; },
   applyDiv(list, replace) {
     const Au = window.__auth; if (!Au || !Au.putDiv) return 0;
@@ -774,7 +798,8 @@ window.__mia = {
   },
 };
 window.__setDiv = (docs) => { DIVM = docs.map((d) => ({ id: d.id, ...d.data })).filter((d) => d.t && d.f && d.usd > 0); renderMia(); };
-window.__setMia = (docs) => { if (docs.length && !LS.get("cc.sub.dMia") && $("dMia")._built) showSub($("dMia"), "res", false); SNAP = {}; MIA = docs.map((d) => { SNAP[d.id] = d.data; return { id: d.id, ...d.data }; }); renderMia(); renderNews(); if (window.__graf && window.__graf.refrescar) window.__graf.refrescar(); };
+window.__setMia = (docs) => { if (docs.length && !LS.get("cc.sub.dMia") && $("dMia")._built) showSub($("dMia"), "res", false); SNAP = {}; MIA = docs.map((d) => { SNAP[d.id] = d.data; return { id: d.id, ...d.data }; }); renderMia(); renderNews();
+  cargarExtra(MIA.map((m) => m.t)).then((nuevo) => { if (nuevo) { renderMia(); if (window.__graf && window.__graf.refrescar) window.__graf.refrescar(); } }); if (window.__graf && window.__graf.refrescar) window.__graf.refrescar(); };
 
 // Compras partidas: mismo activo y mismo día (o misma venta) cargadas por separado.
 function dupKey(m) { return m.pv == null ? `o|${m.t}|${m.f}` : `c|${m.t}|${m.f}|${m.fv}|${m.pv}`; }

@@ -59,7 +59,10 @@ def main():
     universo = list(NOMBRES)
     cartera = leer("cartera.json", {})
     extra = leer("extra.json", [])
-    for t in [e.get("t") for e in cartera.get("entradas", [])] + list(extra):
+    demanda = leer("tickers-demanda.json", [])  # tickers de las carteras de los suscriptos (lista anónima)
+    if isinstance(demanda, dict):
+        demanda = demanda.get("tickers", [])
+    for t in [e.get("t") for e in cartera.get("entradas", [])] + list(extra) + list(demanda)[:150]:
         t = str(t or "").upper().strip()
         if t and len(t) <= 10 and t not in universo:
             universo.append(t)

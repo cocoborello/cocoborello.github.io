@@ -28,7 +28,11 @@ const ALIAS = {
   LOMA: ["LOMA", 5], EDN: ["EDN", 20], BBAR: ["BBAR", 3], VIST: ["VIST", 1],
 };
 const SKIPWORDS = new Set(["CEDEAR", "CEDEARS", "ACCION", "ACCIONES", "ACC", "BONO", "BONOS", "ON", "FCI", "COMPRA", "VENTA", "BOLETO", "INC", "CORP", "CO", "LTD", "SA", "S.A.", "ADR", "THE", "CLASS", "CL", "DIVIDENDO", "DIVIDENDOS", "DIVIDEND", "DIV", "EFECTIVO", "CASH", "PAGO", "EN", "DE", "POR"]);
-const RATIOS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 36, 40, 42, 45, 48, 50, 52, 55, 60, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 240, 250, 300, 400, 500];
+const RATIOS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 36, 39, 40, 42, 45, 46, 48, 50, 52, 55, 58, 60, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 240, 250, 300, 400, 500];
+// ratios de CEDEAR conocidos (cuántos CEDEAR equivalen a una acción de EE. UU.)
+const CEDEAR = { AAPL: 20, MSFT: 30, GOOGL: 58, AMZN: 144, META: 24, NVDA: 24, MELI: 120, TSLA: 15, KO: 5, AVGO: 39, IBIT: 10 };
+// el CEDEAR cotiza al dólar CCL, que suele estar algo arriba del MEP: el ratio medido con el MEP sale ~3,5 % más bajo
+const CCL_MEP = 1.035;
 const snap = (r) => { if (!(r > 0)) return null; let best = null, bd = 9; for (const x of RATIOS) { const d = Math.abs(Math.log(r / x)); if (d < bd) { bd = d; best = x; } } return bd < 0.18 ? best : null; };
 
 // ---------- lectura de archivos ----------
@@ -195,7 +199,13 @@ function buildMap() {
 document.querySelectorAll("input[name=cur],input[name=mode]").forEach((r) => r.addEventListener("change", () => ROWS && run()));
 
 async function run() {
-  const S = M().series(), at = (t, d) => atSeries(S[t], d), mp = DET.map;
+  let S = M().series(); const mp = DET.map;
+  if (M().cargarSeries && mp.ticker != null) {
+    const pedir = new Set();
+    ROWS.slice(DET.hi + 1).forEach((r) => { const tk = pickTicker(r[mp.ticker], S); if (tk && !S[tk.t]) pedir.add(tk.t); });
+    if (pedir.size) { $("impMsg").textContent = "Buscando los precios de " + [...pedir].slice(0, 8).join(", ") + "…"; S = await M().cargarSeries([...pedir]); $("impMsg").textContent = ""; }
+  }
+  const at = (t, d) => atSeries(S[t], d);
   const mode = document.querySelector("input[name=mode]:checked").value;
   const curSel = document.querySelector("input[name=cur]:checked").value;
   const miss = ["fecha", "ticker", "cant"].filter((k) => mp[k] == null);
@@ -210,11 +220,14 @@ async function run() {
   const ops = [], divRows = [], skip = { otros: 0, sinPrecio: new Map(), fecha: 0, datos: 0 };
   for (const r of data) {
     const tipoTxt = norm(mp.tipo != null ? r[mp.tipo] : r.join(" "));
+    if (/\bfondos?\b|money market|\bfci\b|rescate a |suscripcion desde/.test(norm(r.join(" ")))) { skip.otros++; continue; }
     // dividendos cobrados
     if (/dividend|\bdiv\b|\bdiv\./.test(tipoTxt)) {
       const tk = pickTicker(r[mp.ticker], S) || pickTicker(mp.tipo != null ? r[mp.tipo] : "", S);
       const f = toDate(r[mp.fecha]);
-      let amt = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN;
+      const bruto = mp.importe != null ? toNum(r[mp.importe], style) : NaN;
+      if (bruto < 0) { skip.otros++; continue; } // retención o impuesto sobre el dividendo
+      let amt = Math.abs(bruto);
       if (!(amt > 0) && mp.precio != null && mp.cant != null) amt = Math.abs(toNum(r[mp.precio], style) * toNum(r[mp.cant], style));
       if (!tk || !f || !(amt > 0)) { skip.otros++; continue; }
       const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
@@ -269,6 +282,18 @@ async function run() {
   DIVRES = [...dmap.values()].map((d) => ({ ...d, usd: round(d.usd, 2) }));
 
   // 3) ratio y precio en US$ por acción de EE. UU.
+  //    El ratio se calcula una vez por activo (mediana de todas sus operaciones) para que compras y ventas sean coherentes.
+  const nice = (r) => { if (!(r > 0)) return null; const sn = snap(r); if (sn) return sn; const p = Math.pow(10, Math.floor(Math.log10(r)) - 1); return Math.round(r / p) * p; };
+  const rT = {};
+  ops.forEach((o) => { if (o.ratio != null) return; const u = at(o.t, o.f); if (!u) return; const m = o.cur === "USD" ? 1 : mep(o.f) * CCL_MEP; if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
+  const ratioT = {};
+  for (const t in rT) {
+    const a = rT[t].sort((x, y) => x - y), med = a[a.length >> 1];
+    if (med > 0.8 && med < 1.25) { ratioT[t] = 1; continue; }
+    // si el activo tiene un ratio conocido y la medición es compatible, se usa ese
+    ratioT[t] = CEDEAR[t] && Math.abs(Math.log(med / CEDEAR[t])) < 0.15 ? CEDEAR[t] : nice(med);
+  }
+  ops.forEach((o) => { if (o.ratio == null && ratioT[o.t]) o.ratio = ratioT[o.t]; });
   let fallback = 0;
   for (const o of ops) {
     const u = at(o.t, o.f);
