@@ -309,6 +309,14 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
 
 
 def main():
+    if os.environ.get("SOLO_DEMANDA") == "1":
+        # solo actualizar la lista anónima de tickers que piden los suscriptos (antes de que la IA busque noticias)
+        subs = suscripciones()
+        demanda = sorted({t for s in subs if s.get("mia", True) for t in (s.get("tickers") or [])})
+        with open(os.path.join(DATA, "tickers-demanda.json"), "w", encoding="utf-8") as f:
+            json.dump(demanda, f, ensure_ascii=False)
+        print(f"tickers-demanda.json: {len(demanda)} tickers de {len(subs)} suscriptos")
+        return
     res, news, cartera = leer("resumen.json", {}), leer("noticias.json", {}), leer("cartera.json", {})
     precios, mep = leer("precios.json", {}), leer("mep.json", [])
     solo, forzar = os.environ.get("SOLO", "").strip().lower(), os.environ.get("FORZAR") == "1"
