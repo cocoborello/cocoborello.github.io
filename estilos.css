@@ -654,3 +654,39 @@ footer.foot { padding-bottom: 80px; }
 .per-c > b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .per-s { font-size: 12px; color: var(--mut); line-height: 1.35; }
 @media (max-width: 560px) { .per { gap: 6px; } .per-c { padding: 8px 9px; } .per-c .lbl { font-size: 10.5px; } .per-c .lbl small { display: none; } .per-c > b { font-size: 18px; } .per-x { display: none; } .per-s { font-size: 11.5px; } }
+
+/* ---------- funciones pro: mapa de calor, calendario, objetivo, alertas, riesgo, valuación ---------- */
+.hero-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.hm { position: relative; height: 240px; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.hm-t { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 2px solid var(--surface); padding: 2px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45); font: 800 13px Inter, sans-serif; cursor: pointer; overflow: hidden; border-radius: 8px; }
+.hm-t span { font-weight: 700; font-size: 12px; }
+.hm-t:hover { filter: brightness(1.1); }
+@media (max-width: 560px) { .hm { height: 200px; } .hm-t { font-size: 11.5px; } .hm-t span { font-size: 10.5px; } }
+.cal { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cal li { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; }
+.cal-d { display: grid; place-items: center; height: 50px; border-radius: 10px; background: var(--surface-3); line-height: 1.05; }
+.cal-d b { font-size: 19px; } .cal-d span { font-size: 11px; color: var(--mut); text-transform: uppercase; font-weight: 700; }
+.cal-r .cal-d { background: rgba(76,141,255,.16); } .cal-r .cal-d b { color: var(--blue); }
+.cal-ex .cal-d, .cal-pago .cal-d { background: var(--pos-soft); } .cal-ex .cal-d b, .cal-pago .cal-d b { color: var(--pos); }
+.obj td, .obj th { vertical-align: middle; }
+.obj-in { display: inline-flex; align-items: center; gap: 4px; }
+.obj-in input { width: 70px; min-height: 36px; padding: 4px 8px; text-align: right; }
+.obj tfoot td { font-weight: 800; border-top: 1px solid var(--line-2); }
+.obj-ap { margin-top: 12px; } .obj-ap label { display: grid; gap: 6px; font-weight: 600; } .obj-ap input { max-width: 260px; }
+.obj-h { margin: 12px 0 6px; font-weight: 700; }
+.obj-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.obj-l li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); }
+.obj-l li span { font-weight: 800; } .obj-l small { color: var(--mut); }
+.pal-f { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.pal-f input, .pal-f select { min-height: 42px; }
+.pal-p { display: flex; align-items: center; gap: 6px; } .pal-p span { color: var(--mut); font-weight: 700; font-size: 13px; }
+@media (max-width: 560px) { .pal-f { grid-template-columns: 1fr 1fr; } .pal-f .btn { grid-column: 1 / -1; } }
+.pal { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.pal li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; }
+.pal li.on { border-color: rgba(245,185,66,.6); box-shadow: 0 0 0 1px rgba(245,185,66,.25) inset; }
+.rk-b { display: grid; grid-template-columns: 48px minmax(50px, 1fr); align-items: center; gap: 8px; min-width: 110px; }
+.rk-t { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.rk-t i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.rk-t i.hi { background: #f5b942; } .rk-b span { font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; }
+.corr { border-collapse: separate; border-spacing: 3px; font-size: 12px; } .corr th { font-size: 11px; color: var(--mut); padding: 2px 4px; white-space: nowrap; }
+.corr td { text-align: center; padding: 6px 4px; border-radius: 6px; min-width: 44px; font-variant-numeric: tabular-nums; color: var(--ink); }

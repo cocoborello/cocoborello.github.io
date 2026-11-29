@@ -193,6 +193,35 @@ def fila_mercado(n):
             f'<div style="font:14px/1.5 {FONT};color:{SUB}">{ESC(n.get("r", ""))}</div></td></tr></table></td></tr>')
 
 
+def bloque_eventos(mios, coco_t, cal, hoy, dias=7):
+    """Próximas presentaciones de resultados y dividendos (7 días) de los activos del suscripto y de la Cartera Coco."""
+    ev = (cal or {}).get("ev", {})
+    try:
+        h = dt.date.fromisoformat(hoy)
+    except ValueError:
+        return ""
+    lim = (h + dt.timedelta(days=dias)).isoformat()
+    filas, vistos = [], set()
+    for t in list(dict.fromkeys(list(mios) + list(coco_t))):
+        e = ev.get(t) or {}
+        for k, txt in (("r", "Presenta resultados"), ("ex", "Fecha ex-dividendo"), ("pago", "Paga dividendo")):
+            f = e.get(k)
+            if f and hoy <= f <= lim and (t, k) not in vistos:
+                vistos.add((t, k))
+                quien = "tu cartera" if t in mios else "Cartera Coco"
+                extra = f" (último: US$ {e['div']:.2f} por acción)".replace(".", ",", 1) if k != "r" and e.get("div") else ""
+                filas.append((f, t, txt + extra, quien))
+    if not filas:
+        return ""
+    filas.sort()
+    dias_txt = lambda f: "hoy" if f == hoy else ("mañana" if f == (h + dt.timedelta(days=1)).isoformat() else fdate(f))
+    items = "".join(f'<tr><td width="92" valign="top" style="padding:9px 0;font:800 13px {FONT};color:{ACC}">{ESC(dias_txt(f))}</td>'
+                    f'<td style="padding:9px 0;font:14px/1.45 {FONT};color:{INK};border-bottom:1px solid {LINE}"><b>{ESC(t)}</b> · {ESC(txt)}'
+                    f'<div style="font:12px {FONT};color:{MUT}">{ESC(quien)}</div></td></tr>' for f, t, txt, quien in filas[:12])
+    return (titulo_seccion("Próximos eventos", "Resultados y dividendos de los próximos 7 días")
+            + f'<tr><td style="padding:4px 24px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0">{items}</table></td></tr>')
+
+
 def bloque_impacto(titulo, tickers, precios, res, quien):
     """Cómo le fue hoy a un grupo de activos: promedio del día contra el S&P 500, mejor y peor, y los sectores."""
     if not tickers:
@@ -281,6 +310,7 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
 </td></tr>
 {claves_html}
 {panel_mercado(precios, mep)}
+{bloque_eventos(mios, coco_t, leer("calendario.json", {}), hoy_ar())}
 {sec_mios}
 {sec_coco}
 {sec_merc}

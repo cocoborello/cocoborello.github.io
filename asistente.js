@@ -1,6 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { puntaje } from "./fundamental.js?v=202611292242";
+import { eventos } from "./pro.js?v=202611292340";
+import { puntaje } from "./fundamental.js?v=202611292340";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -21,6 +22,7 @@ const PRESETS = [
   ["mercado", "¿Qué pasó hoy en el mercado?"],
   ["noticias", "Noticias de mis activos"],
   ["dividendos", "¿Cuánto cobré de dividendos?"],
+  ["agenda", "¿Qué eventos se vienen?"],
   ["glosario", "¿Qué es el ratio de Sharpe?"],
 ];
 
@@ -154,6 +156,14 @@ async function ticker(d, t) {
   h += `</ul><p class="as-a"><button type="button" data-fund="${esc(t)}">Ver fundamental</button><button type="button" data-graf="${esc(t)}">Ver gráfico</button></p>`;
   return h + NOREC;
 }
+function agenda(d) {
+  if (!okMia(d)) return sinCartera(d);
+  if (!d.cal) return "<p>El calendario de resultados y dividendos se actualiza cada día hábil a la noche; todavía no está disponible.</p>";
+  const L = eventos(d.grupos(d.mia).map((g) => g.t), d.cal, d.today, 45);
+  if (!L.length) return "<p>No hay presentaciones de resultados ni dividendos de tus activos en los próximos 45 días.</p>";
+  const N = { r: "presenta resultados", ex: "fecha ex-dividendo", pago: "paga dividendo" };
+  return `<p><b>Próximos eventos de tus activos</b></p><ul>${L.slice(0, 8).map((x) => `<li><b>${fd(x.f)}</b> · ${tk(x.t)} ${N[x.k]}</li>`).join("")}</ul><p class="as-s">Para cobrar un dividendo hay que tener la acción antes de la fecha ex-dividendo.</p>`;
+}
 function ayuda() {
   return `<p>Puedo ayudarte con:</p><ul><li>Un resumen de tu cartera, tus mejores y peores posiciones, el riesgo y la diversificación.</li><li>La comparación con la Cartera Coco y con el S&P 500.</li><li>El resumen del mercado del día y las noticias de tus activos.</li><li>Cualquier acción: escribí el ticker (por ejemplo <b>NVDA</b>) y te doy su puntaje fundamental.</li><li>Conceptos: Sharpe, beta, alfa, P/E, ROE, CEDEAR, dólar MEP, RSI…</li></ul>`;
 }
@@ -163,7 +173,7 @@ const TICK_STOP = new Set(["MI", "LA", "EL", "DE", "QUE", "UN", "Y", "O", "A", "
 async function responder(q, k) {
   const d = window.__datos ? window.__datos() : null;
   if (!d) return "<p>Estoy cargando los datos de la app, probá de nuevo en unos segundos.</p>";
-  const F = { resumen, extremos, riesgo, vscoco, mercado, noticias, dividendos };
+  const F = { resumen, extremos, riesgo, vscoco, mercado, noticias, dividendos, agenda };
   if (k && F[k]) return F[k](d);
   const n = norm(q);
   const m = q.match(/\$?\b([A-Z]{1,5}(?:\.[A-Z])?)\b/g);
@@ -181,6 +191,7 @@ async function responder(q, k) {
   if (/coco|compar/.test(n)) return vscoco(d);
   if (/mercado|hoy|paso|wall street|s&p|sp500/.test(n)) return mercado(d);
   if (/noticia|novedad/.test(n)) return noticias(d);
+  if (/evento|calendario|balance|resultado|agenda|se viene/.test(n)) return agenda(d);
   if (/dividend|cobr/.test(n)) return dividendos(d);
   const g = glosario(n); if (g) return g;
   return `<p>No estoy seguro de haber entendido.</p>` + ayuda();

@@ -1,0 +1,259 @@
+// Funciones profesionales del tablero: mapa de calor, calendario de resultados y dividendos,
+// objetivo y rebalanceo, alertas de precio propias, riesgo por activo, valuación al 31/12 y reporte en PDF.
+// Todo se calcula en el navegador; el objetivo y las alertas se guardan en este dispositivo.
+
+const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } } };
+const nf = (x, d = 1) => Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const ultimo = (s) => (s && s.length ? s[s.length - 1] : null);
+const precioAl = (s, f) => { if (!s) return null; let p = null; for (const [d, v] of s) { if (d > f) break; p = v; } return p; };
+const varDia = (s) => (s && s.length > 1 ? s[s.length - 1][1] / s[s.length - 2][1] - 1 : null);
+const dias = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 864e5);
+const enPesos = () => !!(window.PREF && window.PREF.enPesos && window.PREF.enPesos());
+
+export function renderPro(root, A, o, X) {
+  const mia = !!o.money;
+  heat(X.q("heat"), A, X);
+  calendario(X.q("cal"), A, X, mia);
+  if (mia) { objetivo(X.q("obj"), A, X); alertasCard(X.q("palert"), X); valuacion(X.q("val31"), A, X); }
+  riesgo(X.q("riesgo"), A, X);
+  X.q("pdf").onclick = () => reporte(A, o, X);
+}
+
+// ---------- mapa de calor (treemap) ----------
+function squarify(items, x, y, w, h) {
+  const out = [], tot = items.reduce((s, i) => s + i.v, 0); if (!tot) return out;
+  let rest = items.map((i) => ({ ...i, a: (i.v / tot) * w * h }));
+  while (rest.length) {
+    const corto = Math.min(w, h); let fila = [rest[0]], peor = Infinity;
+    const ratio = (f) => { const s = f.reduce((a, b) => a + b.a, 0), mx = Math.max(...f.map((i) => i.a)), mn = Math.min(...f.map((i) => i.a)); return Math.max((corto * corto * mx) / (s * s), (s * s) / (corto * corto * mn)); };
+    peor = ratio(fila);
+    for (let k = 1; k < rest.length; k++) { const r = ratio(fila.concat(rest[k])); if (r > peor) break; fila.push(rest[k]); peor = r; }
+    const s = fila.reduce((a, b) => a + b.a, 0);
+    if (w >= h) { const ww = s / h; let yy = y; fila.forEach((i) => { const hh = i.a / ww; out.push({ ...i, x, y: yy, w: ww, h: hh }); yy += hh; }); x += ww; w -= ww; }
+    else { const hh = s / w; let xx = x; fila.forEach((i) => { const ww = i.a / hh; out.push({ ...i, x: xx, y, w: ww, h: hh }); xx += ww; }); y += hh; h -= hh; }
+    rest = rest.slice(fila.length);
+  }
+  return out;
+}
+function colorVar(v, escala) {
+  if (v == null) return "var(--surface-3)";
+  const k = Math.min(1, Math.abs(v) / escala), a = 0.18 + 0.72 * k;
+  return v >= 0 ? `rgba(22,190,120,${a})` : `rgba(235,72,96,${a})`;
+}
+function heat(el, A, X) {
+  if (!el) return;
+  const G = X.G.filter((g) => g.w > 0);
+  if (G.length < 2) { el.innerHTML = ""; return; }
+  const modo = LS.get("cc.heat") || "dia";
+  const val = (g) => (modo === "dia" ? varDia(X.S[g.t]) : g.r);
+  const esc = modo === "dia" ? 0.04 : 0.4;
+  const T = squarify(G.map((g) => ({ t: g.t, v: g.w, r: val(g), w0: g.w })), 0, 0, 100, 100);
+  el.innerHTML = `<section class="card"><div class="card-h"><h2>Mapa de calor</h2><div class="seg-p" role="group" aria-label="Color según"><button type="button" data-hm="dia" aria-pressed="${modo === "dia"}">Hoy</button><button type="button" data-hm="tot" aria-pressed="${modo === "tot"}">Desde la compra</button></div></div>
+    <div class="hm" role="list">${T.map((i) => `<button type="button" role="listitem" class="hm-t" data-graf="${X.esc(i.t)}" style="left:${i.x}%;top:${i.y}%;width:${i.w}%;height:${i.h}%;background:${colorVar(i.r, esc)}" title="${X.esc(i.t)}: ${X.pc(i.r)} · peso ${X.pcu(i.w0)}"><b>${X.esc(i.t)}</b><span>${X.pc(i.r)}</span></button>`).join("")}</div>
+    <p class="note">El tamaño es el peso de cada posición y el color, ${modo === "dia" ? "la variación del último día" : "el resultado desde la compra"}. Tocá un cuadro para ver su gráfico.</p></section>`;
+  el.querySelectorAll("[data-hm]").forEach((b) => (b.onclick = () => { LS.set("cc.heat", b.dataset.hm); heat(el, A, X); }));
+}
+
+// ---------- calendario de resultados y dividendos ----------
+export function eventos(tickers, CAL, hoy, hasta = 60) {
+  const ev = (CAL && CAL.ev) || {}, out = [];
+  [...new Set(tickers)].forEach((t) => {
+    const e = ev[t]; if (!e) return;
+    if (e.r) out.push({ t, f: e.r, k: "r" });
+    if (e.ex) out.push({ t, f: e.ex, k: "ex", div: e.div });
+    if (e.pago && e.pago !== e.ex) out.push({ t, f: e.pago, k: "pago", div: e.div });
+  });
+  return out.filter((x) => x.f >= hoy && dias(hoy, x.f) <= hasta).sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.t < b.t ? -1 : 1));
+}
+const EVN = { r: ["Presenta resultados", "r"], ex: ["Fecha ex-dividendo", "ex"], pago: ["Paga dividendo", "pago"] };
+function calendario(el, A, X, mia) {
+  if (!el) return;
+  const ts = X.G.map((g) => g.t);
+  if (!ts.length) { el.innerHTML = ""; return; }
+  const L = eventos(ts, X.CAL, X.today);
+  const cuando = (f) => { const n = dias(X.today, f); return n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`; };
+  el.innerHTML = `<section class="card"><div class="card-h"><h2>Próximos eventos</h2><span class="sub">resultados y dividendos · 60 días</span></div>
+    ${!X.CAL ? `<div class="empty">El calendario se actualiza cada día hábil a la noche: aparece después de la próxima actualización.</div>`
+      : L.length ? `<ul class="cal">${L.map((x) => `<li class="cal-${EVN[x.k][1]}"><div class="cal-d"><b>${x.f.slice(8, 10)}</b><span>${["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][+x.f.slice(5, 7) - 1]}</span></div>
+        <div><button type="button" class="tkl" data-fund="${X.esc(x.t)}">${X.esc(x.t)}</button> · ${EVN[x.k][0]}${x.div && x.k !== "r" ? ` <span class="sub">(último: US$ ${nf(x.div, 2)} por acción)</span>` : ""}<div class="sub">${cuando(x.f)}</div></div></li>`).join("")}</ul>`
+      : `<div class="empty">No hay presentaciones de resultados ni dividendos en los próximos 60 días.</div>`}
+    <p class="note">Fechas de Yahoo Finance; las empresas a veces las confirman o cambian sobre la marcha.${mia ? " También te las avisamos en el email diario." : ""}</p></section>`;
+}
+
+// ---------- objetivo y rebalanceo ----------
+function objetivo(el, A, X) {
+  if (!el) return;
+  const G = X.G;
+  if (!G.length) { el.innerHTML = ""; return; }
+  const key = "cc.obj." + (X.uid || "anon");
+  let obj = {}; try { obj = JSON.parse(LS.get(key) || "{}"); } catch (e) { obj = {}; }
+  const tieneObj = G.some((g) => obj[g.t] != null);
+  const val = (g) => (g.qty != null && g.v != null ? g.qty * g.v : null);
+  const V = G.reduce((s, g) => s + (val(g) || 0), 0), conPlata = A.pond && V > 0;
+  const suma = G.reduce((s, g) => s + (+obj[g.t] || 0), 0);
+  const filas = G.map((g) => { const t = obj[g.t] != null ? +obj[g.t] / 100 : null, d = t == null ? null : g.w - t; return { g, t, d }; });
+  const aporteTxt = LS.get(key + ".ap") || "";
+  el.innerHTML = `<section class="card"><div class="card-h"><h2>Objetivo y rebalanceo</h2><span class="sub">peso que querés para cada activo</span></div>
+    <div class="tbl-wrap"><table class="mtab obj"><thead><tr><th>Activo</th><th class="n">Hoy</th><th class="n">Objetivo</th><th class="n">Desvío</th></tr></thead><tbody>
+    ${filas.map(({ g, t, d }) => `<tr><td><b>${X.esc(g.t)}</b></td><td class="n">${X.pcu(g.w)}</td><td class="n"><label class="obj-in"><input type="number" inputmode="decimal" min="0" max="100" step="0.5" data-obj="${X.esc(g.t)}" value="${t == null ? "" : +(t * 100).toFixed(1)}" aria-label="Objetivo de ${X.esc(g.t)} en %"><span>%</span></label></td><td class="n ${d == null ? "" : Math.abs(d) < 0.02 ? "" : d > 0 ? "neg" : "pos"}">${d == null ? "—" : (d > 0 ? "+" : d < 0 ? "−" : "") + nf(Math.abs(d * 100), 1) + " pts"}</td></tr>`).join("")}
+    </tbody><tfoot><tr><td>Total</td><td class="n">100%</td><td class="n ${tieneObj && Math.abs(suma - 100) > 0.5 ? "neg" : ""}">${tieneObj ? nf(suma, 1) + "%" : "—"}</td><td></td></tr></tfoot></table></div>
+    <div class="row-btns"><button class="btn ghost sm" type="button" data-oa="igual">Mismo peso para todos</button><button class="btn ghost sm" type="button" data-oa="hoy">Usar los pesos de hoy</button>${tieneObj ? `<button class="btn link" type="button" data-oa="borrar">Borrar objetivo</button>` : ""}</div>
+    ${tieneObj && Math.abs(suma - 100) > 0.5 ? `<p class="msg err">Los objetivos suman ${nf(suma, 1)}%: tienen que sumar 100%.</p>` : ""}
+    ${tieneObj && Math.abs(suma - 100) <= 0.5 ? (conPlata ? `<div class="obj-ap"><label>¿Cuánto vas a invertir? <span class="sub">(${enPesos() ? "en pesos" : "en dólares"})</span><input type="number" inputmode="decimal" min="0" step="any" id="objAp" value="${X.esc(aporteTxt)}" placeholder="Ej.: ${enPesos() ? "500000" : "500"}"></label></div><div id="objPlan"></div>`
+      : `<p class="note">Para calcular cuánto comprar de cada uno, cargá la cantidad de acciones en todas tus compras.</p>`) : ""}
+    <p class="note">El desvío es la diferencia entre el peso de hoy y tu objetivo (+ = tenés de más). El objetivo se guarda en este dispositivo. Es una herramienta de cálculo, no una recomendación.</p></section>`;
+  const guardar = (o2) => { LS.set(key, JSON.stringify(o2)); objetivo(el, A, X); };
+  el.querySelectorAll("[data-obj]").forEach((i) => (i.onchange = () => { const v = i.value === "" ? null : Math.max(0, Math.min(100, +String(i.value).replace(",", "."))); const o2 = { ...obj }; if (v == null || isNaN(v)) delete o2[i.dataset.obj]; else o2[i.dataset.obj] = v; guardar(o2); }));
+  el.querySelectorAll("[data-oa]").forEach((b) => (b.onclick = () => {
+    if (b.dataset.oa === "borrar") return guardar({});
+    const o2 = {}; G.forEach((g) => { o2[g.t] = b.dataset.oa === "igual" ? +(100 / G.length).toFixed(2) : +(g.w * 100).toFixed(1); }); guardar(o2);
+  }));
+  const ap = el.querySelector("#objAp");
+  if (ap) {
+    const plan = () => {
+      LS.set(key + ".ap", ap.value);
+      let C = +String(ap.value).replace(",", "."); const box = el.querySelector("#objPlan");
+      if (!(C > 0)) { box.innerHTML = rebalanceoTotal(G, obj, V, X, val); return; }
+      if (enPesos()) C = C / window.PREF.mep;
+      const tot = V + C, nec = G.map((g) => ({ g, n: Math.max(0, tot * (+obj[g.t] || 0) / 100 - (val(g) || 0)) }));
+      const sN = nec.reduce((s, x) => s + x.n, 0), k = sN > C ? C / sN : 1;
+      const compras = nec.filter((x) => x.n * k >= 1).map((x) => ({ ...x, m: x.n * k }));
+      box.innerHTML = compras.length ? `<p class="obj-h">Para acercarte a tu objetivo con ese aporte, comprá:</p><ul class="obj-l">${compras.map((x) => `<li><b>${X.esc(x.g.t)}</b> <span>${X.usd(x.m)}</span>${x.g.v ? ` <small>≈ ${nf(x.m / x.g.v, x.m / x.g.v < 10 ? 2 : 0)} acciones de EE. UU.</small>` : ""}</li>`).join("")}</ul>${sN > C ? `<p class="note">Con ese aporte no alcanza para llegar del todo al objetivo; se reparte entre los activos que están más abajo.</p>` : ""}`
+        : `<p class="note">Ya estás en tu objetivo: repartí el aporte según los porcentajes.</p>`;
+    };
+    ap.oninput = plan; plan();
+  }
+}
+function rebalanceoTotal(G, obj, V, X, val) {
+  const L = G.map((g) => ({ g, m: V * (+obj[g.t] || 0) / 100 - (val(g) || 0) })).filter((x) => Math.abs(x.m) >= 1).sort((a, b) => b.m - a.m);
+  if (!L.length) return `<p class="note">Estás en tu objetivo.</p>`;
+  return `<p class="obj-h">Sin aportar plata nueva, para volver al objetivo:</p><ul class="obj-l">${L.map((x) => `<li><b>${X.esc(x.g.t)}</b> <span class="${x.m > 0 ? "pos" : "neg"}">${x.m > 0 ? "Comprar" : "Vender"} ${X.usd(Math.abs(x.m))}</span></li>`).join("")}</ul><p class="note">O escribí arriba cuánto vas a invertir y te digo cómo repartirlo sin vender nada.</p>`;
+}
+
+// ---------- alertas de precio propias ----------
+const keyAl = (uid) => "cc.palert." + (uid || "anon");
+function leerAl(uid) { try { return JSON.parse(LS.get(keyAl(uid)) || "[]"); } catch (e) { return []; } }
+export function alertasPropias(S, uid) {
+  return leerAl(uid).map((a) => { const u = ultimo(S[a.t]); if (!u) return null; const p = u[1]; const ok = a.c === "<" ? p <= a.p : p >= a.p; return ok ? { k: a.c === "<" ? "neg" : "pos", ic: "🔔", tk: a.t, t: `<b>${a.t}</b> ${a.c === "<" ? "bajó de" : "superó"} tu alerta de US$ ${nf(a.p, 2)}: cerró en US$ ${nf(p, 2)}.` } : null; }).filter(Boolean);
+}
+function alertasCard(el, X) {
+  if (!el) return;
+  const L = leerAl(X.uid);
+  const opts = Object.keys(X.S).sort();
+  el.innerHTML = `<section class="card"><div class="card-h"><h2>Alertas de precio</h2><span class="sub">te avisamos arriba, en Alertas</span></div>
+    <form class="pal-f" id="palF"><input id="palT" list="palList" placeholder="Ticker" maxlength="10" autocapitalize="characters" aria-label="Ticker" required>
+      <select id="palC" aria-label="Condición"><option value="<">baja de</option><option value=">">sube de</option></select>
+      <label class="pal-p"><span>US$</span><input id="palP" type="number" inputmode="decimal" step="any" min="0" placeholder="Precio" aria-label="Precio en dólares" required></label>
+      <button class="btn primary sm" type="submit">Agregar</button><datalist id="palList">${opts.map((t) => `<option value="${X.esc(t)}">`).join("")}</datalist></form>
+    <div class="msg" id="palMsg"></div>
+    ${L.length ? `<ul class="pal">${L.map((a, i) => { const u = ultimo(X.S[a.t]), p = u ? u[1] : null, ok = p != null && (a.c === "<" ? p <= a.p : p >= a.p), dist = p ? a.p / p - 1 : null;
+      return `<li class="${ok ? "on" : ""}"><div><button type="button" class="tkl" data-graf="${X.esc(a.t)}">${X.esc(a.t)}</button> ${a.c === "<" ? "baja de" : "sube de"} <b>US$ ${nf(a.p, 2)}</b><div class="sub">${p == null ? "Sin precio en la base de la app (se controla con los activos que la app sigue cada día)." : ok ? `<b class="${a.c === "<" ? "neg" : "pos"}">Activada</b> · último cierre US$ ${nf(p, 2)}` : `Último cierre US$ ${nf(p, 2)} · le falta ${a.c === "<" ? "bajar" : "subir"} ${nf(Math.abs(dist * 100), 1)}%`}</div></div><button class="btn link" type="button" data-pald="${i}" aria-label="Borrar alerta">Borrar</button></li>`; }).join("")}</ul>`
+      : `<div class="empty">Todavía no tenés alertas. Ejemplo: AAPL baja de 200.</div>`}
+    <p class="note">Se controlan con el precio de cierre de cada día hábil. Las alertas se guardan en este dispositivo.</p></section>`;
+  const save = (L2) => { LS.set(keyAl(X.uid), JSON.stringify(L2)); alertasCard(el, X); document.dispatchEvent(new CustomEvent("palert")); };
+  el.querySelector("#palF").onsubmit = (e) => {
+    e.preventDefault();
+    const t = el.querySelector("#palT").value.toUpperCase().trim(), p = +String(el.querySelector("#palP").value).replace(",", "."), c = el.querySelector("#palC").value;
+    if (!/^[A-Z0-9.\-]{1,10}$/.test(t) || !(p > 0)) { el.querySelector("#palMsg").textContent = "Escribí un ticker y un precio válidos."; return; }
+    if (L.length >= 30) { el.querySelector("#palMsg").textContent = "Máximo 30 alertas."; return; }
+    save(L.concat({ t, c, p }));
+  };
+  el.querySelectorAll("[data-pald]").forEach((b) => (b.onclick = () => save(L.filter((_, i) => i !== +b.dataset.pald))));
+}
+
+// ---------- riesgo por activo ----------
+function riesgo(el, A, X) {
+  if (!el) return;
+  const G = X.G.filter((g) => g.w > 0 && X.S[g.t] && X.S[g.t].length > 60);
+  if (G.length < 2) { el.innerHTML = ""; return; }
+  // retornos diarios del último año, en fechas comunes
+  const maps = G.map((g) => new Map(X.S[g.t])), fechas = X.S[G[0].t].map((x) => x[0]).slice(-253).filter((f) => maps.every((m) => m.has(f)));
+  if (fechas.length < 40) { el.innerHTML = ""; return; }
+  const R = G.map((g, i) => { const m = maps[i]; const r = []; for (let k = 1; k < fechas.length; k++) r.push(Math.log(m.get(fechas[k]) / m.get(fechas[k - 1]))); return r; });
+  const n = R[0].length, mu = R.map((r) => r.reduce((s, x) => s + x, 0) / n);
+  const cov = R.map((a, i) => R.map((b, j) => { let s = 0; for (let k = 0; k < n; k++) s += (a[k] - mu[i]) * (b[k] - mu[j]); return (s / (n - 1)) * 252; }));
+  const tw = G.reduce((s, g) => s + g.w, 0), w = G.map((g) => g.w / tw);
+  const Sw = cov.map((row) => row.reduce((s, c, j) => s + c * w[j], 0)), vp = w.reduce((s, wi, i) => s + wi * Sw[i], 0);
+  const filas = G.map((g, i) => ({ t: g.t, w: w[i], vol: Math.sqrt(cov[i][i]), ap: vp > 0 ? (w[i] * Sw[i]) / vp : null })).sort((a, b) => b.ap - a.ap);
+  const cor = (i, j) => cov[i][j] / Math.sqrt(cov[i][i] * cov[j][j]);
+  const nG = Math.min(G.length, 10), mx = filas[0].ap || 1;
+  const prom = (() => { let s = 0, c = 0; for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) { s += cor(i, j); c++; } return c ? s / c : null; })();
+  el.innerHTML = `<section class="card"><div class="card-h"><h2>Riesgo por activo</h2><span class="sub">último año · ${fechas.length} ruedas</span></div>
+    <p class="sub">Volatilidad estimada de la cartera: <b>${X.pcu(Math.sqrt(vp))}</b> anual. Correlación promedio entre tus activos: <b>${prom == null ? "—" : nf(prom, 2)}</b> ${prom == null ? "" : prom > 0.6 ? "(alta: se mueven muy parecido)" : prom > 0.3 ? "(moderada)" : "(baja: buena diversificación)"}.</p>
+    <div class="tbl-wrap"><table class="mtab rk"><thead><tr><th>Activo</th><th class="n">Peso</th><th class="n">Volatilidad</th><th>Aporte al riesgo</th></tr></thead><tbody>
+    ${filas.map((f) => `<tr><td><button type="button" class="tkl" data-fund="${X.esc(f.t)}">${X.esc(f.t)}</button></td><td class="n">${X.pcu(f.w)}</td><td class="n">${X.pcu(f.vol)}</td><td><div class="rk-b"><span>${X.pcu(f.ap)}</span><div class="rk-t"><i style="width:${Math.max(2, (f.ap / mx) * 100)}%" class="${f.ap > f.w * 1.25 ? "hi" : ""}"></i></div></div></td></tr>`).join("")}</tbody></table></div>
+    <p class="note">"Aporte al riesgo" es qué parte de los movimientos de la cartera viene de cada activo. Si es bastante mayor que su peso (barra naranja), ese activo suma más riesgo del que parece.</p>
+    <details class="fold"><summary><span>Ver las correlaciones entre tus activos</span></summary>
+    <div class="tbl-wrap"><table class="corr"><thead><tr><th></th>${G.slice(0, nG).map((g) => `<th>${X.esc(g.t)}</th>`).join("")}</tr></thead><tbody>
+    ${G.slice(0, nG).map((g, i) => `<tr><th>${X.esc(g.t)}</th>${G.slice(0, nG).map((h, j) => { const c = cor(i, j); return `<td style="background:${i === j ? "var(--surface-3)" : c >= 0 ? `rgba(255,107,129,${Math.min(0.85, Math.abs(c))})` : `rgba(46,229,157,${Math.min(0.85, Math.abs(c))})`}">${i === j ? "—" : nf(c, 2)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="note">1 = se mueven igual; 0 = no tienen relación; negativo = se mueven en sentido contrario. Cuanto más bajas, mejor diversificada está la cartera.</p></details></section>`;
+}
+
+// ---------- valuación al 31/12 ----------
+let MEP = null;
+async function mepSerie() { if (MEP) return MEP; try { const r = await fetch("data/mep.json"); MEP = r.ok ? await r.json() : []; } catch (e) { MEP = []; } return MEP; }
+function valuacion(el, A, X) {
+  if (!el) return;
+  if (!A.pond || !A.E.length) { el.innerHTML = ""; return; }
+  const primera = A.E.map((x) => x.e.f).sort()[0], anio = +X.today.slice(0, 4);
+  const anios = []; for (let y = anio - 1; y >= +primera.slice(0, 4); y--) anios.push(y);
+  if (X.today.slice(5) === "12-31") anios.unshift(anio);
+  if (!anios.length) { el.innerHTML = `<section class="card"><div class="card-h"><h2>Valuación al 31/12</h2></div><div class="empty">Tus compras empiezan en ${primera.slice(0, 4)}: la primera valuación de fin de año va a estar disponible el 31/12/${primera.slice(0, 4)}.</div></section>`; return; }
+  const sel = +(LS.get("cc.val31") || anios[0]); const y = anios.includes(sel) ? sel : anios[0], F = `${y}-12-31`;
+  const pos = {};
+  A.E.forEach((x) => { const e = x.e; if (e.f <= F && (!e.fv || e.fv > F)) pos[e.t] = (pos[e.t] || 0) + (e.q || 0); });
+  const filas = Object.entries(pos).filter(([, q]) => q > 0).map(([t, q]) => { const p = precioAl(X.S[t], F); return { t, q, p, v: p == null ? null : q * p }; }).sort((a, b) => (b.v || 0) - (a.v || 0));
+  const tot = filas.reduce((s, f) => s + (f.v || 0), 0);
+  const fmtQ = (q) => (window.PREF && window.PREF.ocultar ? "••" : Number(q).toLocaleString("es-AR", { maximumFractionDigits: 4 }));
+  el.innerHTML = `<section class="card"><div class="card-h"><h2>Valuación al 31/12</h2>${anios.length > 1 ? `<div class="seg-p" role="group" aria-label="Año">${anios.slice(0, 4).map((a) => `<button type="button" data-va="${a}" aria-pressed="${a === y}">${a}</button>`).join("")}</div>` : `<span class="sub">${y}</span>`}</div>
+    <div class="vs2"><div><div class="lbl">Total en dólares</div><div class="mid">${X.usd(tot)}</div></div><div><div class="lbl">En pesos al dólar MEP</div><div class="mid" id="v31ars">…</div><div class="sub" id="v31mep"></div></div></div>
+    <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">Acciones</th><th class="n">Valor</th></tr></thead><tbody>
+    ${filas.map((f) => `<tr><td><b>${X.esc(f.t)}</b><span class="h">precio 31/12: ${f.p == null ? "—" : "US$ " + nf(f.p, 2)}</span></td><td class="n">${fmtQ(f.q)}</td><td class="n">${f.v == null ? "—" : X.usd(f.v)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Ayuda para la declaración de Bienes Personales: posiciones que tenías al cierre del ${X.fd(F)} valuadas al último precio en EE. UU. de ese año. Para CEDEARs, la valuación oficial es su cotización en pesos al 31/12, que puede diferir algo de esta estimación con el MEP. No es asesoramiento impositivo: consultalo con tu contador.</p></section>`;
+  el.querySelectorAll("[data-va]").forEach((b) => (b.onclick = () => { LS.set("cc.val31", b.dataset.va); valuacion(el, A, X); }));
+  mepSerie().then((M) => {
+    const m = [...M].reverse().find((x) => x.fecha <= F), a = el.querySelector("#v31ars"); if (!a) return;
+    if (!m) { a.textContent = "—"; return; }
+    a.textContent = window.PREF && window.PREF.ocultar ? "$ ••••" : "$ " + nf(tot * m.venta, 0);
+    el.querySelector("#v31mep").textContent = `MEP del ${X.fd(m.fecha)}: $ ${nf(m.venta, 2)}`;
+  });
+}
+
+// ---------- reporte en PDF (vista para imprimir o guardar como PDF) ----------
+function svgCurva(A) {
+  const n = A.dates.length; if (n < 2) return "";
+  const W = 720, H = 220, P = 28, step = Math.max(1, Math.floor(n / 240)), idx = []; for (let i = 0; i < n; i += step) idx.push(i); if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
+  const ys = idx.flatMap((i) => [A.P[i] - 1, A.B[i] - 1]), lo = Math.min(0, ...ys), hi = Math.max(0, ...ys), sy = (v) => H - P - ((v - lo) / (hi - lo || 1)) * (H - 2 * P), sx = (k) => P + (k / (idx.length - 1)) * (W - 2 * P);
+  const path = (arr) => idx.map((i, k) => `${k ? "L" : "M"}${sx(k).toFixed(1)} ${sy(arr[i] - 1).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block"><line x1="${P}" x2="${W - P}" y1="${sy(0)}" y2="${sy(0)}" stroke="#cfd6e2" stroke-dasharray="4 4"/><path d="${path(A.B)}" fill="none" stroke="#8a97ad" stroke-width="2"/><path d="${path(A.P)}" fill="none" stroke="#0b9b65" stroke-width="2.6"/>
+    <text x="${P}" y="14" font-size="11" fill="#5d6b84">${A.dates[0].split("-").reverse().join("/")}</text><text x="${W - P}" y="14" font-size="11" fill="#5d6b84" text-anchor="end">${A.dates[n - 1].split("-").reverse().join("/")}</text></svg>`;
+}
+function reporte(A, o, X) {
+  const w = window.open("", "_blank");
+  if (!w) { alert("Tu navegador bloqueó la ventana del reporte. Permití las ventanas emergentes para esta página y probá de nuevo."); return; }
+  const M = A.m || {}, L = A.dates.length - 1, hoyF = A.dates[L] || X.today;
+  const per = (ini) => { let j = 0; for (let k = 0; k <= L; k++) if (A.dates[k] < ini) j = k; return [A.P[L] / A.P[j] - 1, A.B[L] / A.B[j] - 1]; };
+  const [ya, yb] = per(hoyF.slice(0, 4) + "-01-01"), [ma, mb] = per(hoyF.slice(0, 7) + "-01");
+  const val = X.G.reduce((s, g) => s + (g.qty != null && g.v != null ? g.qty * g.v : 0), 0), cost = A.ab.reduce((s, x) => s + (x.e.q || 0) * x.e.px, 0);
+  const c = (v) => (v == null ? "" : v >= 0 ? "pos" : "neg");
+  const kpi = (l, v, s2, k = "") => `<div class="k"><small>${l}</small><b class="${k}">${v}</b>${s2 ? `<i>${s2}</i>` : ""}</div>`;
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte ${X.esc(o.label)} · ${X.fd(hoyF)}</title>
+  <style>*{box-sizing:border-box}body{margin:0;background:#fff;color:#0b1324;font:13px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.pg{max-width:800px;margin:0 auto;padding:28px}
+  header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #2ee59d;padding-bottom:14px}header img{width:54px;height:54px;border-radius:50%}h1{margin:0;font-size:22px}header p{margin:2px 0 0;color:#5d6b84}
+  h2{font-size:15px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.06em;color:#0b9b65}.ks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.k{border:1px solid #e2e8f1;border-radius:10px;padding:10px}.k small{display:block;color:#5d6b84;font-size:11px}.k b{font-size:18px}.k i{display:block;font-style:normal;color:#5d6b84;font-size:11px}
+  .pos{color:#0a8a5a}.neg{color:#d6364f}table{width:100%;border-collapse:collapse}th,td{padding:6px 8px;border-bottom:1px solid #e2e8f1;text-align:left}th{font-size:11px;color:#5d6b84;text-transform:uppercase}td.n,th.n{text-align:right}
+  .leg span{margin-right:14px;color:#5d6b84}.leg i{display:inline-block;width:12px;height:3px;margin-right:5px;vertical-align:middle}.foot{margin-top:24px;color:#5d6b84;font-size:11px;border-top:1px solid #e2e8f1;padding-top:10px}
+  .bar{position:sticky;top:0;background:#0b1324;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between}.bar button{background:#2ee59d;border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:14px}
+  @media print{.bar{display:none}.pg{padding:0}@page{margin:14mm}}@media(max-width:560px){.ks{grid-template-columns:repeat(2,1fr)}}</style></head><body>
+  <div class="bar"><span>Para guardarlo, elegí "Guardar como PDF" al imprimir.</span><button onclick="print()">Imprimir / Guardar PDF</button></div>
+  <div class="pg"><header><img src="${location.origin + location.pathname.replace(/[^/]*$/, "")}logo-256.png" alt=""><div><h1>${X.esc(o.label === "Cartera" ? "Cartera Coco" : o.label)} · Reporte</h1><p>Coco Borello · al ${X.fd(hoyF)} · ${X.divon ? "con dividendos" : "solo precio"}</p></div></header>
+  ${o.money && A.pond && val ? `<h2>Saldo</h2><div class="ks">${kpi("Valor de mercado", X.usd(val))}${kpi("Invertido", X.usd(cost))}${kpi("Ganancia no realizada", X.usdS(val - cost), cost ? X.pc((val - cost) / cost) : "", c(val - cost))}${kpi("Posiciones", String(X.G.length))}</div>` : ""}
+  <h2>Rendimiento contra el S&amp;P 500</h2><div class="ks">${kpi("Desde el inicio", X.pc(M.total), "S&P " + X.pc(M.totalB), c(M.total))}${kpi("En el año", X.pc(ya), "S&P " + X.pc(yb), c(ya))}${kpi("En el mes", X.pc(ma), "S&P " + X.pc(mb), c(ma))}${kpi("Anualizado", M.cagr != null ? X.pc(M.cagr) : "—", M.cagrB != null ? "S&P " + X.pc(M.cagrB) : "", c(M.cagr))}</div>
+  <div style="margin-top:12px">${svgCurva(A)}</div><div class="leg"><span><i style="background:#0b9b65"></i>${X.esc(o.label)}</span><span><i style="background:#8a97ad"></i>S&amp;P 500</span></div>
+  <h2>Riesgo</h2><div class="ks">${kpi("Volatilidad", X.pcu(M.vol), M.volB != null ? "S&P " + X.pcu(M.volB) : "")}${kpi("Caída máxima", X.pcu(M.mdd), M.mddB != null ? "S&P " + X.pcu(M.mddB) : "", "neg")}${kpi("Sharpe", X.dec(M.sharpe), M.sharpeB != null ? "S&P " + X.dec(M.sharpeB) : "")}${kpi("Beta", X.dec(M.beta), M.alpha != null ? "alfa " + X.pc(M.alpha) : "")}</div>
+  <h2>Posiciones abiertas</h2><table><thead><tr><th>Activo</th><th class="n">Peso</th><th class="n">Precio prom.</th><th class="n">Hoy</th><th class="n">Resultado</th><th class="n">S&amp;P mismo período</th></tr></thead><tbody>
+  ${X.G.map((g) => `<tr><td><b>${X.esc(g.t)}</b> <span style="color:#5d6b84">${X.esc(g.n || "")}</span></td><td class="n">${X.pcu(g.w)}</td><td class="n">${X.p2(g.avg)}</td><td class="n">${g.v != null ? X.p2(g.v) : "—"}</td><td class="n ${c(g.r)}">${X.pc(g.r)}</td><td class="n">${X.pc(g.rs)}</td></tr>`).join("")}</tbody></table>
+  <div class="foot">Rendimiento ponderado en el tiempo (TWR) con precios de cierre en EE. UU. (Yahoo Finance). Rendimientos pasados no garantizan resultados futuros. Este reporte es informativo y no constituye una recomendación de inversión. Generado con la app de Coco Borello · ${location.host}${location.pathname}</div></div></body></html>`;
+  w.document.open(); w.document.write(html); w.document.close();
+  if (window.__track) window.__track("reporte-pdf");
+}

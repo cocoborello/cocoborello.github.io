@@ -3,6 +3,8 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
+import { renderPro, alertasPropias } from "./pro.js?v=202611292340";
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nfmt = (x, d = 1) => Math.abs(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -326,13 +328,15 @@ function dashHTML(label, subs) {
     </div>
     <div class="per" data-k="per"></div>
     <div class="kpis" data-k="kpis"></div>
-    <div class="hero-foot"><div class="seg-p" role="group" aria-label="Cómo se calcula" data-k="divtg"><button type="button" data-dv="0">Solo precio</button><button type="button" data-dv="1">Con dividendos</button></div><button class="btn ghost sm" type="button" data-k="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button></div>
+    <div class="hero-foot"><div class="seg-p" role="group" aria-label="Cómo se calcula" data-k="divtg"><button type="button" data-dv="0">Solo precio</button><button type="button" data-dv="1">Con dividendos</button></div><span class="hero-acts"><button class="btn ghost sm" type="button" data-k="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button><button class="btn ghost sm" type="button" data-k="pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></svg>Reporte PDF</button></span></div>
   </section>
   <div data-k="alerts"></div>
   <nav class="subnav" role="tablist" aria-label="Secciones de la cartera" data-k="subnav">${subs.map(([k, l]) => `<button type="button" role="tab" data-st="${k}" aria-selected="false">${esc(l)}</button>`).join("")}</nav>
   <div class="sp" data-sp="res">
   <div data-k="money"></div>
   <div data-k="extra"></div>
+  <div data-k="heat"></div>
+  <div data-k="cal"></div>
   <section class="card">
     <div class="card-h"><h2>Evolución</h2><div class="seg-p" role="group" aria-label="Período" data-k="per">${PERIODOS.map(([l], i) => `<button type="button" data-p="${i}" aria-pressed="${i === 5}">${l}</button>`).join("")}</div></div>
     <div class="legend"><span><i style="background:var(--accent)"></i>${esc(label)} <b data-k="lgA"></b></span><span><i style="background:var(--spy)"></i>S&amp;P 500 <b data-k="lgB"></b></span></div>
@@ -346,6 +350,8 @@ function dashHTML(label, subs) {
     <div class="card-h"><h2>Posiciones abiertas</h2><span class="chip" data-k="nab"></span></div>
     <div class="plist" data-k="pos"></div>
   </section>
+  <div data-k="obj"></div>
+  <div data-k="palert"></div>
   <div class="grid2" data-k="allocWrap">
     <section class="card"><div class="card-h"><h2>Peso por posición</h2><span class="sub">valor de hoy</span></div><div class="bars" data-k="alloc"></div></section>
     <section class="card"><div class="card-h"><h2>Peso por sector</h2></div><div class="bars" data-k="sect"></div></section>
@@ -361,6 +367,8 @@ function dashHTML(label, subs) {
   </div>
   <div class="sp" data-sp="ana" hidden>
   <div data-k="extraAna"></div>
+  <div data-k="riesgo"></div>
+  <div data-k="val31"></div>
   <section class="card">
     <div class="card-h"><h2>Indicadores clave</h2><span class="sub" data-k="mNote"></span></div>
     <div class="info" data-k="mInfo" hidden></div>
@@ -469,6 +477,11 @@ function renderDash(root, A, o) {
   });
   q("share").hidden = !has;
   q("share").onclick = () => shareImage(o.label, A);
+  q("pdf").hidden = !has;
+  // funciones profesionales: mapa de calor, calendario, objetivo, alertas de precio, riesgo, valuación, reporte
+  try {
+    renderPro(root, A, o, { q, S: allSeries(), G: groupLots(A.ab, false).sort((a, b) => b.w - a.w), CAL, SECT, nombre, esc, pc, pcu, usd, usdS, p2, fd, fds, cls, dec, uid: window.__auth && window.__auth.uid, divon: DIVON, today: today() });
+  } catch (e) { console.error("pro", e); }
   q("alerts").innerHTML = o.alertsHTML ? o.alertsHTML(A) : "";
   if (o.onAlerts) o.onAlerts(root);
   q("kpis").innerHTML = K.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("");
@@ -698,7 +711,7 @@ async function shareImage(label, A) {
 }
 
 // ======================= ESTADO Y DATOS =======================
-let D = null, PR = null, PRS = null, NEWS = null, RES = null, MIA = [], SNAP = {};
+let D = null, PR = null, PRS = null, NEWS = null, RES = null, MIA = [], SNAP = {}, CAL = null;
 const LAST = { mia: null, coco: null }; // últimos análisis, para el asistente
 function allSeries() { const s = Object.assign({}, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return s; }
 function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY && D.actualizado].filter(Boolean).sort().pop() || today(); }
@@ -808,7 +821,7 @@ function renderMia() {
   renderDash($("dMia"), A, {
     label: "Mi cartera", money: true, extra: vsNode, extraIn: "ana", broker: DIVM,
     aporte: DIVON && A.ok ? A.m.total - analyze(ents, S, hoy, false).m.total : null,
-    alertsHTML: (A2) => alertsCard(priceAlerts(A2, S)),
+    alertsHTML: (A2) => alertsCard(priceAlerts(A2, S).concat(alertasPropias(allSeries(), window.__auth && window.__auth.uid))),
     more: { label: "Cargar", ids: ["addCard", "impSec", "bkCard"] }, defSub: () => (MIA.length ? "res" : "more"),
     emptyMsg: "Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.", emptyPos: "Todavía no agregaste compras.",
     groupActions: (g) => { const t = esc(g.t); return `<details class="sellbox"><summary>Vender o borrar</summary><div class="pacts"><label>Fecha de venta<input type="date" data-gf="${t}" max="${td}" value="${td}"></label>${g.qty != null ? `<label>Acciones (de ${nq(g.qty)})<input inputmode="decimal" data-gq="${t}" placeholder="todas"></label>` : ""}<label>Precio US$<input inputmode="decimal" data-gp="${t}" placeholder="cierre del día"></label><button class="btn primary sm" data-gsell="${t}" type="button">Vender</button><button class="btn link" data-gdel="${t}" type="button">Borrar posición</button></div></details>`; },
@@ -1017,10 +1030,11 @@ document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => show(b.datas
 // tocar un ticker (alertas, posiciones, análisis) abre su análisis fundamental
 window.__irA = (t, k = "fund") => { if (!t || !window.__graf || !window.__graf.ir) return; window.__graf.ir(t, k); show("graf"); };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-fund],[data-graf]"); if (!b || b.closest("#gChips")) return; e.preventDefault(); window.__irA(b.dataset.fund || b.dataset.graf, b.dataset.fund ? "fund" : "tec"); });
+document.addEventListener("palert", () => renderMia());
 // datos para el asistente
 window.__datos = () => {
   const plata = (A) => { if (!A || !A.pond) return null; let val = 0, cost = 0, real = 0; A.E.forEach((x) => { const e = x.e; if (x.c.fin) real += e.q * (e.pv - e.px); else { cost += e.q * e.px; val += e.q * (x.c.v ?? e.px); } }); return { val, cost, real }; };
-  return { logged: !!(window.__auth && window.__auth.uid), mia: LAST.mia, coco: LAST.coco, hoy: hoyMia(), res: RES, news: NEWS, sect: SECT, divon: DIVON,
+  return { logged: !!(window.__auth && window.__auth.uid), mia: LAST.mia, coco: LAST.coco, hoy: hoyMia(), cal: CAL, today: today(), res: RES, news: NEWS, sect: SECT, divon: DIVON,
     grupos: (A) => (A ? groupLots(A.ab, false).sort((a, b) => b.w - a.w) : []), alertas: (A) => (A ? priceAlerts(A, allSeries()) : []), plata, newsFor, nombre, serie: (t) => allSeries()[t] || null, nOps: MIA.length };
 };
 // el logo lleva al inicio (Cartera Coco)
@@ -1035,7 +1049,8 @@ const getJSON = (f) => fetch(f + "?v=" + Date.now(), { cache: "no-store" }).then
 function load(btn) {
   if (btn) { btn.disabled = true; $("refMsg").textContent = "Buscando los últimos precios…"; }
   const prev = hoyMia();
-  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json")]).then(([c, p, n, dv, rs]) => {
+  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json")]).then(([c, p, n, dv, rs, cal]) => {
+    if (cal.status === "fulfilled" && cal.value && cal.value.ev) CAL = cal.value;
     if (rs.status === "fulfilled") RES = rs.value;
     if (dv.status === "fulfilled" && dv.value && dv.value.div) setDivs(dv.value.div);
     if (c.status === "fulfilled") D = c.value; else if (!D) $("upd").textContent = "No se pudieron cargar los datos. Probá de nuevo.";
