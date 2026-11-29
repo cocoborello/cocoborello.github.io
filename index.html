@@ -101,6 +101,7 @@
           <li>Rendimiento contra el S&amp;P 500, Sharpe, beta, caída máxima y más</li>
           <li>Importación de Balanz, Cocos, IOL, Bull Market y otros</li>
           <li>Entrás con Google o email, y después con tu huella</li>
+          <li>Resumen del mercado y noticias de tu cartera en tu email, cada día hábil</li>
         </ul>
       </div>
       <div class="card authc">
@@ -125,6 +126,7 @@
     <div id="miaApp" hidden>
       <div class="acct"><span>Entraste como <b id="whoName"></b></span><span class="row-links"><button class="btn link" id="bioBtn" type="button" hidden></button><button class="btn link" id="outBtn" type="button">Salir</button></span></div>
       <div class="msg" id="bioMsg" aria-live="polite"></div>
+      <div class="info sub-notice" id="subNotice" hidden></div>
 
       <div class="page-head">
         <div>
@@ -234,12 +236,12 @@
       <div class="mail-h"><span class="mail-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg></span>
         <div><h2>El resumen del día, en tu email</h2><p class="sub">Cada día hábil a la noche: lo que pasó en el mercado, explicado por IA en pocas líneas, y la noticia más importante de cada activo de tu cartera y de la Cartera Coco.</p></div></div>
       <div id="mailSoon"><span class="tag">Próximamente</span><p class="note">Muy pronto vas a poder recibirlo en tu email. Mientras tanto, el resumen del día aparece acá abajo, en esta solapa, cada día hábil a la noche.</p></div>
-      <div id="mailOff" hidden><button class="btn primary" id="mailLogin" type="button">Entrar para suscribirme</button><p class="note">Necesitás tu cuenta de Mi cartera (Google o email). Es gratis y te das de baja cuando quieras.</p></div>
+      <div id="mailOff" hidden><button class="btn primary" id="mailLogin" type="button">Crear cuenta o entrar</button><p class="note">Con tu cuenta de Mi cartera (Google o email) quedás suscripto. Es gratis y te das de baja cuando quieras.</p></div>
       <div id="mailOn" hidden>
         <label class="chk sw"><input type="checkbox" id="mailSw"> <span>Recibir el resumen diario en <b id="mailAddr"></b></span></label>
         <label class="chk sw"><input type="checkbox" id="mailMia" checked> <span>Incluir las noticias de los activos de mi cartera</span></label>
         <div class="msg" id="mailMsg" aria-live="polite"></div>
-        <p class="note">Llega de lunes a viernes alrededor de las 20 h (hora argentina). Para darte de baja, destildá la primera opción. Solo guardamos tu email y la lista de tickers de tu cartera, sin montos.</p>
+        <p class="note">Llega de lunes a viernes alrededor de las 20 h (hora argentina). Las cuentas nuevas quedan suscriptas automáticamente; para darte de baja, destildá la primera opción. Solo guardamos tu email y la lista de tickers de tu cartera, sin montos.</p>
       </div>
     </section>
     <div class="filt" role="group" aria-label="Filtrar noticias">

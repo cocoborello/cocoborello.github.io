@@ -383,3 +383,5 @@ dialog#help::backdrop { background: rgba(3,6,12,.7); backdrop-filter: blur(3px);
 
 .res-p { margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: var(--ink); }
 .res-k { margin: 12px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 14px; display: grid; gap: 4px; }
+
+.sub-notice { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }

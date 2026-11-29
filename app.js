@@ -927,7 +927,7 @@ document.querySelectorAll(".filt button").forEach((b) => (b.onclick = () => { FI
 let SUB; // undefined: sin sesión · null: sin suscripción · objeto: suscripción guardada
 const miaTickers = () => [...new Set(MIA.filter((m) => m.pv == null).map((m) => m.t))].sort();
 // Envío por email en pausa hasta configurar la cuenta bot y Gmail (ver scripts/emails.py). Poner en true para activarlo.
-const MAIL_ON = false;
+const MAIL_ON = true;
 function renderMail() {
   $("mailSoon").hidden = MAIL_ON;
   if (!MAIL_ON) { $("mailOff").hidden = true; $("mailOn").hidden = true; return; }
@@ -948,10 +948,26 @@ async function saveSub(msg) {
     await Au.saveSub(o); SUB = o;
     if (msg !== "") { $("mailMsg").textContent = msg || (on ? "Listo: te mandamos el resumen cada día hábil a la noche." : "Listo: ya no te vamos a mandar el resumen."); $("mailMsg").className = "msg ok"; }
     track(on ? "email-alta" : "email-baja");
-  } catch (e) { $("mailMsg").textContent = "No se pudo guardar: " + (e.code || e.message) + ". Avisale a Coco desde Ayuda."; $("mailMsg").className = "msg err"; }
+    return true;
+  } catch (e) { $("mailMsg").textContent = "No se pudo guardar: " + (e.code || e.message) + ". Avisale a Coco desde Ayuda."; $("mailMsg").className = "msg err"; return false; }
 }
 function syncSubTickers() { if (MAIL_ON && SUB && SUB.on && SUB.mia !== false && JSON.stringify(miaTickers().slice(0, 60)) !== JSON.stringify(SUB.tickers || [])) saveSub(""); }
-window.__setSub = (d) => { SUB = d; renderMail(); if (d) syncSubTickers(); };
+window.__setSub = (d) => {
+  SUB = d; renderMail();
+  if (d) syncSubTickers();
+  // primera vez que entra: queda suscripto al resumen diario, con aviso y baja de un toque
+  if (MAIL_ON && d === null && window.__userEmail && !LS.get("cc.autoSub." + window.__auth.uid)) {
+    $("mailSw").checked = true; $("mailMia").checked = true;
+    saveSub("").then((ok) => { renderMail(); if (ok) { LS.set("cc.autoSub." + window.__auth.uid, "1"); showSubNotice(); } });
+  }
+};
+function showSubNotice() {
+  const n = $("subNotice"); if (!n) return;
+  n.hidden = false;
+  n.innerHTML = `<span>📩 Te suscribimos al <b>resumen diario por email</b> (${esc(window.__userEmail || "")}): lo que pasó en el mercado y las noticias de tu cartera, cada día hábil a la noche.</span><span class="row-links"><button class="btn link" type="button" id="subNo">Darme de baja</button><button class="btn link" type="button" id="subOk">Entendido</button></span>`;
+  $("subOk").onclick = () => { n.hidden = true; };
+  $("subNo").onclick = async () => { $("mailSw").checked = false; await saveSub(""); renderMail(); n.innerHTML = "<span>Listo, no te vamos a mandar el resumen. Si cambiás de idea, activalo en Noticias.</span>"; setTimeout(() => (n.hidden = true), 5000); };
+}
 $("mailSw").onchange = async () => { $("mailMia").disabled = !$("mailSw").checked; await saveSub(); renderMail(); };
 $("mailMia").onchange = () => saveSub("Listo, guardado.");
 $("mailLogin").onclick = () => show("mia");
