@@ -9,6 +9,14 @@ service cloud.firestore {
         && request.resource.data.t is string && request.resource.data.t.size() <= 12
         && request.resource.data.f is string && request.resource.data.px is number;
     }
+    // Dividendos cobrados que cada usuario importa de su broker.
+    match /users/{uid}/dividendos/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['t', 'f', 'usd'])
+        && request.resource.data.t is string && request.resource.data.t.size() <= 12
+        && request.resource.data.f is string && request.resource.data.usd is number;
+    }
     // Todo lo demás, cerrado.
     match /{document=**} {
       allow read, write: if false;

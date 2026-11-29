@@ -1,4 +1,4 @@
-"""Arma data/precios.json (cierres diarios desde 2023) y data/mep.json (dólar MEP).
+"""Arma data/precios.json (cierres diarios desde 2023), data/dividendos.json y data/mep.json (dólar MEP).
 
 precios.json: {"actualizado", "fechas": [...ruedas de SPY...], "cierres": {TICKER: [...alineados, null si falta...]},
                "nombres": {TICKER: "nombre corto"}}
@@ -64,7 +64,7 @@ def main():
             universo.append(t)
 
     df = yf.download([yahoo(t) for t in universo], start=INICIO, interval="1d", auto_adjust=False,
-                     group_by="ticker", threads=True, progress=False)
+                     actions=True, group_by="ticker", threads=True, progress=False)
     if df is None or df.empty:
         sys.exit("Yahoo no devolvió datos")
 
@@ -95,6 +95,19 @@ def main():
                 pass
 
     escribir("precios.json", {"actualizado": fechas[-1], "fechas": fechas, "cierres": cierres, "nombres": nombres})
+
+    # dividendos por acción (fecha ex-dividendo, monto bruto en US$), solo de los tickers con precios
+    divs = {}
+    for t in cierres:
+        try:
+            d = df[yahoo(t)]["Dividends"].dropna()
+        except KeyError:
+            continue
+        lst = [[k.strftime("%Y-%m-%d"), round(float(v), 4)] for k, v in d.items() if v and not math.isnan(v) and v > 0]
+        if lst:
+            divs[t] = lst
+    escribir("dividendos.json", {"actualizado": fechas[-1], "div": divs})
+    print(f"dividendos.json: {len(divs)} tickers con dividendos")
     print(f"precios.json: {len(cierres)} tickers, {len(fechas)} ruedas, último cierre {fechas[-1]}")
     if faltan:
         print("Sin datos:", ", ".join(faltan))

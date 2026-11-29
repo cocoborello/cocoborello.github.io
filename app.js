@@ -50,12 +50,26 @@ function makeAt(series) {
   };
 }
 
-function analyze(entradas, S, hoy) {
+// Dividendos por acción (fecha ex-dividendo → monto). cd(t, a, b) = suma de los cobrados con fecha en (a, b].
+let DIVS = null, DIVON = LS.get("cc.div") !== "0", DIVM = [];
+function setDivs(raw) {
+  DIVS = {};
+  for (const t in raw || {}) { let acc = 0; const d = [], c = []; raw[t].forEach(([f, v]) => { acc += v; d.push(f); c.push(acc); }); DIVS[t] = { d, c }; }
+}
+function cd(t, a, b) {
+  if (!DIVS || !DIVS[t] || !(b > a)) return 0;
+  const { d, c } = DIVS[t];
+  const cum = (x) => { let lo = 0, hi = d.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (d[m] <= x) { k = m; lo = m + 1; } else hi = m - 1; } return k < 0 ? 0 : c[k]; };
+  return cum(b) - cum(a);
+}
+
+function analyze(entradas, S, hoy, div = DIVON) {
   const at = makeAt(S);
   const pond = entradas.length > 0 && entradas.every((e) => e.q > 0);
   const E = entradas.map((e) => {
     const fin = e.pv != null, fe = fin ? e.fv : hoy, v = fin ? e.pv : at(e.t, fe), s0 = at("SPY", e.f), s1 = at("SPY", fe);
-    return { e, c: { fin, fe, v, r: v != null ? v / e.px - 1 : null, rs: s0 && s1 ? s1 / s0 - 1 : null, A: pond ? e.q * e.px : 1, V: null } };
+    const dps = cd(e.t, e.f, fe), dS = div ? cd("SPY", e.f, fe) : 0;
+    return { e, c: { fin, fe, v, dps, r: v != null ? (v + (div ? dps : 0)) / e.px - 1 : null, rs: s0 && s1 ? (s1 + dS) / s0 - 1 : null, A: pond ? e.q * e.px : 1, V: null } };
   });
   const out = { E, ab: E.filter((x) => !x.c.fin), ce: E.filter((x) => x.c.fin), pond, dates: [], P: [], B: [], rp: [], rb: [], inv: [], ok: false };
   if (!entradas.length || !S.SPY || !S.SPY.length) return out;
@@ -80,8 +94,11 @@ function analyze(entradas, S, hoy) {
     for (const L of lots) {
       if (L.done || d < L.e.f || !L.s0) continue;
       const ex = L.fvEff != null && d >= L.fvEff;
-      const pNow = ex ? L.e.pv : (at(L.e.t, d) ?? (L.pP != null ? (L.pP / L.A) * L.e.px : L.e.px));
-      const bNow = ex ? at("SPY", L.e.fv) : at("SPY", d);
+      const base = ex ? L.e.pv : (at(L.e.t, d) ?? L.lastPx ?? L.e.px);
+      if (!ex) L.lastPx = base;
+      const hasta = ex ? L.e.fv : d;
+      const pNow = base + (div ? cd(L.e.t, L.e.f, hasta) : 0);
+      const bNow = (ex ? at("SPY", L.e.fv) : at("SPY", d)) + (div ? cd("SPY", L.e.f, hasta) : 0);
       const vp = (L.A * pNow) / L.e.px, vb = (L.A * bNow) / L.s0;
       const sp = L.pP ?? L.A, sb = L.pB ?? L.A;
       nP += vp - sp; dP += sp; nB += vb - sb; dB += sb;
@@ -281,10 +298,11 @@ function groupLots(list, closed) {
     const W = (x) => (allQ ? x.e.q * x.e.px : 1);
     const qty = allQ ? lots.reduce((s, x) => s + x.e.q, 0) : null;
     const avg = allQ ? lots.reduce((s, x) => s + x.e.q * x.e.px, 0) / qty : mean(lots.map((x) => x.e.px));
-    const v = lots[0].c.v, r = v != null ? v / avg - 1 : null;
+    const dpsW = allQ ? lots.reduce((s, x) => s + x.e.q * x.c.dps, 0) / qty : mean(lots.map((x) => x.c.dps || 0));
+    const v = lots[0].c.v, r = v != null ? (v + (DIVON ? dpsW : 0)) / avg - 1 : null;
     const rsL = lots.filter((x) => x.c.rs != null);
     const rs = rsL.length ? rsL.reduce((s, x) => s + W(x) * x.c.rs, 0) / rsL.reduce((s, x) => s + W(x), 0) : null;
-    return { t: e0.t, n: e0.n || nombre(e0.t), lots, qty, avg, v, r, rs, w: lots.reduce((s, x) => s + (x.c.w || 0), 0), f0: e0.f, fe: lots[0].c.fe, fv: e0.fv, pv: e0.pv };
+    return { t: e0.t, n: e0.n || nombre(e0.t), lots, qty, avg, v, r, rs, dpsW, w: lots.reduce((s, x) => s + (x.c.w || 0), 0), f0: e0.f, fe: lots[0].c.fe, fv: e0.fv, pv: e0.pv };
   });
 }
 function lotsHTML(g, act) {
@@ -300,11 +318,13 @@ function dashHTML(label, subs) {
   return `
   <section class="card hero">
     <div class="hero-top">
-      <div><div class="lbl">Rendimiento desde el inicio</div><div class="big" data-k="tot">—</div><div data-k="dif"></div></div>
+      <div><div class="lbl" data-k="totL">Rendimiento desde el inicio</div><div class="big" data-k="tot">—</div><div data-k="dif"></div></div>
       <div class="vs-box"><div class="lbl">S&amp;P 500 mismas fechas</div><div class="mid" data-k="spy">—</div><div class="sub" data-k="since"></div></div>
     </div>
     <div class="kpis" data-k="kpis"></div>
+    <div class="hero-foot"><div class="seg-p" role="group" aria-label="Cómo se calcula" data-k="divtg"><button type="button" data-dv="0">Solo precio</button><button type="button" data-dv="1">Con dividendos</button></div><button class="btn ghost sm" type="button" data-k="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button></div>
   </section>
+  <div data-k="alerts"></div>
   <nav class="subnav" role="tablist" aria-label="Secciones de la cartera" data-k="subnav">${subs.map(([k, l]) => `<button type="button" role="tab" data-st="${k}" aria-selected="false">${esc(l)}</button>`).join("")}</nav>
   <div class="sp" data-sp="res">
   <div data-k="money"></div>
@@ -329,6 +349,10 @@ function dashHTML(label, subs) {
   <section class="card" data-k="ceCard">
     <div class="card-h"><h2>Operaciones cerradas</h2><span class="chip" data-k="nce"></span></div>
     <div class="tbl-wrap" data-k="closed"></div>
+  </section>
+  <section class="card" data-k="divCard">
+    <div class="card-h"><h2>Dividendos</h2><span class="sub" data-k="divSub"></span></div>
+    <div data-k="divBody"></div>
   </section>
   </div>
   <div class="sp" data-sp="ana" hidden>
@@ -411,6 +435,15 @@ function renderDash(root, A, o) {
     ["Beta", dec(M.beta), M.corr != null ? `correl. ${dec(M.corr)}` : has ? faltaTxt(20) : "", ""],
     ["Alfa anual", M.alpha != null ? pc(M.alpha) : "—", M.alpha != null ? "vs S&P, ajustado" : has ? faltaTxt(20) : "", cls(M.alpha)],
   ];
+  q("totL").textContent = "Rendimiento desde el inicio · " + (DIVON ? "con dividendos" : "solo precio");
+  q("divtg").querySelectorAll("button").forEach((b) => {
+    b.setAttribute("aria-pressed", String((b.dataset.dv === "1") === DIVON));
+    b.onclick = () => { DIVON = b.dataset.dv === "1"; LS.set("cc.div", DIVON ? "1" : "0"); renderCoco(); renderMia(); track("dividendos-" + (DIVON ? "si" : "no")); };
+  });
+  q("share").hidden = !has;
+  q("share").onclick = () => shareImage(o.label, A);
+  q("alerts").innerHTML = o.alertsHTML ? o.alertsHTML(A) : "";
+  if (o.onAlerts) o.onAlerts(root);
   q("kpis").innerHTML = K.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("");
 
   // gráficos con período
@@ -463,13 +496,46 @@ function renderDash(root, A, o) {
     if (A.pond) {
       let val = 0, cost = 0, real = 0, costC = 0;
       A.E.forEach((x) => { const e = x.e; if (x.c.fin) { real += e.q * (e.pv - e.px); costC += e.q * e.px; } else { cost += e.q * e.px; val += e.q * (x.c.v ?? e.px); } });
-      const un = val - cost, tot = un + real;
+      const brD = (o.broker || []).reduce((s2, d) => s2 + d.usd, 0);
+      const estD = A.E.reduce((s2, x) => s2 + x.e.q * (x.c.dps || 0), 0);
+      const divs = (o.broker || []).length ? brD : estD;
+      const un = val - cost, tot = un + real + divs;
       const T = [["Valor de mercado", usd(val), "posiciones abiertas", ""], ["Invertido", usd(cost), "costo de lo abierto", ""],
         ["Ganancia no realizada", usdS(un), cost ? pc(un / cost) : "", cls(un)], ["Ganancia realizada", usdS(real), costC ? pc(real / costC) + " sobre lo vendido" : "por ventas", cls(real)],
-        ["Ganancia total", usdS(tot), "realizada + no realizada", cls(tot)]];
-      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Tu plata en dólares</h2><span class="sub">precios en EE. UU., sin comisiones</span></div><div class="kpis k5">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
+        ["Dividendos", usdS(divs), (o.broker || []).length ? "cobrados según tu broker" : "estimado bruto", cls(divs)],
+        ["Ganancia total", usdS(tot), "con dividendos", cls(tot)]];
+      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Tu plata en dólares</h2><span class="sub">precios en EE. UU., sin comisiones</span></div><div class="kpis k6">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
     } else mon.innerHTML = `<div class="info">Para ver tu <b>plata en dólares</b> (valor de mercado, invertido y ganancia en US$) cargá la cantidad de acciones en todas tus compras, o importá el archivo de tu broker.</div>`;
   } else mon.innerHTML = "";
+
+  // dividendos
+  {
+    const G2 = groupLots(A.E, false).map((g) => {
+      const allQ = g.lots.every((x) => x.e.q > 0);
+      const cash = allQ ? g.lots.reduce((s2, x) => s2 + x.e.q * (x.c.dps || 0), 0) : null;
+      const cost = allQ ? g.lots.reduce((s2, x) => s2 + x.e.q * x.e.px, 0) : null;
+      const yoc = allQ ? (cost ? cash / cost : 0) : mean(g.lots.map((x) => (x.c.dps || 0) / x.e.px));
+      return { t: g.t, n: g.n, dps: mean(g.lots.map((x) => x.c.dps || 0)), cash, yoc };
+    }).filter((g) => g.dps > 0).sort((a, b) => b.yoc - a.yoc);
+    const tot = A.pond ? G2.reduce((s2, g) => s2 + (g.cash || 0), 0) : null;
+    const br = o.broker || [];
+    const brTot = br.reduce((s2, d) => s2 + d.usd, 0);
+    q("divSub").textContent = DIVS ? "brutos, según Yahoo Finance" : "cargando…";
+    let h = "";
+    if (has && o.aporte != null) h += `<div class="vs2"><div><div class="lbl">Aporte al rendimiento</div><div class="mid ${cls(o.aporte)}">${pts(o.aporte)}</div><div class="sub">${DIVON ? "ya incluido arriba" : "no incluido: elegí “Con dividendos”"}</div></div><div><div class="lbl">${A.pond ? "Cobrados (estimado)" : "Empresas que pagaron"}</div><div class="mid">${A.pond ? usd(tot) : G2.length}</div><div class="sub">${A.pond ? "brutos, antes de impuestos" : "mientras estuvieron en cartera"}</div></div></div>`;
+    h += G2.length ? `<div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">Por acción</th><th class="n">S/ costo</th>${A.pond ? '<th class="n">Cobrado</th>' : ""}</tr></thead><tbody>${G2.map((g) =>
+      `<tr><td><b>${esc(g.t)}</b><span class="h">${esc(g.n)}</span></td><td class="n s">${p2(g.dps)}</td><td class="n pos">${pc(g.yoc)}</td>${A.pond ? `<td class="n">${usd(g.cash)}</td>` : ""}</tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty">${A.E.length ? "Ninguna de las empresas pagó dividendos mientras estuvo en cartera." : "Aparecen cuando haya posiciones."}</div>`;
+    if (br.length) {
+      const byT = {}; br.forEach((d) => { byT[d.t] = byT[d.t] || { usd: 0, n: 0, last: "" }; byT[d.t].usd += d.usd; byT[d.t].n++; if (d.f > byT[d.t].last) byT[d.t].last = d.f; });
+      const byY = {}; br.forEach((d) => { const y = d.f.slice(0, 4); byY[y] = (byY[y] || 0) + d.usd; });
+      h += `<h3>Cobrados según tu broker</h3><p class="sub">Total <b>${usd(brTot)}</b> en ${br.length} ${br.length === 1 ? "pago" : "pagos"} · ${Object.keys(byY).sort().reverse().map((y) => `${y}: ${usd(byY[y])}`).join(" · ")}</p>
+        <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">Pagos</th><th class="n">Último</th><th class="n">Total</th></tr></thead><tbody>${Object.entries(byT).sort((a, b) => b[1].usd - a[1].usd).map(([t, d]) =>
+          `<tr><td><b>${esc(t)}</b></td><td class="n s">${d.n}</td><td class="n s">${fds(d.last)}</td><td class="n pos">${usd(d.usd)}</td></tr>`).join("")}</tbody></table></div>`;
+    } else if (o.money) h += `<p class="note">Si importás el archivo de movimientos de tu broker, acá también aparecen los dividendos que cobraste de verdad (netos).</p>`;
+    h += `<p class="note">Los dividendos de Yahoo Finance son brutos por acción de EE. UU. En los CEDEARs se retiene un 30 % en EE. UU., así que lo que cobrás es menos.</p>`;
+    q("divBody").innerHTML = h;
+  }
 
   // indicadores
   q("mNote").textContent = has ? `${M.n} ruedas de historia · ${A.pond ? "ponderado por lo invertido" : "cada compra pesa igual"}` : "";
@@ -550,6 +616,60 @@ function renderDash(root, A, o) {
   if (o.onAction) o.onAction(root);
 }
 
+// ---------- contador de visitas (GoatCounter: anónimo, sin cookies) ----------
+function track(name) { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: name, title: name, event: true }); } catch (e) { /* opcional */ } }
+
+// ---------- alertas ----------
+function priceAlerts(A, S) {
+  const out = [];
+  groupLots(A.ab, false).forEach((g) => {
+    const s2 = S[g.t];
+    if (s2 && s2.length > 1) { const [d1, p1] = s2[s2.length - 1], p0 = s2[s2.length - 2][1], ch = p1 / p0 - 1; if (Math.abs(ch) >= 0.05) out.push({ k: ch < 0 ? "neg" : "pos", ic: ch < 0 ? "▼" : "▲", t: `<b>${esc(g.t)}</b> ${ch < 0 ? "cayó" : "subió"} ${pc(ch)} en el último cierre (${fds(d1)}).` }); }
+    if (g.r != null && g.r <= -0.15) out.push({ k: "neg", ic: "!", t: `<b>${esc(g.t)}</b> está ${pc(g.r)} desde la compra.` });
+  });
+  return out;
+}
+function alertsCard(items, extraBtn) {
+  if (!items.length) return "";
+  return `<section class="card alerts"><div class="card-h"><h2>Alertas</h2><span class="chip">${items.length}</span></div><ul class="al">${items.map((a) => `<li class="${a.k}"><span class="ic">${a.ic}</span><span>${a.t}</span></li>`).join("")}</ul>${extraBtn || ""}<p class="note">Avisos automáticos: movimientos de 5 % o más en un día y caídas de 15 % o más desde la compra.</p></section>`;
+}
+
+// ---------- compartir imagen ----------
+async function shareImage(label, A) {
+  const M = A.m || {}; if (!A.ok) return;
+  const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), F = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`;
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0a1226"); bg.addColorStop(1, "#050810"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W, 0, 0, W, 0, 700); glow.addColorStop(0, "rgba(46,229,157,.18)"); glow.addColorStop(1, "rgba(46,229,157,0)"); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  try { const img = new Image(); img.src = "logo-256.png"; await img.decode(); g.save(); g.beginPath(); g.arc(130, 130, 62, 0, Math.PI * 2); g.clip(); g.drawImage(img, 68, 68, 124, 124); g.restore(); g.strokeStyle = "#2ee59d"; g.lineWidth = 4; g.beginPath(); g.arc(130, 130, 64, 0, Math.PI * 2); g.stroke(); } catch (e) { /* sin logo */ }
+  g.fillStyle = "#e9eef7"; g.font = F(800, 46); g.fillText("Coco Borello", 220, 118);
+  g.fillStyle = "#8796b0"; g.font = F(500, 30); g.fillText(label + (DIVON ? " · con dividendos" : ""), 220, 162);
+  g.fillStyle = "#8796b0"; g.font = F(600, 28); g.fillText(`RENDIMIENTO DESDE EL ${fd(A.dates[1] || A.dates[0])}`, 68, 300);
+  g.fillStyle = M.total >= 0 ? "#2ee59d" : "#ff6b81"; g.font = F(800, 150); g.fillText(pc(M.total), 60, 450);
+  const ex = M.total - M.totalB; g.font = F(700, 38); g.fillStyle = ex >= 0 ? "#2ee59d" : "#ff6b81"; g.fillText(`${ex >= 0 ? "▲" : "▼"} ${pts(ex)} vs S&P 500 (${pc(M.totalB)})`, 68, 520);
+  // gráfico
+  const x0 = 68, y0 = 590, cw = W - 136, chh = 420, n = A.P.length;
+  const vp = A.P.map((v) => v - 1), vb = A.B.map((v) => v - 1), all = vp.concat(vb);
+  let lo = Math.min(0, ...all), hi = Math.max(0, ...all); const pad = (hi - lo) * 0.08 || 0.01; lo -= pad; hi += pad;
+  const X = (i) => x0 + (i / (n - 1)) * cw, Y = (v) => y0 + ((hi - v) / (hi - lo)) * chh;
+  g.strokeStyle = "rgba(135,150,176,.25)"; g.lineWidth = 2; g.setLineDash([8, 10]); g.beginPath(); g.moveTo(x0, Y(0)); g.lineTo(x0 + cw, Y(0)); g.stroke(); g.setLineDash([]);
+  const line = (v, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.lineJoin = "round"; g.beginPath(); v.forEach((y, i) => (i ? g.lineTo(X(i), Y(y)) : g.moveTo(X(i), Y(y)))); g.stroke(); };
+  const ar = g.createLinearGradient(0, y0, 0, y0 + chh); ar.addColorStop(0, "rgba(46,229,157,.30)"); ar.addColorStop(1, "rgba(46,229,157,0)");
+  g.fillStyle = ar; g.beginPath(); g.moveTo(X(0), Y(0)); vp.forEach((y, i) => g.lineTo(X(i), Y(y))); g.lineTo(X(n - 1), Y(0)); g.closePath(); g.fill();
+  line(vb, "#8a97ad", 4); line(vp, "#2ee59d", 6);
+  g.font = F(600, 26); g.fillStyle = "#2ee59d"; g.fillText("● " + label, x0, y0 + chh + 50); g.fillStyle = "#8a97ad"; g.fillText("● S&P 500", x0 + 330, y0 + chh + 50);
+  // indicadores
+  const K = [["Anualizado", M.cagr != null ? pc(M.cagr) : "—"], ["Sharpe", dec(M.sharpe)], ["Caída máx.", pcu(M.mdd)]];
+  K.forEach(([l, v], i) => { const bx = 68 + i * 320; g.fillStyle = "rgba(255,255,255,.05)"; g.fillRect(bx, 1100, 296, 120); g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText(l, bx + 24, 1146); g.fillStyle = "#e9eef7"; g.font = F(800, 40); g.fillText(v, bx + 24, 1196); });
+  g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText("cocoborello.github.io/cartera-coco  ·  YouTube @cocoborello", 68, 1290);
+  const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+  const file = new File([blob], "cartera-coco.png", { type: "image/png" });
+  const text = `${label}: ${pc(M.total)} (${pts(ex)} vs S&P 500). Mirala en https://cocoborello.github.io/cartera-coco/`;
+  track("compartir");
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cartera-coco.png"; document.body.appendChild(a); a.click(); a.remove();
+}
+
 // ======================= ESTADO Y DATOS =======================
 let D = null, PR = null, PRS = null, NEWS = null, MIA = [], SNAP = {};
 function allSeries() { const s = Object.assign({}, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return s; }
@@ -566,7 +686,17 @@ function renderCoco() {
     : `<span class="chip live">En vivo</span> La cartera comienza el ${fd(D.inicio || "2026-12-01")}. Las primeras compras aparecen acá.`;
   let extra = null;
   if (!$("dCoco")._built) extra = $("cocoExtra").content.cloneNode(true);
-  renderDash($("dCoco"), A, { label: "Cartera", extra, more: { label: "Cómo trabajo", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 1 de diciembre.", emptyPos: "Sin posiciones abiertas por ahora." });
+  const S = allSeries(), A0 = DIVON && A.ok ? analyze(D.entradas || [], S, hoy, false) : null;
+  // novedades: compras y ventas de Coco desde la última visita
+  const keys = (D.entradas || []).map((e) => `${e.t}|${e.f}|${e.fv || ""}`);
+  let seen = null; try { seen = JSON.parse(LS.get("cc.seenOps") || "null"); } catch (e) { seen = null; }
+  if (!seen) { seen = keys; LS.set("cc.seenOps", JSON.stringify(keys)); }
+  const nuevas = (D.entradas || []).filter((e) => !seen.includes(`${e.t}|${e.f}|${e.fv || ""}`));
+  renderDash($("dCoco"), A, { label: "Cartera", extra, aporte: A0 ? A.m.total - A0.m.total : null,
+    alertsHTML: (A2) => alertsCard(nuevas.map((e) => ({ k: "info", ic: "★", t: e.fv ? `Coco <b>vendió ${esc(e.t)}</b> el ${fds(e.fv)} a ${p2(e.pv)}.` : `Coco <b>compró ${esc(e.t)}</b> el ${fds(e.f)} a ${p2(e.px)}.` })).concat(priceAlerts(A2, S)),
+      nuevas.length ? `<button class="btn ghost sm" type="button" data-seen>Marcar novedades como vistas</button>` : ""),
+    onAlerts: (root) => { const b = root.querySelector("[data-seen]"); if (b) b.onclick = () => { LS.set("cc.seenOps", JSON.stringify(keys)); renderCoco(); }; },
+    more: { label: "Cómo trabajo", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 1 de diciembre.", emptyPos: "Sin posiciones abiertas por ahora." });
   $("slots").innerHTML = Array.from({ length: MAX }, (_, i) => { const x = ab[i]; return x ? `<div class="slot on"><b>${esc(x.e.t)}</b><span class="${cls(x.c.r)}">${pc(x.c.r)}</span></div>` : `<div class="slot"><b style="color:var(--mut)">Libre</b><span>lugar ${i + 1}</span></div>`; }).join("");
   $("slotChip").textContent = `${ab.length} de ${MAX} ocupados`;
   $("slotTxt").textContent = "Se suman hasta 2 entradas por mes, y cada venta libera un lugar.";
@@ -585,7 +715,18 @@ function saveMia() {
 window.__mia = {
   series: () => allSeries(), list: () => MIA, hoy: () => hoyMia(), nombre: (t) => nombre(t), logged: () => !!(window.__auth && window.__auth.uid),
   apply(entries, replace) { if (replace) MIA = []; MIA.push(...entries); const ok = saveMia(); renderMia(); renderNews(); return ok; },
+  applyDiv(list, replace) {
+    const Au = window.__auth; if (!Au || !Au.putDiv) return 0;
+    if (replace) DIVM.forEach((d) => Au.delDiv(d.id).catch(() => {}));
+    const have = new Set((replace ? [] : DIVM).map((d) => d.t + "|" + d.f));
+    const nuevos = list.filter((d) => !have.has(d.t + "|" + d.f));
+    nuevos.forEach((d) => Au.putDiv(`${d.t.replace(/\./g, "-")}-${d.f}`, { t: d.t, f: d.f, usd: d.usd }).catch((e) => { $("mMsg").textContent = "No se pudieron guardar los dividendos: " + (e.code || e.message) + ". Falta actualizar las reglas de Firebase."; }));
+    DIVM = (replace ? [] : DIVM).concat(nuevos.map((d) => ({ id: `${d.t.replace(/\./g, "-")}-${d.f}`, ...d })));
+    renderMia();
+    return nuevos.length;
+  },
 };
+window.__setDiv = (docs) => { DIVM = docs.map((d) => ({ id: d.id, ...d.data })).filter((d) => d.t && d.f && d.usd > 0); renderMia(); };
 window.__setMia = (docs) => { if (docs.length && !LS.get("cc.sub.dMia") && $("dMia")._built) showSub($("dMia"), "res", false); SNAP = {}; MIA = docs.map((d) => { SNAP[d.id] = d.data; return { id: d.id, ...d.data }; }); renderMia(); renderNews(); };
 
 // Compras partidas: mismo activo y mismo día (o misma venta) cargadas por separado.
@@ -635,7 +776,9 @@ function renderMia() {
   let vsNode = null;
   if (!$("dMia")._built) vsNode = $("miaExtra").content.cloneNode(true);
   renderDash($("dMia"), A, {
-    label: "Mi cartera", money: true, extra: vsNode, extraIn: "ana",
+    label: "Mi cartera", money: true, extra: vsNode, extraIn: "ana", broker: DIVM,
+    aporte: DIVON && A.ok ? A.m.total - analyze(ents, S, hoy, false).m.total : null,
+    alertsHTML: (A2) => alertsCard(priceAlerts(A2, S)),
     more: { label: "Cargar", ids: ["addCard", "impSec", "bkCard"] }, defSub: () => (MIA.length ? "res" : "more"),
     emptyMsg: "Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.", emptyPos: "Todavía no agregaste compras.",
     groupActions: (g) => { const t = esc(g.t); return `<details class="sellbox"><summary>Vender o borrar</summary><div class="pacts"><label>Fecha de venta<input type="date" data-gf="${t}" max="${td}" value="${td}"></label>${g.qty != null ? `<label>Acciones (de ${nq(g.qty)})<input inputmode="decimal" data-gq="${t}" placeholder="todas"></label>` : ""}<label>Precio US$<input inputmode="decimal" data-gp="${t}" placeholder="cierre del día"></label><button class="btn primary sm" data-gsell="${t}" type="button">Vender</button><button class="btn link" data-gdel="${t}" type="button">Borrar posición</button></div></details>`; },
@@ -777,7 +920,7 @@ document.querySelectorAll(".filt button").forEach((b) => (b.onclick = () => { FI
 const TABS = ["coco", "mia", "news"];
 function show(tab) {
   TABS.forEach((k) => { $("p-" + k).hidden = k !== tab; $("t-" + k).setAttribute("aria-selected", String(k === tab)); });
-  LS.set("cocoCartera.tab", tab);
+  LS.set("cocoCartera.tab", tab); track("solapa-" + tab);
   if (tab === "coco") renderCoco(); if (tab === "mia") renderMia(); if (tab === "news") renderNews();
   window.scrollTo(0, 0);
 }
@@ -792,7 +935,8 @@ const getJSON = (f) => fetch(f + "?v=" + Date.now(), { cache: "no-store" }).then
 function load(btn) {
   if (btn) { btn.disabled = true; $("refMsg").textContent = "Buscando los últimos precios…"; }
   const prev = hoyMia();
-  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json")]).then(([c, p, n]) => {
+  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json")]).then(([c, p, n, dv]) => {
+    if (dv.status === "fulfilled" && dv.value && dv.value.div) setDivs(dv.value.div);
     if (c.status === "fulfilled") D = c.value; else if (!D) $("upd").textContent = "No se pudieron cargar los datos. Probá de nuevo.";
     if (p.status === "fulfilled" && p.value && p.value.fechas) {
       PR = p.value; PRS = {}; const F = PR.fechas;

@@ -343,3 +343,15 @@ textarea { min-height: 90px; font: 13px ui-monospace, Menlo, monospace; margin-t
   #refresh .bt { display: none; }
   .subnav button { font-size: 13px; padding: 6px 6px; }
 }
+
+/* ---------- dividendos, alertas, compartir ---------- */
+.hero-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+.kpis.k6 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
+@media (max-width: 560px) { .kpis.k6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.al { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.al li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; }
+.al .ic { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.al li.neg .ic { background: var(--neg-soft); color: var(--neg); }
+.al li.pos .ic { background: var(--pos-soft); color: var(--pos); }
+.al li.info .ic { background: rgba(76,141,255,.15); color: var(--blue); }
+.alerts .btn { margin-top: 10px; }

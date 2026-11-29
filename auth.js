@@ -108,30 +108,37 @@ async function start() {
   $("outBtn").onclick = () => { sessionStorageSafe.del("cc.unlocked"); A.signOut(auth); };
 
   // ---------- sesión ----------
-  let unsub = null, current = null;
+  let unsub = null, unsubD = null, current = null;
   A.onAuthStateChanged(auth, (u) => {
     current = u;
     if (unsub) { unsub(); unsub = null; }
+    if (unsubD) { unsubD(); unsubD = null; }
     $("miaAuth").hidden = !!u;
     $("miaApp").hidden = !u;
     if (!u) {
       window.__auth = null;
       window.__setMia && window.__setMia([]);
+      window.__setDiv && window.__setDiv([]);
       hideLock();
       return;
     }
     $("whoName").textContent = u.displayName || u.email || "vos";
     const col = F.collection(db, "users", u.uid, "posiciones");
+    const colD = F.collection(db, "users", u.uid, "dividendos");
     window.__auth = {
       uid: u.uid,
       put: (id, o) => F.setDoc(F.doc(col, id), o),
       del: (id) => F.deleteDoc(F.doc(col, id)),
+      putDiv: (id, o) => F.setDoc(F.doc(colD, id), o),
+      delDiv: (id) => F.deleteDoc(F.doc(colD, id)),
     };
     const tm = setTimeout(() => { $("mMsg").textContent = "Tarda en cargar tu cartera… revisá tu conexión."; }, 10000);
     unsub = F.onSnapshot(col, (s) => {
       clearTimeout(tm);
       window.__setMia && window.__setMia(s.docs.map((d) => ({ id: d.id, data: d.data() })));
     }, (e) => { clearTimeout(tm); $("mMsg").textContent = "No se pudo leer tu cartera: " + (e.code || e.message); });
+    // dividendos cobrados (importados del broker). Si las reglas viejas no lo permiten, se ignora sin romper nada.
+    unsubD = F.onSnapshot(colD, (s) => { window.__setDiv && window.__setDiv(s.docs.map((d) => ({ id: d.id, data: d.data() }))); }, () => {});
     bioUI();
     maybeLock();
   });

@@ -27,7 +27,7 @@ const ALIAS = {
   TECO2: ["TEO", 5], GGAL: ["GGAL", 10], BMA: ["BMA", 10], SUPV: ["SUPV", 5], CEPU: ["CEPU", 10],
   LOMA: ["LOMA", 5], EDN: ["EDN", 20], BBAR: ["BBAR", 3], VIST: ["VIST", 1],
 };
-const SKIPWORDS = new Set(["CEDEAR", "CEDEARS", "ACCION", "ACCIONES", "ACC", "BONO", "BONOS", "ON", "FCI", "COMPRA", "VENTA", "BOLETO", "INC", "CORP", "CO", "LTD", "SA", "S.A.", "ADR", "THE", "CLASS", "CL"]);
+const SKIPWORDS = new Set(["CEDEAR", "CEDEARS", "ACCION", "ACCIONES", "ACC", "BONO", "BONOS", "ON", "FCI", "COMPRA", "VENTA", "BOLETO", "INC", "CORP", "CO", "LTD", "SA", "S.A.", "ADR", "THE", "CLASS", "CL", "DIVIDENDO", "DIVIDENDOS", "DIVIDEND", "DIV", "EFECTIVO", "CASH", "PAGO", "EN", "DE", "POR"]);
 const RATIOS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 36, 40, 42, 45, 48, 50, 52, 55, 60, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 240, 250, 300, 400, 500];
 const snap = (r) => { if (!(r > 0)) return null; let best = null, bd = 9; for (const x of RATIOS) { const d = Math.abs(Math.log(r / x)); if (d < bd) { bd = d; best = x; } } return bd < 0.18 ? best : null; };
 
@@ -163,7 +163,7 @@ const loadMEP = () => MEPp || (MEPp = (async () => {
 const atSeries = (s, d) => { if (!s || !s.length || s[0][0] > d) return null; let lo = 0, hi = s.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m][0] <= d) lo = m; else hi = m - 1; } return s[lo][1]; };
 
 // ---------- estado del importador ----------
-let ROWS = null, DET = null, RESULT = null, MEP = null;
+let ROWS = null, DET = null, RESULT = null, MEP = null, DIVRES = [];
 
 const drop = $("drop");
 ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
@@ -207,9 +207,21 @@ async function run() {
   const style = numStyle(data, [mp.cant, mp.precio, mp.importe]);
 
   // 1) interpretar filas
-  const ops = [], skip = { otros: 0, sinPrecio: new Map(), fecha: 0, datos: 0 };
+  const ops = [], divRows = [], skip = { otros: 0, sinPrecio: new Map(), fecha: 0, datos: 0 };
   for (const r of data) {
     const tipoTxt = norm(mp.tipo != null ? r[mp.tipo] : r.join(" "));
+    // dividendos cobrados
+    if (/dividend|\bdiv\b|\bdiv\./.test(tipoTxt)) {
+      const tk = pickTicker(r[mp.ticker], S) || pickTicker(mp.tipo != null ? r[mp.tipo] : "", S);
+      const f = toDate(r[mp.fecha]);
+      let amt = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN;
+      if (!(amt > 0) && mp.precio != null && mp.cant != null) amt = Math.abs(toNum(r[mp.precio], style) * toNum(r[mp.cant], style));
+      if (!tk || !f || !(amt > 0)) { skip.otros++; continue; }
+      const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
+      const cur = /peso|ars|^\$$/.test(monTxt) ? "ARS" : "USD";
+      divRows.push({ t: tk.t, f, amt, cur });
+      continue;
+    }
     const side = /venta|vta\b|sell|rescate/.test(tipoTxt) ? "V" : /compra|cpra\b|buy|suscrip/.test(tipoTxt) ? "C" : null;
     if (!side) { skip.otros++; continue; }
     if (/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
@@ -229,7 +241,7 @@ async function run() {
       : tk.usd ? "USD" : null;
     ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio });
   }
-  if (!ops.length) { show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return; }
+  if (!ops.length && !divRows.length) { show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return; }
 
   // 1b) unir boletos partidos: misma operación, mismo activo, mismo día y misma moneda = una sola,
   //     con la cantidad total y el precio promedio ponderado.
@@ -246,10 +258,15 @@ async function run() {
 
   // 2) moneda automática por comparación con el precio en EE. UU.
   ops.forEach((o) => { if (!o.cur) { const u = at(o.t, o.f); o.cur = u && o.price / u > 2.5 ? "ARS" : "USD"; } });
-  const needMEP = ops.some((o) => o.cur === "ARS");
+  const needMEP = ops.some((o) => o.cur === "ARS") || divRows.some((d) => d.cur === "ARS");
   if (needMEP && MEP == null) { $("impMepMsg").textContent = "Buscando el dólar MEP de cada día…"; MEP = (await loadMEP()) || false; }
   const mep = (d) => (MEP ? atSeries(MEP, d) : null);
   $("impMepMsg").textContent = needMEP && !MEP ? "No pude bajar el dólar MEP histórico: los CEDEARs en pesos se pasan con el precio en EE. UU. y cada compra pesa lo mismo." : "";
+
+  // 2b) dividendos en US$ (los en pesos se pasan con el MEP del día); se unen los del mismo activo y día
+  const dmap = new Map(); let divSinMep = 0;
+  divRows.forEach((d) => { const usd = d.cur === "ARS" ? (mep(d.f) ? d.amt / mep(d.f) : null) : d.amt; if (usd == null) { divSinMep++; return; } const k = d.t + "|" + d.f; dmap.set(k, { t: d.t, f: d.f, usd: (dmap.get(k)?.usd || 0) + usd }); });
+  DIVRES = [...dmap.values()].map((d) => ({ ...d, usd: round(d.usd, 2) }));
 
   // 3) ratio y precio en US$ por acción de EE. UU.
   let fallback = 0;
@@ -292,6 +309,8 @@ async function run() {
   const nAct = new Set(RESULT.filter((e) => e.pv == null).map((e) => e.t)).size;
   let txt = `Encontré ${nC} ${nC === 1 ? "compra" : "compras"} y ${nV} ${nV === 1 ? "venta" : "ventas"}${unidas ? ` (uní ${filas} boletos partidos en ${ops.length} operaciones: mismo activo y mismo día)` : ""}. Quedan <b>${nAct} ${nAct === 1 ? "activo" : "activos"} en cartera</b>${ab > nAct ? ` (${ab} compras)` : ""} y <b>${ce} ${ce === 1 ? "venta" : "ventas"}</b> registradas.`;
   if (viejas) txt += ` ${viejas} compra(s) anteriores al ${fd(start)} no se pueden seguir todavía y quedan afuera.`;
+  if (DIVRES.length) txt += ` También encontré <b>${DIVRES.length} ${DIVRES.length === 1 ? "cobro de dividendos" : "cobros de dividendos"}</b> por <b>US$ ${DIVRES.reduce((s2, d) => s2 + d.usd, 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>.`;
+  if (divSinMep) txt += ` ${divSinMep} dividendo(s) en pesos no se pudieron pasar a dólares (falta el MEP de ese día).`;
   const ya = new Set(M().list().map((e) => e.t));
   if (RESULT.some((e) => ya.has(e.t))) txt += " <b>Ya tenés cargados algunos de estos activos:</b> si es el mismo archivo (o uno más nuevo del mismo broker), usá <b>Reemplazar mi cartera</b> para no duplicar.";
   if (sinCompra) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan.`;
@@ -318,9 +337,10 @@ function skipText(s, start) {
 
 function show(list, html) {
   $("impSum").innerHTML = html;
-  const ok = !!(list && list.length);
+  const ok = !!((list && list.length) || (list && DIVRES.length));
   $("impAdd").disabled = !ok; $("impRep").disabled = !ok;
   if (!ok) { $("impPrev").innerHTML = ""; return; }
+  if (!list.length) { $("impPrev").innerHTML = ""; return; }
   // agrupado por activo, como queda en la cartera
   const g = new Map();
   list.forEach((e) => { if (!g.has(e.t)) g.set(e.t, { t: e.t, n: 0, qa: 0, ca: 0, na: 0, nc: 0, qok: true }); const o = g.get(e.t); o.n++;
@@ -336,7 +356,8 @@ $("impAdd").onclick = () => {
   const key = (e) => `${e.t}|${e.f}|${e.fv || ""}`;
   const have = new Set(M().list().map(key));
   const nuevos = RESULT.filter((e) => !have.has(key(e)));
-  if (!nuevos.length) { $("impDone").textContent = "Todo lo del archivo ya estaba en tu cartera."; return; }
+  const nd = M().applyDiv(DIVRES, false);
+  if (!nuevos.length) { $("impDone").textContent = nd ? `Sumé ${nd} cobro(s) de dividendos. Las operaciones ya estaban en tu cartera.` : "Todo lo del archivo ya estaba en tu cartera."; if (nd) done(); return; }
   M().apply(nuevos, false);
   $("impDone").textContent = `Listo: agregué ${nuevos.length} ${nuevos.length === 1 ? "operación" : "operaciones"}${RESULT.length - nuevos.length ? ` (${RESULT.length - nuevos.length} ya estaban)` : ""}.`;
   done();
@@ -346,6 +367,7 @@ $("impRep").onclick = () => {
   if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "¿Seguro? Borra lo que tenías. Tocá de nuevo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Reemplazar mi cartera"; }, 5000); return; }
   b.dataset.armed = ""; b.textContent = "Reemplazar mi cartera";
   M().apply(RESULT, true);
+  M().applyDiv(DIVRES, true);
   $("impDone").textContent = `Listo: tu cartera ahora tiene ${RESULT.length} ${RESULT.length === 1 ? "operación" : "operaciones"} del archivo.`;
   done();
 };
