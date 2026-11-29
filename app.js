@@ -263,6 +263,33 @@ function wireTip(box) {
 }
 const ro = new ResizeObserver((es) => es.forEach((en) => drawChart(en.target)));
 
+const nq = (x) => Number(x).toLocaleString("es-AR", { maximumFractionDigits: 4 });
+const usd = (x) => "US$ " + Number(x).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usdS = (x) => (x > 0 ? "+" : x < 0 ? "−" : "") + "US$ " + Math.abs(x).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rnd = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+
+// Junta lotes del mismo activo (abiertas) o del mismo activo y misma venta (cerradas).
+function groupLots(list, closed) {
+  const m = new Map();
+  for (const x of list) { const k = closed ? `${x.e.t}|${x.e.fv}|${x.e.pv}` : x.e.t; if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+  return [...m.values()].map((lots) => {
+    lots.sort((a, b) => (a.e.f < b.e.f ? -1 : 1));
+    const e0 = lots[0].e, allQ = lots.every((x) => x.e.q > 0);
+    const W = (x) => (allQ ? x.e.q * x.e.px : 1);
+    const qty = allQ ? lots.reduce((s, x) => s + x.e.q, 0) : null;
+    const avg = allQ ? lots.reduce((s, x) => s + x.e.q * x.e.px, 0) / qty : mean(lots.map((x) => x.e.px));
+    const v = lots[0].c.v, r = v != null ? v / avg - 1 : null;
+    const rsL = lots.filter((x) => x.c.rs != null);
+    const rs = rsL.length ? rsL.reduce((s, x) => s + W(x) * x.c.rs, 0) / rsL.reduce((s, x) => s + W(x), 0) : null;
+    return { t: e0.t, n: e0.n || nombre(e0.t), lots, qty, avg, v, r, rs, w: lots.reduce((s, x) => s + (x.c.w || 0), 0), f0: e0.f, fe: lots[0].c.fe, fv: e0.fv, pv: e0.pv };
+  });
+}
+function lotsHTML(g, act) {
+  const n = g.lots.length;
+  return `<details class="lots"><summary>Ver las ${n} compras</summary><div class="tbl-wrap"><table class="mtab"><thead><tr><th>Fecha</th><th class="n">Acc.</th><th class="n">Precio</th><th class="n">Result.</th>${act ? "<th></th>" : ""}</tr></thead><tbody>${g.lots.map((x) =>
+    `<tr><td>${fds(x.e.f)}</td><td class="n s">${x.e.q > 0 ? nq(x.e.q) : "—"}</td><td class="n s">${p2(x.e.px)}</td><td class="n ${cls(x.c.r)}">${pc(x.c.r)}</td>${act ? `<td class="n">${act(x)}</td>` : ""}</tr>`).join("")}</tbody></table></div></details>`;
+}
+
 // ======================= TABLERO =======================
 const PERIODOS = [["1M", 21], ["3M", 63], ["6M", 126], ["YTD", "ytd"], ["1A", 252], ["Todo", 0]];
 
@@ -275,6 +302,7 @@ function dashHTML(label) {
     </div>
     <div class="kpis" data-k="kpis"></div>
   </section>
+  <div data-k="money"></div>
   <div data-k="extra"></div>
   <section class="card">
     <div class="card-h"><h2>Evolución</h2><div class="seg-p" role="group" aria-label="Período" data-k="per">${PERIODOS.map(([l], i) => `<button type="button" data-p="${i}" aria-pressed="${i === 5}">${l}</button>`).join("")}</div></div>
@@ -373,30 +401,42 @@ function renderDash(root, A, o) {
   if (has) drawPer(); else { lineChart(q("chart"), { dates: [], series: [], fmt: pc, emptyMsg: o.emptyMsg }); lineChart(q("dd"), { dates: [], series: [], fmt: pc, emptyMsg: "" }); }
   q("ddNow").textContent = has ? `hoy ${pcu(M.curdd)} · peor ${pcu(M.mdd)}` : "";
 
-  // posiciones abiertas
-  const ab = A.ab.slice().sort((a, b) => (b.c.w || 0) - (a.c.w || 0));
-  const maxW = Math.max(0.0001, ...ab.map((x) => x.c.w || 0));
-  q("nab").textContent = `${ab.length} ${ab.length === 1 ? "posición" : "posiciones"}`;
-  q("pos").innerHTML = ab.length ? ab.map((x) => {
-    const e = x.e, c = x.c, nm = e.n || nombre(e.t);
-    return `<div class="prow"><div class="av">${esc(e.t.replace(/\..*/, "").slice(0, 4))}</div>
-      <div><div class="ptk">${esc(e.t)}</div><div class="pnm">${esc(nm)}${SECT[e.t] ? " · " + esc(SECT[e.t]) : ""}</div></div>
-      <div class="pos-r ${cls(c.r)}">${pc(c.r)}<span class="pos-s">S&amp;P ${pc(c.rs)}</span></div>
-      <div class="pdet"><span>Peso <b>${c.w != null ? pcu(c.w) : "—"}</b></span><span>${e.q > 0 ? `${Number(e.q).toLocaleString("es-AR", { maximumFractionDigits: 4 })} acc. · ` : ""}Compra <b>${fds(e.f)}</b> a <b>${p2(e.px)}</b></span><span>Hoy <b>${c.v != null ? p2(c.v) : "—"}</b></span><span>${days(e.f, c.fe)} días</span></div>
-      <div class="wbar"><i style="width:${((c.w || 0) / maxW) * 100}%"></i></div>${o.actions ? o.actions(x) : ""}</div>`;
-  }).join("") : `<div class="empty">${esc(o.emptyPos || "Sin posiciones abiertas por ahora.")}</div>`;
+  // posiciones abiertas, agrupadas por activo (varias compras del mismo ticker = una posición)
+  const GP = groupLots(A.ab, false).sort((a, b) => b.w - a.w);
+  const maxW = Math.max(0.0001, ...GP.map((g) => g.w));
+  q("nab").textContent = `${GP.length} ${GP.length === 1 ? "posición" : "posiciones"}`;
+  q("pos").innerHTML = GP.length ? GP.map((g) => `<div class="prow"><div class="av">${esc(g.t.replace(/\..*/, "").slice(0, 4))}</div>
+      <div><div class="ptk">${esc(g.t)}</div><div class="pnm">${esc(g.n)}${SECT[g.t] ? " · " + esc(SECT[g.t]) : ""}</div></div>
+      <div class="pos-r ${cls(g.r)}">${pc(g.r)}<span class="pos-s">S&amp;P ${pc(g.rs)}</span></div>
+      <div class="pdet"><span>Peso <b>${pcu(g.w)}</b></span>${g.qty != null ? `<span><b>${nq(g.qty)}</b> acc.</span>` : ""}<span>${g.lots.length > 1 ? "Costo prom." : "Compra"} <b>${p2(g.avg)}</b></span><span>Hoy <b>${g.v != null ? p2(g.v) : "—"}</b></span>${g.qty != null && g.v != null ? `<span>Valor <b>${p2(g.qty * g.v)}</b></span>` : ""}<span>Desde ${fds(g.f0)} · ${days(g.f0, g.fe)} días</span></div>
+      <div class="wbar"><i style="width:${(g.w / maxW) * 100}%"></i></div>${g.lots.length > 1 ? lotsHTML(g, o.lotActions) : ""}${o.groupActions ? o.groupActions(g) : ""}</div>`).join("")
+    : `<div class="empty">${esc(o.emptyPos || "Sin posiciones abiertas por ahora.")}</div>`;
 
   // distribución
-  q("allocWrap").hidden = !ab.length;
-  if (ab.length) {
-    const top = ab.slice(0, 8), rest = ab.slice(8).reduce((s, x) => s + (x.c.w || 0), 0);
-    const rows = top.map((x) => [x.e.t, x.c.w || 0]).concat(rest > 0 ? [["Otras", rest]] : []);
+  q("allocWrap").hidden = !GP.length;
+  if (GP.length) {
+    const top = GP.slice(0, 8), rest = GP.slice(8).reduce((s, g) => s + g.w, 0);
+    const rows = top.map((g) => [g.t, g.w]).concat(rest > 0 ? [["Otras", rest]] : []);
     const mx = Math.max(...rows.map((r) => r[1]));
     q("alloc").innerHTML = rows.map(([t, w]) => `<div class="bar-r"><span>${esc(t)}</span><div class="bar-t"><i style="width:${(w / mx) * 100}%"></i></div><b>${pcu(w)}</b></div>`).join("");
-    const sec = {}; ab.forEach((x) => { const s = SECT[x.e.t] || "Otros"; sec[s] = (sec[s] || 0) + (x.c.w || 0); });
+    const sec = {}; GP.forEach((g) => { const s = SECT[g.t] || "Otros"; sec[s] = (sec[s] || 0) + g.w; });
     const sr = Object.entries(sec).sort((a, b) => b[1] - a[1]), ms = Math.max(...sr.map((r) => r[1]));
     q("sect").innerHTML = sr.map(([s, w]) => `<div class="bar-r"><span>${esc(s)}</span><div class="bar-t"><i class="acc" style="width:${(w / ms) * 100}%"></i></div><b>${pcu(w)}</b></div>`).join("");
   }
+
+  // tu plata en dólares (solo si todas las compras tienen cantidad)
+  const mon = q("money");
+  if (o.money && A.E.length) {
+    if (A.pond) {
+      let val = 0, cost = 0, real = 0, costC = 0;
+      A.E.forEach((x) => { const e = x.e; if (x.c.fin) { real += e.q * (e.pv - e.px); costC += e.q * e.px; } else { cost += e.q * e.px; val += e.q * (x.c.v ?? e.px); } });
+      const un = val - cost, tot = un + real;
+      const T = [["Valor de mercado", usd(val), "posiciones abiertas", ""], ["Invertido", usd(cost), "costo de lo abierto", ""],
+        ["Ganancia no realizada", usdS(un), cost ? pc(un / cost) : "", cls(un)], ["Ganancia realizada", usdS(real), costC ? pc(real / costC) + " sobre lo vendido" : "por ventas", cls(real)],
+        ["Ganancia total", usdS(tot), "realizada + no realizada", cls(tot)]];
+      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Tu plata en dólares</h2><span class="sub">precios en EE. UU., sin comisiones</span></div><div class="kpis k5">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
+    } else mon.innerHTML = `<div class="info">Para ver tu <b>plata en dólares</b> (valor de mercado, invertido y ganancia en US$) cargá la cantidad de acciones en todas tus compras, o importá el archivo de tu broker.</div>`;
+  } else mon.innerHTML = "";
 
   // indicadores
   q("mNote").textContent = has ? `${M.n} ruedas de historia · ${A.pond ? "ponderado por lo invertido" : "cada compra pesa igual"}` : "";
@@ -468,12 +508,12 @@ function renderDash(root, A, o) {
     return `<tr><th class="y">${y}</th>${MES.map((_, i) => cell(Y[y][i + 1])).join("")}<td class="tot ${cls(tot.p - 1)}" title="S&P ${pc(tot.b - 1)}">${pc(tot.p - 1)}<br><span class="sub" style="font-weight:500">S&P ${pc(tot.b - 1)}</span></td></tr>`;
   }).join("")}</tbody></table>` : `<div class="empty">Aparece cuando haya al menos un mes de historia.</div>`;
 
-  // cerradas
-  const ce = A.ce.slice().sort((a, b) => (a.e.fv < b.e.fv ? 1 : -1));
-  q("ceCard").hidden = !ce.length;
-  q("nce").textContent = `${ce.length}`;
-  q("closed").innerHTML = ce.length ? `<table class="mtab"><thead><tr><th>Ticker</th><th class="n">Compra</th><th class="n">Venta</th><th class="n">Resultado</th><th class="n">S&amp;P</th><th class="n">Días</th>${o.ceActions ? "<th></th>" : ""}</tr></thead><tbody>${ce.map((x) =>
-    `<tr><td><b>${esc(x.e.t)}</b><span class="h">${esc(x.e.n || nombre(x.e.t))}</span></td><td class="n s">${fds(x.e.f)}<span class="h">${p2(x.e.px)}</span></td><td class="n s">${fds(x.e.fv)}<span class="h">${p2(x.e.pv)}</span></td><td class="n ${cls(x.c.r)}">${pc(x.c.r)}</td><td class="n s">${pc(x.c.rs)}</td><td class="n s">${days(x.e.f, x.e.fv)}</td>${o.ceActions ? `<td>${o.ceActions(x)}</td>` : ""}</tr>`).join("")}</tbody></table>` : "";
+  // cerradas, agrupadas por activo y venta
+  const CE = groupLots(A.ce, true).sort((a, b) => (a.fv < b.fv ? 1 : -1));
+  q("ceCard").hidden = !CE.length;
+  q("nce").textContent = `${CE.length}`;
+  q("closed").innerHTML = CE.length ? `<table class="mtab"><thead><tr><th>Ticker</th><th class="n">Compra</th><th class="n">Venta</th><th class="n">Resultado</th><th class="n">S&amp;P</th><th class="n">Días</th>${o.ceActions ? "<th></th>" : ""}</tr></thead><tbody>${CE.map((g) =>
+    `<tr><td><b>${esc(g.t)}</b><span class="h">${g.qty != null ? nq(g.qty) + " acc." : esc(g.n)}${g.lots.length > 1 ? ` · ${g.lots.length} compras` : ""}</span></td><td class="n s">${fds(g.f0)}<span class="h">${p2(g.avg)}</span></td><td class="n s">${fds(g.fv)}<span class="h">${p2(g.pv)}</span></td><td class="n ${cls(g.r)}">${pc(g.r)}</td><td class="n s">${pc(g.rs)}</td><td class="n s">${days(g.f0, g.fv)}</td>${o.ceActions ? `<td>${o.ceActions(g)}</td>` : ""}</tr>`).join("")}</tbody></table>` : "";
   if (o.onAction) o.onAction(root);
 }
 
@@ -515,28 +555,71 @@ window.__mia = {
 };
 window.__setMia = (docs) => { SNAP = {}; MIA = docs.map((d) => { SNAP[d.id] = d.data; return { id: d.id, ...d.data }; }); renderMia(); renderNews(); };
 
+// Compras partidas: mismo activo y mismo día (o misma venta) cargadas por separado.
+function dupKey(m) { return m.pv == null ? `o|${m.t}|${m.f}` : `c|${m.t}|${m.f}|${m.fv}|${m.pv}`; }
+function countDups() { const c = new Map(); MIA.forEach((m) => c.set(dupKey(m), (c.get(dupKey(m)) || 0) + 1)); let n = 0; c.forEach((v) => { if (v > 1) n += v; }); return n; }
+function unify() {
+  const g = new Map(); MIA.forEach((m) => { const k = dupKey(m); if (!g.has(k)) g.set(k, []); g.get(k).push(m); });
+  const out = [];
+  for (const L of g.values()) {
+    if (L.length === 1) { out.push(L[0]); continue; }
+    const allQ = L.every((m) => m.q > 0), base = { ...L[0] };
+    if (allQ) { const q = L.reduce((s2, m) => s2 + m.q, 0); base.px = rnd(L.reduce((s2, m) => s2 + m.q * m.px, 0) / q, 4); base.q = rnd(q, 6); }
+    else { base.px = rnd(mean(L.map((m) => m.px)), 4); delete base.q; }
+    out.push(base);
+  }
+  const antes = MIA.length; MIA = out; saveMia(); return antes - out.length;
+}
+function armed(b, label, fn) {
+  if (b.dataset.armed !== "1") { b.dataset.armed = "1"; const t = b.textContent; b.textContent = label; setTimeout(() => { b.dataset.armed = ""; b.textContent = t; }, 4000); return; }
+  fn();
+}
+function sellFIFO(t, f, qty, p) {
+  const lots = MIA.filter((m) => m.t === t && m.pv == null && m.f <= f).sort((a, b) => (a.f < b.f ? -1 : 1));
+  if (!lots.length) return "No hay compras de " + t + " anteriores a esa fecha.";
+  const allQ = lots.every((m) => m.q > 0);
+  if (!allQ || !(qty > 0)) { lots.forEach((m) => { m.fv = f; m.pv = p; }); return null; }
+  const total = lots.reduce((s2, m) => s2 + m.q, 0);
+  if (qty > total + 1e-9) return `Tenés ${nq(total)} acciones de ${t} compradas hasta esa fecha: no podés vender ${nq(qty)}.`;
+  let rem = qty;
+  for (const m of lots) {
+    if (rem <= 1e-9) break;
+    if (m.q <= rem + 1e-9) { m.fv = f; m.pv = p; rem -= m.q; }
+    else { MIA.push({ ...m, id: m.id + "-v" + Date.now().toString(36), q: rnd(rem, 6), fv: f, pv: p }); m.q = rnd(m.q - rem, 6); rem = 0; }
+  }
+  return null;
+}
+
 function renderMia() {
   const S = allSeries(), hoy = hoyMia(), ents = MIA.map((m) => ({ ...m, n: nombre(m.t) })), A = analyze(ents, S, hoy);
-  $("mUpd").innerHTML = (A.E.length ? `<span class="chip live">Precios al ${fd(hoy)}</span> ${A.ab.length} abiertas · ${A.ce.length} cerradas` : "Agregá tu primera compra o importá el archivo de tu broker.");
-  const sellUI = (x) => { const id = esc(x.e.id); return `<div class="pacts"><label>Fecha de venta<input type="date" data-vf="${id}" max="${today()}"></label><label>Precio US$<input inputmode="decimal" data-vp="${id}" placeholder="cierre"></label><button class="btn ghost sm" data-sell="${id}" type="button">Vender</button><button class="btn link" data-del="${id}" type="button">Borrar</button></div>`; };
-  const ceUI = (x) => { const id = esc(x.e.id); return `<button class="btn link" data-reopen="${id}" type="button">Reabrir</button> <button class="btn link" data-del="${id}" type="button">Borrar</button>`; };
+  const nT = new Set(A.ab.map((x) => x.e.t)).size;
+  $("mUpd").innerHTML = (A.E.length ? `<span class="chip live">Precios al ${fd(hoy)}</span> ${nT} ${nT === 1 ? "activo" : "activos"} en cartera · ${MIA.length} ${MIA.length === 1 ? "operación" : "operaciones"}` : "Agregá tu primera compra o importá el archivo de tu broker.");
+  const nd = countDups();
+  $("mDup").hidden = !nd;
+  if (nd) $("mDup").innerHTML = `<b>Tenés ${nd} compras partidas</b> (mismo activo y mismo día, como los boletos que Balanz separa). Unificarlas no cambia el resultado: suma las cantidades y promedia el precio. <button class="btn primary sm" id="mDupGo" type="button">Unificar compras</button>`;
+  if (nd) $("mDupGo").onclick = () => { const k = unify(); renderMia(); renderNews(); $("mMsg").textContent = `Listo: uní las compras partidas. Quedaron ${MIA.length} operaciones (${k} menos).`; };
+  const td = today();
   renderDash($("dMia"), A, {
-    label: "Mi cartera", emptyMsg: "Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.", emptyPos: "Todavía no agregaste compras.",
-    actions: sellUI, ceActions: ceUI,
+    label: "Mi cartera", money: true,
+    emptyMsg: "Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.", emptyPos: "Todavía no agregaste compras.",
+    groupActions: (g) => { const t = esc(g.t); return `<details class="sellbox"><summary>Vender o borrar</summary><div class="pacts"><label>Fecha de venta<input type="date" data-gf="${t}" max="${td}" value="${td}"></label>${g.qty != null ? `<label>Acciones (de ${nq(g.qty)})<input inputmode="decimal" data-gq="${t}" placeholder="todas"></label>` : ""}<label>Precio US$<input inputmode="decimal" data-gp="${t}" placeholder="cierre del día"></label><button class="btn primary sm" data-gsell="${t}" type="button">Vender</button><button class="btn link" data-gdel="${t}" type="button">Borrar posición</button></div></details>`; },
+    lotActions: (x) => `<button class="btn link" data-del="${esc(x.e.id)}" type="button">Borrar</button>`,
+    ceActions: (g) => { const ids = esc(g.lots.map((x) => x.e.id).join(",")); return `<button class="btn link" data-reopen="${ids}" type="button">Reabrir</button> <button class="btn link" data-del="${ids}" type="button">Borrar</button>`; },
     onAction: (root) => {
-      root.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => {
-        if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "¿Seguro? Tocá de nuevo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Borrar"; }, 4000); return; }
-        MIA = MIA.filter((m) => m.id !== b.dataset.del); saveMia(); renderMia(); renderNews();
-      }));
-      root.querySelectorAll("[data-reopen]").forEach((b) => (b.onclick = () => { const m = MIA.find((m) => m.id === b.dataset.reopen); if (m) { delete m.fv; delete m.pv; saveMia(); renderMia(); renderNews(); } }));
-      root.querySelectorAll("[data-sell]").forEach((b) => (b.onclick = () => {
-        const id = b.dataset.sell, m = MIA.find((m) => m.id === id);
-        const fi = root.querySelector(`[data-vf="${CSS.escape(id)}"]`), pi = root.querySelector(`[data-vp="${CSS.escape(id)}"]`);
-        const f = fi.value || today(); let p = num(pi.value);
-        if (!(p > 0)) { const c = makeAt(allSeries())(m.t, f); if (c) p = c; }
-        if (!(p > 0)) { $("mMsg").textContent = "Para vender, poné el precio de venta."; return; }
-        if (f < m.f) { $("mMsg").textContent = "La venta no puede ser antes de la compra."; return; }
-        m.fv = f; m.pv = p; saveMia(); renderMia(); renderNews();
+      const after = (msg) => { saveMia(); renderMia(); renderNews(); if (msg) $("mMsg").textContent = msg; };
+      root.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => armed(b, "¿Seguro? Tocá de nuevo", () => { const ids = new Set(b.dataset.del.split(",")); MIA = MIA.filter((m) => !ids.has(m.id)); after("Borrado."); })));
+      root.querySelectorAll("[data-gdel]").forEach((b) => (b.onclick = () => armed(b, "¿Borrar todas las compras? Tocá de nuevo", () => { const t = b.dataset.gdel; MIA = MIA.filter((m) => !(m.t === t && m.pv == null)); after(`Borré la posición de ${t}.`); })));
+      root.querySelectorAll("[data-reopen]").forEach((b) => (b.onclick = () => { const ids = new Set(b.dataset.reopen.split(",")); MIA.forEach((m) => { if (ids.has(m.id)) { delete m.fv; delete m.pv; } }); after("Reabierta."); }));
+      root.querySelectorAll("[data-gsell]").forEach((b) => (b.onclick = () => {
+        const t = b.dataset.gsell, sel = (k) => root.querySelector(`[data-${k}="${CSS.escape(t)}"]`);
+        const f = sel("gf").value || td, qi = sel("gq"), qty = qi ? num(qi.value) : NaN;
+        let p = num(sel("gp").value);
+        if (!(p > 0)) { const c = makeAt(allSeries())(t, f); if (c) p = c; }
+        if (!(p > 0)) { $("mMsg").textContent = "Poné el precio de venta."; return; }
+        if (f > td) { $("mMsg").textContent = "La fecha no puede ser futura."; return; }
+        const err = sellFIFO(t, f, qty, p);
+        if (err) { $("mMsg").textContent = err; return; }
+        after(`Venta de ${t} registrada a ${p2(p)} el ${fd(f)}.`);
       }));
     },
   });

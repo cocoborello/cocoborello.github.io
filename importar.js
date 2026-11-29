@@ -231,6 +231,19 @@ async function run() {
   }
   if (!ops.length) { show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return; }
 
+  // 1b) unir boletos partidos: misma operación, mismo activo, mismo día y misma moneda = una sola,
+  //     con la cantidad total y el precio promedio ponderado.
+  const filas = ops.length, merged = new Map();
+  for (const o of ops) {
+    const k = [o.side, o.t, o.f, o.cur || "", o.ratio || ""].join("|");
+    const m = merged.get(k);
+    if (!m) { merged.set(k, { ...o }); continue; }
+    const q = m.q + o.q;
+    m.price = (m.price * m.q + o.price * o.q) / q; m.q = q;
+  }
+  ops.length = 0; ops.push(...merged.values());
+  const unidas = filas - ops.length;
+
   // 2) moneda automática por comparación con el precio en EE. UU.
   ops.forEach((o) => { if (!o.cur) { const u = at(o.t, o.f); o.cur = u && o.price / u > 2.5 ? "ARS" : "USD"; } });
   const needMEP = ops.some((o) => o.cur === "ARS");
@@ -276,8 +289,11 @@ async function run() {
   RESULT = out.filter((e) => e.px > 0);
   const ab = RESULT.filter((e) => e.pv == null).length, ce = RESULT.length - ab;
   const nC = ops.filter((o) => o.side === "C").length, nV = ops.length - nC;
-  let txt = `Encontré ${nC} ${nC === 1 ? "compra" : "compras"} y ${nV} ${nV === 1 ? "venta" : "ventas"}. Quedan <b>${ab} ${ab === 1 ? "posición abierta" : "posiciones abiertas"}</b> y <b>${ce} ${ce === 1 ? "cerrada" : "cerradas"}</b>.`;
+  const nAct = new Set(RESULT.filter((e) => e.pv == null).map((e) => e.t)).size;
+  let txt = `Encontré ${nC} ${nC === 1 ? "compra" : "compras"} y ${nV} ${nV === 1 ? "venta" : "ventas"}${unidas ? ` (uní ${filas} boletos partidos en ${ops.length} operaciones: mismo activo y mismo día)` : ""}. Quedan <b>${nAct} ${nAct === 1 ? "activo" : "activos"} en cartera</b>${ab > nAct ? ` (${ab} compras)` : ""} y <b>${ce} ${ce === 1 ? "venta" : "ventas"}</b> registradas.`;
   if (viejas) txt += ` ${viejas} compra(s) anteriores al ${fd(start)} no se pueden seguir todavía y quedan afuera.`;
+  const ya = new Set(M().list().map((e) => e.t));
+  if (RESULT.some((e) => ya.has(e.t))) txt += " <b>Ya tenés cargados algunos de estos activos:</b> si es el mismo archivo (o uno más nuevo del mismo broker), usá <b>Reemplazar mi cartera</b> para no duplicar.";
   if (sinCompra) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan.`;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
   show(RESULT, txt + skipText(skip, start));
@@ -305,14 +321,19 @@ function show(list, html) {
   const ok = !!(list && list.length);
   $("impAdd").disabled = !ok; $("impRep").disabled = !ok;
   if (!ok) { $("impPrev").innerHTML = ""; return; }
-  const rows = list.slice().sort((a, b) => (a.f < b.f ? 1 : -1)).slice(0, 15);
-  $("impPrev").innerHTML = `<table><thead><tr><th>Ticker</th><th>Compra</th><th>Precio US$</th><th>Acciones</th><th>Estado</th></tr></thead><tbody>${rows.map((e) =>
-    `<tr><td><b>${esc(e.t)}</b></td><td>${fd(e.f)}</td><td>${p2(e.px)}</td><td>${e.q ? nf(e.q) : "—"}</td><td>${e.pv != null ? `Vendida ${fd(e.fv)} a ${p2(e.pv)}` : "Abierta"}</td></tr>`).join("")}</tbody></table>${list.length > 15 ? `<p class="sub">…y ${list.length - 15} más.</p>` : ""}`;
+  // agrupado por activo, como queda en la cartera
+  const g = new Map();
+  list.forEach((e) => { if (!g.has(e.t)) g.set(e.t, { t: e.t, n: 0, qa: 0, ca: 0, na: 0, nc: 0, qok: true }); const o = g.get(e.t); o.n++;
+    if (e.pv == null) { o.na++; if (e.q) { o.qa += e.q; o.ca += e.q * e.px; } else { o.qok = false; o.ca += e.px; } } else o.nc++; });
+  const rows = [...g.values()].sort((a, b) => b.na - a.na || (a.t < b.t ? -1 : 1));
+  $("impPrev").innerHTML = `<table><thead><tr><th>Ticker</th><th>Acciones abiertas</th><th>Costo prom. US$</th><th>Compras</th><th>Vendidas</th></tr></thead><tbody>${rows.map((o) =>
+    `<tr><td><b>${esc(o.t)}</b></td><td>${o.na ? (o.qok ? nf(o.qa) : `${o.na} compra(s)`) : "—"}</td><td>${o.na ? p2(o.qok && o.qa ? o.ca / o.qa : o.ca / o.na) : "—"}</td><td>${o.na}</td><td>${o.nc || "—"}</td></tr>`).join("")}</tbody></table>`;
 }
 
 $("impAdd").onclick = () => {
   if (!RESULT) return;
-  const key = (e) => `${e.t}|${e.f}|${Number(e.px).toFixed(2)}|${e.fv || ""}`;
+  // misma operación = mismo activo, mismo día de compra y misma fecha de venta (el precio puede variar por boletos partidos)
+  const key = (e) => `${e.t}|${e.f}|${e.fv || ""}`;
   const have = new Set(M().list().map(key));
   const nuevos = RESULT.filter((e) => !have.has(key(e)));
   if (!nuevos.length) { $("impDone").textContent = "Todo lo del archivo ya estaba en tu cartera."; return; }

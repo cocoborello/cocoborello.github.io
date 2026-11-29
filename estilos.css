@@ -196,6 +196,16 @@ textarea { min-height: 90px; font: 13px ui-monospace, Menlo, monospace; margin-t
 .pacts label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mut); }
 .pacts input { max-width: 160px; min-height: 40px; }
 
+.lots, .sellbox { grid-column: 2 / -1; margin-top: 6px; }
+.lots summary, .sellbox summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); min-height: 36px; display: inline-flex; align-items: center; }
+.lots .mtab { font-size: 13px; margin-top: 4px; }
+.lots .mtab th, .lots .mtab td { padding: 6px 6px; }
+.sellbox .pacts { margin-top: 4px; }
+.kpis.k5 { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 0; }
+@media (max-width: 760px) { .kpis.k5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis.k5 .kpi:last-child { grid-column: span 2; } }
+#mDup { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#mDup[hidden] { display: none !important; }
+
 /* ---------- distribución ---------- */
 .bars { display: grid; gap: 10px; }
 .bar-r { display: grid; grid-template-columns: minmax(70px, 30%) minmax(0, 1fr) 52px; gap: 10px; align-items: center; font-size: 13px; }
