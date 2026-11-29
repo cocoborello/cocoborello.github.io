@@ -56,7 +56,8 @@
     const btn = document.getElementById("prefBtn"), pop = document.getElementById("prefPop");
     if (!btn || !pop) return;
     const sync = () => {
-      document.querySelectorAll("#prefPop [data-pref], .mon-sw [data-pref]").forEach((b) => {
+      const tg = document.getElementById("monTg"); if (tg) tg.setAttribute("aria-checked", String(P.mon !== "ars"));
+      document.querySelectorAll("#prefPop [data-pref]").forEach((b) => {
         const [k, v] = b.dataset.pref.split(":");
         const actual = k === "tema" ? (P.tema || (root.matches && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) : P[k];
         b.setAttribute("aria-pressed", String(String(actual) === v));
@@ -71,7 +72,8 @@
     btn.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute("aria-expanded", String(!pop.hidden)); sync(); };
     document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); } });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { pop.hidden = true; btn.focus(); } });
-    document.querySelectorAll("#prefPop [data-pref], .mon-sw [data-pref]").forEach((b) => (b.onclick = () => { const [k, v] = b.dataset.pref.split(":"); P.set(k, v); }));
+    const tg = document.getElementById("monTg"); if (tg) tg.onclick = () => P.set("mon", P.mon === "ars" ? "usd" : "ars");
+    document.querySelectorAll("#prefPop [data-pref]").forEach((b) => (b.onclick = () => { const [k, v] = b.dataset.pref.split(":"); P.set(k, v); }));
     document.getElementById("prefOcultar").onchange = (e) => P.set("ocultar", e.target.checked);
     const eye = document.getElementById("eyeBtn"); if (eye) eye.onclick = () => P.set("ocultar", !P.ocultar);
     document.addEventListener("prefs", sync);
