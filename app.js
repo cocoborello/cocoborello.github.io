@@ -533,7 +533,7 @@ function renderDash(root, A, o) {
         <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">Pagos</th><th class="n">Último</th><th class="n">Total</th></tr></thead><tbody>${Object.entries(byT).sort((a, b) => b[1].usd - a[1].usd).map(([t, d]) =>
           `<tr><td><b>${esc(t)}</b></td><td class="n s">${d.n}</td><td class="n s">${fds(d.last)}</td><td class="n pos">${usd(d.usd)}</td></tr>`).join("")}</tbody></table></div>`;
     } else if (o.money) h += `<p class="note">Si importás el archivo de movimientos de tu broker, acá también aparecen los dividendos que cobraste de verdad (netos).</p>`;
-    h += `<p class="note">Los dividendos de Yahoo Finance son brutos por acción de EE. UU. En los CEDEARs se retiene un 30 % en EE. UU., así que lo que cobrás es menos.</p>`;
+    h += o.money ? `<p class="note">Los dividendos de Yahoo Finance son brutos por acción de EE. UU. En los CEDEARs se retiene un 30 % en EE. UU., así que lo que cobrás es menos.</p>` : `<p class="note">Dividendos brutos por acción, en dólares.</p>`;
     q("divBody").innerHTML = h;
   }
 
