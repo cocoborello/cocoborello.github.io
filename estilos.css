@@ -570,3 +570,14 @@ body.noscroll { overflow: hidden; }
 .wa-btn { background: #25d366; border-color: #25d366; color: #05200f; font-weight: 800; }
 .wa-btn svg { flex: none; }
 @media (max-width: 560px) { .wa-ic { width: 48px; height: 48px; } .wa-ic svg { width: 26px; height: 26px; } }
+
+/* logo como botón de inicio y switch de moneda visible */
+a.brand { color: inherit; text-decoration: none; border-radius: 999px; -webkit-tap-highlight-color: transparent; }
+a.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+a.brand:active img { transform: scale(.94); }
+.mon-sw { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 2px; min-height: 36px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); }
+.mon-sw button { min-height: 28px; min-width: 40px; padding: 0 8px; border: 0; border-radius: 999px; background: none; color: var(--mut); font: 800 12px Inter, sans-serif; cursor: pointer; }
+.mon-sw button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.pref-btn .pref-mon { display: none; }
+@media (max-width: 430px) { .brand > div { display: none; } .top-act { gap: 6px; } }
+@media (max-width: 350px) { .yt-mini { padding: 6px 10px; font-size: 12px; } }

@@ -986,6 +986,8 @@ function show(tab) {
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => show(b.dataset.tab)));
+// el logo lleva al inicio (Cartera Coco)
+$("brandHome").addEventListener("click", (e) => { e.preventDefault(); const d = document.querySelector("dialog[open]"); if (d) d.close(); show("coco"); if (location.hash) history.replaceState(null, "", location.pathname); });
 document.querySelector(".tabs").addEventListener("keydown", (e) => {
   const t = [...document.querySelectorAll(".tab")], i = t.indexOf(document.activeElement); if (i < 0) return;
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const j = (i + (e.key === "ArrowRight" ? 1 : -1) + t.length) % t.length; t[j].focus(); show(t[j].dataset.tab); }
