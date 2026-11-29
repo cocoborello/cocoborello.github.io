@@ -12,7 +12,8 @@ import sys
 import requests
 import yfinance as yf
 
-INICIO = "2023-01-03"
+INICIO = "2023-01-03"      # precios.json (para las carteras)
+INICIO_VELAS = "2020-01-02"  # data/velas/<T>.json (para los gráficos)
 DATA = os.path.join(os.path.dirname(__file__), "..", "data")
 
 NOMBRES = {
@@ -63,7 +64,7 @@ def main():
         if t and len(t) <= 10 and t not in universo:
             universo.append(t)
 
-    df = yf.download([yahoo(t) for t in universo], start=INICIO, interval="1d", auto_adjust=False,
+    df = yf.download([yahoo(t) for t in universo], start=INICIO_VELAS, interval="1d", auto_adjust=False,
                      actions=True, group_by="ticker", threads=True, progress=False)
     if df is None or df.empty:
         sys.exit("Yahoo no devolvió datos")
@@ -73,7 +74,7 @@ def main():
             s = df[yahoo(t)]["Close"].dropna()
         except KeyError:
             return {}
-        return {d.strftime("%Y-%m-%d"): float(v) for d, v in s.items() if v and not math.isnan(v)}
+        return {d.strftime("%Y-%m-%d"): float(v) for d, v in s.items() if v and not math.isnan(v) and d.strftime("%Y-%m-%d") >= INICIO}
 
     spy = serie("SPY")
     if len(spy) < 200:
@@ -95,6 +96,26 @@ def main():
                 pass
 
     escribir("precios.json", {"actualizado": fechas[-1], "fechas": fechas, "cierres": cierres, "nombres": nombres})
+
+    # velas diarias completas para los gráficos: data/velas/<TICKER>.json
+    os.makedirs(os.path.join(DATA, "velas"), exist_ok=True)
+    for t in cierres:
+        try:
+            x = df[yahoo(t)].dropna(subset=["Open", "High", "Low", "Close"])
+        except KeyError:
+            continue
+        v = {"t": [], "o": [], "h": [], "l": [], "c": [], "v": []}
+        for d, r in x.iterrows():
+            if r["Close"] <= 0:
+                continue
+            v["t"].append(d.strftime("%Y-%m-%d"))
+            for k, col in (("o", "Open"), ("h", "High"), ("l", "Low"), ("c", "Close")):
+                v[k].append(round(float(r[col]), 4 if r["Close"] < 10 else 2))
+            vol = r.get("Volume")
+            v["v"].append(int(vol) if vol == vol and vol is not None else 0)
+        if len(v["t"]) > 20:
+            escribir(os.path.join("velas", t + ".json"), v)
+    print(f"velas: {len(cierres)} tickers desde {INICIO_VELAS}")
 
     # dividendos por acción (fecha ex-dividendo, monto bruto en US$), solo de los tickers con precios
     divs = {}
