@@ -319,10 +319,12 @@ const PERIODOS = [["1M", 21], ["3M", 63], ["6M", 126], ["YTD", "ytd"], ["1A", 25
 function dashHTML(label, subs) {
   return `
   <section class="card hero">
+    <div class="saldo" data-k="saldo" hidden></div>
     <div class="hero-top">
       <div><div class="lbl" data-k="totL">Rendimiento desde el inicio</div><div class="big" data-k="tot">—</div><div data-k="dif"></div></div>
       <div class="vs-box"><div class="lbl">S&amp;P 500 mismas fechas</div><div class="mid" data-k="spy">—</div><div class="sub" data-k="since"></div></div>
     </div>
+    <div class="per" data-k="per"></div>
     <div class="kpis" data-k="kpis"></div>
     <div class="hero-foot"><div class="seg-p" role="group" aria-label="Cómo se calcula" data-k="divtg"><button type="button" data-dv="0">Solo precio</button><button type="button" data-dv="1">Con dividendos</button></div><button class="btn ghost sm" type="button" data-k="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button></div>
   </section>
@@ -426,6 +428,29 @@ function renderDash(root, A, o) {
   q("since").textContent = has ? `desde el ${fd(A.dates[1] || A.dates[0])}` : "";
   const ex = has ? M.total - M.totalB : null;
   q("dif").innerHTML = has ? `<span class="delta ${ex >= 0 ? "pos" : "neg"}">${ex >= 0 ? "▲" : "▼"} ${pts(ex)} ${ex >= 0 ? "por encima" : "por debajo"} del S&amp;P</span>` : "";
+
+  // rendimiento por período: hoy, este mes y en el año, contra el S&P 500
+  const perEl = q("per");
+  if (has && A.dates.length > 1) {
+    const L = A.dates.length - 1, hoyF = A.dates[L];
+    const desde = (ini) => { let i = -1; for (let k = 0; k <= L; k++) if (A.dates[k] < ini) i = k; return i; };
+    const per = (i0, lab) => { const inicio = i0 < 0; const j = inicio ? 0 : i0; const r = A.P[L] / A.P[j] - 1, b = A.B[L] / A.B[j] - 1; return { lab, r, b, inicio }; };
+    const P = [per(L - 1, "Hoy"), per(desde(hoyF.slice(0, 7) + "-01"), "En el mes"), per(desde(hoyF.slice(0, 4) + "-01-01"), "En el año")];
+    perEl.innerHTML = P.map((x) => `<div class="per-c"><span class="lbl">${esc(x.lab)}${x.inicio ? " <small>(desde el inicio)</small>" : ""}</span><b class="${cls(x.r)}">${pc(x.r)}</b><span class="per-s">S&amp;P <b class="${cls(x.b)}">${pc(x.b)}</b><span class="per-x"> · ${x.r - x.b >= 0 ? "le ganás" : "le perdés"} por ${nfmt(Math.abs((x.r - x.b) * 100))} pts</span></span></div>`).join("");
+    perEl.hidden = false;
+  } else { perEl.innerHTML = ""; perEl.hidden = true; }
+  // saldo de la cartera (Mi cartera, con cantidades cargadas)
+  const sal = q("saldo");
+  if (o.money && has && A.pond && A.ab.length) {
+    const S0 = allSeries(); let val = 0, cost = 0, prev = 0;
+    A.ab.forEach((x) => { const e = x.e, v = x.c.v ?? e.px, s2 = S0[e.t]; val += e.q * v; cost += e.q * e.px; const pv = s2 && s2.length > 1 && e.f < s2[s2.length - 1][0] ? s2[s2.length - 2][1] : v; prev += e.q * pv; });
+    const dHoy = val - prev, g = val - cost;
+    sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera</div><div class="saldo-v">${usd(val)}</div></div>
+      <div class="saldo-d"><span>Hoy <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small></span><span>Invertido <b>${usd(cost)}</b></span></div>`;
+    sal.hidden = false;
+  } else if (o.money && has && !A.pond) {
+    sal.innerHTML = `<div class="saldo-x">Para ver el <b>saldo de tu cartera</b>, cargá la cantidad de acciones en todas tus compras (o importá el archivo de tu broker).</div>`; sal.hidden = false;
+  } else { sal.innerHTML = ""; sal.hidden = true; }
 
   const falta = (min) => Math.max(0, min - (M.n || 0));
   const faltaTxt = (min) => `faltan ${falta(min)} ruedas`;

@@ -641,3 +641,16 @@ button.ptk { display: block; min-height: 0; }
 .gtec.fs ~ .as-fab, body.noscroll .as-fab { display: none; }
 footer.foot { padding-bottom: 80px; }
 .as-h, .as-chips, .as-f, .as-foot { flex: none; }
+
+/* ---------- saldo y rendimiento por período ---------- */
+.saldo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.saldo-v { font-size: clamp(34px, 8vw, 48px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.saldo-d { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--mut); }
+.saldo-d b { font-variant-numeric: tabular-nums; } .saldo-d small { font-weight: 700; margin-left: 2px; }
+.saldo-x { font-size: 14px; color: var(--mut); }
+.per { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.per-c { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.per-c .lbl small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.per-c > b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.per-s { font-size: 12px; color: var(--mut); line-height: 1.35; }
+@media (max-width: 560px) { .per { gap: 6px; } .per-c { padding: 8px 9px; } .per-c .lbl { font-size: 10.5px; } .per-c .lbl small { display: none; } .per-c > b { font-size: 18px; } .per-x { display: none; } .per-s { font-size: 11.5px; } }
