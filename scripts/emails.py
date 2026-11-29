@@ -253,6 +253,12 @@ def main():
     res, news, cartera = leer("resumen.json", {}), leer("noticias.json", {}), leer("cartera.json", {})
     precios, mep = leer("precios.json", {}), leer("mep.json", [])
     solo, forzar = os.environ.get("SOLO", "").strip().lower(), os.environ.get("FORZAR") == "1"
+    if not res.get("resumen") and solo:
+        # email de prueba: todavía no hay resumen escrito por la IA
+        res = {"fecha": precios.get("actualizado", hoy_ar()), "titulo": "PRUEBA · Así se va a ver tu resumen diario",
+               "resumen": ["Este es un email de prueba para revisar el diseño y que el envío funcione. Desde el próximo día hábil, acá vas a leer lo que pasó en el mercado, escrito por IA en pocas líneas.",
+                           "Los precios del panel de abajo son reales: son los del último cierre de Wall Street."],
+               "claves": ["Email de prueba", "Precios reales del último cierre", "El resumen con IA llega cada día hábil a la noche"]}
     if not res.get("resumen"):
         sys.exit("No hay resumen del día (data/resumen.json); no se manda nada.")
     if res.get("fecha") != hoy_ar() and not forzar and not solo:
