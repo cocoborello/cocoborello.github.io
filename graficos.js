@@ -46,8 +46,16 @@ const st = {
   ind: new Set(JSON.parse(LS.get("graf.ind") || '["sma50","sma200","rsi"]')),
   prom: LS.get("graf.prom") !== "0", ops: LS.get("graf.ops") !== "0", fib: LS.get("graf.fib") === "1", ell: LS.get("graf.ell") === "1", vol: LS.get("graf.vol") !== "0",
   sub: LS.get("graf.sub") || "tec", tv: false,
+  tipoG: LS.get("graf.tipoG") || "velas", log: LS.get("graf.log") === "1", sr: LS.get("graf.sr") === "1", cmp: LS.get("graf.cmp") || "",
+  dib: null, dibA: null,
 };
-const save = () => { LS.set("graf.t", st.t); LS.set("graf.tf", st.tf); LS.set("graf.rango", st.rango); LS.set("graf.ind", JSON.stringify([...st.ind])); ["prom", "ops", "fib", "ell"].forEach((k) => LS.set("graf." + k, st[k] ? "1" : "0")); LS.set("graf.vol", st.vol ? "1" : "0"); LS.set("graf.sub", st.sub); };
+let FAVS = []; try { FAVS = JSON.parse(LS.get("graf.favs") || "[]"); } catch (e) { FAVS = []; }
+const save = () => { LS.set("graf.t", st.t); LS.set("graf.tf", st.tf); LS.set("graf.rango", st.rango); LS.set("graf.ind", JSON.stringify([...st.ind])); ["prom", "ops", "fib", "ell"].forEach((k) => LS.set("graf." + k, st[k] ? "1" : "0")); LS.set("graf.vol", st.vol ? "1" : "0"); LS.set("graf.sub", st.sub); LS.set("graf.tipoG", st.tipoG); LS.set("graf.log", st.log ? "1" : "0"); LS.set("graf.sr", st.sr ? "1" : "0"); LS.set("graf.cmp", st.cmp); };
+// dibujos del usuario, guardados por activo en este navegador
+const dibKey = () => "graf.dib." + st.t;
+const getDib = () => { try { return JSON.parse(LS.get(dibKey()) || "[]"); } catch (e) { return []; } };
+const setDib = (a) => LS.set(dibKey(), JSON.stringify(a));
+const fmtTime = (x) => (typeof x === "string" ? x : `${x.year}-${String(x.month).padStart(2, "0")}-${String(x.day).padStart(2, "0")}`);
 
 // ---------- de dónde salen los datos de cada activo ----------
 // local: activos de la base de la app (velas propias, promedio de compra, Fibonacci y Elliott)
@@ -133,7 +141,8 @@ function graficoTV() {
     studies: [...new Set([...st.ind].map((k) => TV_STUDIES[k]).filter(Boolean))], support_host: "https://www.tradingview.com",
   });
   $("gLeg").innerHTML = "";
-  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nombreDe(st.t))}</span></div><div class="sub">Gráfico en vivo de TradingView: todos sus indicadores, Fibonacci y herramientas de dibujo (barra de la izquierda).</div></div></div>`;
+  setTimeout(wireFav, 0);
+  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nombreDe(st.t))}</span> ${favBtn()}</div><div class="sub">Gráfico en vivo de TradingView: todos sus indicadores, Fibonacci y herramientas de dibujo (barra de la izquierda).</div></div></div>`;
 }
 function agrupar(d, tf) {
   if (tf === "D") return d;
@@ -191,10 +200,24 @@ async function dibujar() {
     localization: { locale: "es-AR", dateFormat: "dd/MM/yy" },
   });
   const time = d.t, pts = (arr, off = 0) => arr.map((v, i) => (v == null || i + off < 0 ? { time: time[i] } : { time: time[i], value: v })).filter((p) => p.time);
-  const line = (data, color, w = 1.5, pane = 0, extra = {}) => { const s = chart.addSeries(LW.LineSeries, { color, lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane); s.setData(data); return s; };
+  const line = (data, color, w = 1.5, pane = 0, extra = {}) => { const s = chart.addSeries(LW.LineSeries, { color, lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane); s.setData(data); if (pane > 0) s.priceScale().applyOptions({ mode: 0 }); return s; };
 
-  const velasS = chart.addSeries(LW.CandlestickSeries, { upColor: COL.up, downColor: COL.dn, borderVisible: false, wickUpColor: COL.up, wickDownColor: COL.dn, priceFormat: precision(d.c[n - 1]) }, 0);
-  velasS.setData(time.map((t, i) => ({ time: t, open: d.o[i], high: d.h[i], low: d.l[i], close: d.c[i] })));
+  const pf = precision(d.c[n - 1]);
+  let velasS;
+  if (st.tipoG === "linea") {
+    velasS = chart.addSeries(LW.LineSeries, { color: COL.up, lineWidth: 2, priceFormat: pf }, 0);
+    velasS.setData(time.map((t, i) => ({ time: t, value: d.c[i] })));
+  } else if (st.tipoG === "area") {
+    velasS = chart.addSeries(LW.AreaSeries, { lineColor: COL.up, topColor: "rgba(46,229,157,.32)", bottomColor: "rgba(46,229,157,0)", lineWidth: 2, priceFormat: pf }, 0);
+    velasS.setData(time.map((t, i) => ({ time: t, value: d.c[i] })));
+  } else {
+    const src = st.tipoG === "ha" ? I.heikinAshi(d.o, d.h, d.l, d.c) : d;
+    velasS = chart.addSeries(LW.CandlestickSeries, { upColor: COL.up, downColor: COL.dn, borderVisible: false, wickUpColor: COL.up, wickDownColor: COL.dn, priceFormat: pf }, 0);
+    velasS.setData(time.map((t, i) => ({ time: t, open: src.o[i], high: src.h[i], low: src.l[i], close: src.c[i] })));
+  }
+  // escala: % al comparar, logarítmica o normal
+  velasS.priceScale().applyOptions({ mode: st.cmp && st.cmp !== st.t ? 2 : st.log ? 1 : 0 });
+  const LG = []; // valores para la leyenda
   if (st.vol) {
     const v = chart.addSeries(LW.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }, 0);
     v.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
@@ -203,8 +226,16 @@ async function dibujar() {
 
   // superpuestos
   const { o, h, l, c, v } = d;
-  for (const k of ["sma20", "sma50", "sma200"]) if (st.ind.has(k)) line(pts(I.sma(c, +k.slice(3))), MA_COL[k], k === "sma200" ? 2 : 1.5, 0, { title: k.toUpperCase().replace("SMA", "SMA ") });
-  for (const k of ["ema9", "ema21", "ema50", "ema200"]) if (st.ind.has(k)) line(pts(I.ema(c, +k.slice(3))), MA_COL[k], 1.5, 0, { title: k.toUpperCase().replace("EMA", "EMA ") });
+  for (const k of ["sma20", "sma50", "sma200"]) if (st.ind.has(k)) { const a = I.sma(c, +k.slice(3)); line(pts(a), MA_COL[k], k === "sma200" ? 2 : 1.5, 0, { title: k.toUpperCase().replace("SMA", "SMA ") }); LG.push({ lab: k.toUpperCase().replace("SMA", "SMA "), a, col: MA_COL[k] }); }
+  for (const k of ["ema9", "ema21", "ema50", "ema200"]) if (st.ind.has(k)) { const a = I.ema(c, +k.slice(3)); line(pts(a), MA_COL[k], 1.5, 0, { title: k.toUpperCase().replace("EMA", "EMA ") }); LG.push({ lab: k.toUpperCase().replace("EMA", "EMA "), a, col: MA_COL[k] }); }
+  // comparar con otro activo (en %)
+  if (st.cmp && st.cmp !== st.t) {
+    try {
+      const cr = agrupar(await velas(st.cmp), st.tf), mp = new Map(cr.t.map((t, i) => [t, cr.c[i]]));
+      line(time.map((t) => (mp.has(t) ? { time: t, value: mp.get(t) } : { time: t })), "#f5b942", 2, 0, { title: st.cmp, lastValueVisible: true });
+      LG.push({ lab: st.cmp, a: time.map((t) => mp.get(t) ?? null), col: "#f5b942", cmp: true });
+    } catch (e) { $("gDrawMsg").textContent = `No hay datos de ${st.cmp} para comparar (probá con otro activo de la base o una cripto).`; }
+  }
   if (st.ind.has("bb")) { const b = I.bollinger(c); line(pts(b.up), "rgba(76,141,255,.8)", 1); line(pts(b.mid), "rgba(245,185,66,.8)", 1, 0, { lineStyle: 2 }); line(pts(b.lo), "rgba(76,141,255,.8)", 1); }
   if (st.ind.has("kc")) { const k = I.keltner(h, l, c); line(pts(k.up), "rgba(34,211,238,.8)", 1); line(pts(k.mid), "rgba(34,211,238,.5)", 1, 0, { lineStyle: 2 }); line(pts(k.lo), "rgba(34,211,238,.8)", 1); }
   if (st.ind.has("dc")) { const k = I.donchian(h, l); line(pts(k.up), "rgba(192,132,252,.85)", 1); line(pts(k.mid), "rgba(192,132,252,.5)", 1, 0, { lineStyle: 2 }); line(pts(k.lo), "rgba(192,132,252,.85)", 1); }
@@ -222,10 +253,10 @@ async function dibujar() {
   let pane = 0;
   const nivel = (s, p, col = "rgba(138,151,173,.6)") => s.createPriceLine({ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
   const panel = () => ++pane;
-  if (st.ind.has("rsi")) { const p = panel(), s = line(pts(I.rsi(c)), "#c084fc", 1.5, p, { title: "RSI 14", lastValueVisible: true }); nivel(s, 70); nivel(s, 30); nivel(s, 50, "rgba(138,151,173,.25)"); }
+  if (st.ind.has("rsi")) { const p = panel(), a = I.rsi(c), s = line(pts(a), "#c084fc", 1.5, p, { title: "RSI 14", lastValueVisible: true }); nivel(s, 70); nivel(s, 30); nivel(s, 50, "rgba(138,151,173,.25)"); LG.push({ lab: "RSI", a, col: "#c084fc", d: 1 }); }
   if (st.ind.has("macd")) {
     const p = panel(), m = I.macd(c);
-    const hs = chart.addSeries(LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, p);
+    const hs = chart.addSeries(LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, p); hs.priceScale().applyOptions({ mode: 0 });
     hs.setData(time.map((t, i) => (m.hist[i] == null ? { time: t } : { time: t, value: m.hist[i], color: m.hist[i] >= 0 ? (i && m.hist[i] < m.hist[i - 1] ? "rgba(46,229,157,.45)" : "rgba(46,229,157,.9)") : (i && m.hist[i] > m.hist[i - 1] ? "rgba(255,107,129,.45)" : "rgba(255,107,129,.9)") })));
     line(pts(m.macd), "#4c8dff", 1.5, p, { title: "MACD", lastValueVisible: true }); line(pts(m.signal), "#f5b942", 1.5, p, { title: "Señal" });
   }
@@ -302,6 +333,43 @@ async function dibujar() {
       ellInfo.innerHTML = `<b>Auto Elliott</b> · impulso ${e.up ? "alcista" : "bajista"} de 5 ondas del ${fd(time[e.ondas[0].i])} al ${fd(time[e.ondas[5].i])}` + (e.corr.length ? `, y corrección ${e.corr.map((x) => x.lab).join("-")} en curso.` : ". Después de un impulso completo suele venir una corrección A-B-C.") + ` <span class="sub">Pivotes de ${nf(umbral * 100, 0)}% o más.</span>`;
     } else ellInfo.innerHTML = `<b>Auto Elliott</b> · en este período no aparece un conteo de 5 ondas que cumpla las reglas. Se muestra el zigzag de los giros de ${nf(umbral * 100, 0)}% o más; probá con un período más largo o la vista semanal.`;
   }
+  // soportes y resistencias automáticos
+  const srBox = $("gSRi"); srBox.hidden = !st.sr;
+  if (st.sr) {
+    const a = I.atr(h, l, c).slice(desde).filter((x) => x != null), ap = a.length ? a.reduce((s2, x) => s2 + x, 0) / a.length / c[n - 1] : 0.02;
+    const z = I.soportesResistencias(h, l, c, desde, Math.min(0.2, Math.max(0.03, ap * 2.2)));
+    const dec = c[n - 1] < 1 ? 6 : 2;
+    z.sop.forEach((x, i) => velasS.createPriceLine({ price: x.p, color: "rgba(46,229,157,.9)", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: `S${i + 1}` }));
+    z.res.forEach((x, i) => velasS.createPriceLine({ price: x.p, color: "rgba(255,107,129,.9)", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: `R${i + 1}` }));
+    srBox.innerHTML = `<b>Soportes y resistencias</b> · zonas donde el precio rebotó varias veces en el período. ` +
+      (z.sop.length ? `Soportes: ${z.sop.map((x, i) => `<b class="pos">S${i + 1}</b> US$ ${nf(x.p, dec)} (${x.n} ${x.n === 1 ? "toque" : "toques"})`).join(" · ")}. ` : "Sin soportes claros debajo. ") +
+      (z.res.length ? `Resistencias: ${z.res.map((x, i) => `<b class="neg">R${i + 1}</b> US$ ${nf(x.p, dec)} (${x.n} ${x.n === 1 ? "toque" : "toques"})`).join(" · ")}.` : "Sin resistencias claras arriba (zona de máximos).");
+  }
+  // dibujos del usuario
+  const idxDe = (tt) => { const k = time.findIndex((x) => x >= tt); return k < 0 ? n - 1 : k; };
+  const dibs = getDib();
+  dibs.forEach((dw) => {
+    if (dw.k === "h") velasS.createPriceLine({ price: dw.p, color: "#4c8dff", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "" });
+    if (dw.k === "t") {
+      let ia = idxDe(dw.a.t), ib = idxDe(dw.b.t), pa = dw.a.p, pb = dw.b.p;
+      if (ib < ia) { [ia, ib] = [ib, ia]; [pa, pb] = [pb, pa]; }
+      if (ib === ia) return;
+      const all = time.concat(futuro(time[n - 1], 8, st.tf)), end = all.length - 1, m = (pb - pa) / (ib - ia);
+      const sl = chart.addSeries(LW.LineSeries, { color: "#4c8dff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, 0);
+      sl.setData([{ time: all[ia], value: pa }, { time: all[end], value: pa + m * (end - ia) }]);
+    }
+  });
+  $("gDX").hidden = !dibs.length;
+  dibUI();
+  chart.subscribeClick((p) => {
+    if (!st.dib || !p || !p.point || p.time == null) return;
+    const price = velasS.coordinateToPrice(p.point.y); if (price == null) return;
+    const tt = fmtTime(p.time);
+    if (st.dib === "h") { const a = getDib(); a.push({ k: "h", p: price }); setDib(a); st.dib = null; $("gDrawMsg").textContent = "Línea agregada. Queda guardada para este activo."; dibujar(); }
+    else if (!st.dibA) { st.dibA = { t: tt, p: price }; $("gDrawMsg").textContent = "Ahora tocá el segundo punto de la línea."; }
+    else { const a = getDib(); a.push({ k: "t", a: st.dibA, b: { t: tt, p: price } }); setDib(a); st.dib = null; st.dibA = null; $("gDrawMsg").textContent = "Línea de tendencia agregada."; dibujar(); }
+  });
+
   if (marks.length) LW.createSeriesMarkers(velasS, marks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)));
 
   if (bars) chart.timeScale().setVisibleLogicalRange({ from: desde, to: n + 6 }); else chart.timeScale().fitContent();
@@ -311,17 +379,58 @@ async function dibujar() {
   const show = (i) => {
     if (i == null || i < 0 || i >= n) i = n - 1;
     const ch = i > 0 ? d.c[i] / d.c[i - 1] - 1 : null;
-    leg.innerHTML = `<b>${esc(st.t)}</b> <span class="lg-d">${fd(time[i])}</span> A <b>${nf(d.o[i])}</b> M <b>${nf(d.h[i])}</b> m <b>${nf(d.l[i])}</b> C <b class="${ch >= 0 ? "pos" : "neg"}">${nf(d.c[i])}</b> <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>`;
+    const dd = d.c[n - 1] < 1 ? 6 : 2, i0 = Math.max(0, n - vis);
+    leg.innerHTML = `<b>${esc(st.t)}</b> <span class="lg-d">${fd(time[i])}</span> A <b>${nf(d.o[i], dd)}</b> M <b>${nf(d.h[i], dd)}</b> m <b>${nf(d.l[i], dd)}</b> C <b class="${ch >= 0 ? "pos" : "neg"}">${nf(d.c[i], dd)}</b> <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>` +
+      (LG.length ? `<span class="lg-i">${LG.map((x) => { const v = x.a[i]; if (v == null) return ""; if (x.cmp) { const b = x.a.slice(i0).find((y) => y != null); return `<span style="color:${x.col}">${esc(x.lab)} ${b ? pc(v / b - 1) : nf(v)}</span>`; } return `<span style="color:${x.col}">${esc(x.lab)} ${nf(v, x.d != null ? x.d : dd)}</span>`; }).join(" ")}</span>` : "");
   };
   show(n - 1);
-  chart.subscribeCrosshairMove((p) => { if (!p || !p.time) return show(n - 1); show(time.indexOf(typeof p.time === "string" ? p.time : `${p.time.year}-${String(p.time.month).padStart(2, "0")}-${String(p.time.day).padStart(2, "0")}`)); });
+  chart.subscribeCrosshairMove((p) => { if (!p || !p.time) return show(n - 1); show(time.indexOf(fmtTime(p.time))); });
+  analisis(d, raw);
+}
+
+// ---------- resumen técnico y rendimiento ----------
+function gauge(v) {
+  const a = v * 90, r = 90, cx = 110, cy = 104, x = cx + r * Math.sin((a * Math.PI) / 180), y = cy - r * Math.cos((a * Math.PI) / 180);
+  const arc = (a1, a2, col) => { const p = (g) => [cx + r * Math.sin((g * Math.PI) / 180), cy - r * Math.cos((g * Math.PI) / 180)]; const [x1, y1] = p(a1), [x2, y2] = p(a2); return `<path d="M${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}" stroke="${col}" stroke-width="14" fill="none" stroke-linecap="butt"/>`; };
+  return `<svg viewBox="0 0 220 118" class="gauge" aria-hidden="true">${arc(-90, -54, "#ff6b81")}${arc(-52, -18, "rgba(255,107,129,.55)")}${arc(-16, 16, "#8a97ad")}${arc(18, 52, "rgba(46,229,157,.55)")}${arc(54, 90, "#2ee59d")}
+    <line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="7" fill="var(--ink)"/></svg>`;
+}
+const etiq = (v) => (v <= -0.5 ? ["Fuertemente bajista", "neg"] : v <= -0.1 ? ["Bajista", "neg"] : v < 0.1 ? ["Neutral", ""] : v < 0.5 ? ["Alcista", "pos"] : ["Fuertemente alcista", "pos"]);
+function analisis(d, raw) {
+  const R = I.resumenTecnico(d.h, d.l, d.c), [lab, cl] = etiq(R.total);
+  const cuenta = (x) => ({ a: x.filter((y) => y.s > 0).length, n: x.filter((y) => y.s === 0).length, b: x.filter((y) => y.s < 0).length });
+  const cm = cuenta(R.medias), co = cuenta(R.osc), tfN = { D: "diario", S: "semanal", M: "mensual" }[st.tf];
+  const fila = (x) => `<tr><td>${esc(x.n)}</td><td class="n s">${nf(x.v, Math.abs(x.v) < 10 ? 2 : 1)}</td><td class="n ${x.s > 0 ? "pos" : x.s < 0 ? "neg" : ""}">${x.s > 0 ? "Alcista" : x.s < 0 ? "Bajista" : "Neutral"}</td></tr>`;
+  $("gRes").innerHTML = `<div class="card-h"><h2>Resumen técnico</h2><span class="sub">gráfico ${tfN}</span></div>
+    <div class="gres-top">${gauge(R.total)}<div><div class="mid ${cl}">${lab}</div><p class="sub">Lectura de ${R.medias.length + R.osc.length} indicadores del gráfico ${tfN}.</p></div></div>
+    <div class="gres-c"><div><b>Medias móviles</b><span class="${etiq(R.pm)[1]}">${etiq(R.pm)[0]}</span><small><b class="pos">${cm.a}</b> alcistas · ${cm.n} neutrales · <b class="neg">${cm.b}</b> bajistas</small></div>
+    <div><b>Osciladores</b><span class="${etiq(R.po)[1]}">${etiq(R.po)[0]}</span><small><b class="pos">${co.a}</b> alcistas · ${co.n} neutrales · <b class="neg">${co.b}</b> bajistas</small></div></div>
+    <details class="fold gres-d"><summary><span>Ver el detalle de cada indicador</span></summary><div class="tbl-wrap"><table class="mtab"><thead><tr><th>Indicador</th><th class="n">Valor</th><th class="n">Señal</th></tr></thead><tbody>${R.osc.map(fila).join("")}${R.medias.map(fila).join("")}</tbody></table></div></details>
+    <p class="note">Las medias marcan alcista si el precio está arriba. Es una lectura automática para analizar, no una recomendación de compra o venta.</p>`;
+  // rendimiento (sobre velas diarias)
+  const cr = !!raw.fuente, A = cr ? 365 : 252, c = raw.c, n = c.length, last = c[n - 1];
+  const ret = (k) => (n > k ? last / c[n - 1 - k] - 1 : null);
+  const y0 = raw.t.findIndex((t) => t >= raw.t[n - 1].slice(0, 4) + "-01-01"), ytd = y0 > 0 ? last / c[y0 - 1] - 1 : null;
+  const P = [["1 semana", ret(cr ? 7 : 5)], ["1 mes", ret(cr ? 30 : 21)], ["3 meses", ret(cr ? 90 : 63)], ["6 meses", ret(cr ? 180 : 126)], ["En el año", ytd], ["1 año", ret(A)], ["3 años", ret(A * 3)], ["5 años", ret(A * 5)]];
+  const r1 = []; for (let i = Math.max(1, n - A); i < n; i++) r1.push(Math.log(c[i] / c[i - 1]));
+  const mu = r1.reduce((s2, x) => s2 + x, 0) / (r1.length || 1), vol = r1.length > 20 ? Math.sqrt(r1.reduce((s2, x) => s2 + (x - mu) ** 2, 0) / (r1.length - 1)) * Math.sqrt(A) : null;
+  let pk = 0, mdd = 0; for (let i = Math.max(0, n - A); i < n; i++) { pk = Math.max(pk, c[i]); mdd = Math.min(mdd, c[i] / pk - 1); }
+  const v3 = raw.v.slice(-63), c3 = c.slice(-63), volUsd = v3.length ? v3.reduce((s2, x, i) => s2 + x * c3[i], 0) / v3.length : null;
+  const plata = (x) => (x == null ? "—" : x >= 1e9 ? `US$ ${nf(x / 1e9, 1)} mil M` : `US$ ${nf(x / 1e6, 1)} M`);
+  $("gRend").innerHTML = `<div class="card-h"><h2>Rendimiento de ${esc(st.t)}</h2><span class="sub">sin dividendos</span></div>
+    <div class="grend">${P.map(([k, v]) => `<div class="${v == null ? "" : v >= 0 ? "up" : "dn"}"><small>${k}</small><b>${pc(v)}</b></div>`).join("")}</div>
+    <table class="mtab" style="margin-top:12px"><tr><td>Volatilidad anual (1 año)</td><td class="n">${vol == null ? "—" : nf(vol * 100, 1) + "%"}</td></tr>
+    <tr><td>Caída máxima en el último año</td><td class="n neg">${nf(mdd * 100, 1)}%</td></tr>
+    <tr><td>Volumen promedio diario (3 meses)</td><td class="n">${plata(volUsd)}</td></tr></table>`;
 }
 
 function precision(p) { const dec = p < 0.0001 ? 8 : p < 0.01 ? 6 : p < 1 ? 4 : p < 10 ? 3 : 2; return { type: "price", precision: dec, minMove: 1 / 10 ** dec }; }
 // muestra u oculta los controles según el tipo de gráfico
 function modo(k) {
   const tv = k === "tv" || st.tv;
-  ["gRg", "gIndBtn", "gProm", "gOps", "gFibB", "gEllB", "gVol"].forEach((id) => { $(id).hidden = tv; });
+  ["gRg", "gIndBtn", "gProm", "gOps", "gFibB", "gEllB", "gVol", "gSR", "gLog", "gCmpB", "gDraw", "gTipoL"].forEach((id) => { $(id).hidden = tv; });
+  if (tv) { $("gCmpBox").hidden = true; $("gSRi").hidden = true; $("gDrawMsg").textContent = ""; }
+  $("gAnal").hidden = tv || st.sub !== "tec";
   $("gTvB").hidden = k === "tv"; $("gTvB").setAttribute("aria-pressed", String(!!st.tv));
   $("gProm").hidden = $("gOps").hidden = tv || k !== "local";
   $("gNote").hidden = tv; $("gNoteTv").hidden = !tv;
@@ -336,8 +445,22 @@ function cabecera(raw) {
   const nom = nombreDe(st.t);
   const dec = c < 1 ? 6 : 2;
   const pos = H > L ? ((c - L) / (H - L)) * 100 : 50;
-  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span></div><div class="gq-p">US$ ${nf(c, c < 1 ? 6 : 2)} <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span></div><div class="sub">${raw.fuente ? "Datos de " + esc(raw.fuente) + " · última vela " : "Cierre del "}${fd(raw.t[n - 1])}</div></div>
+  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span> ${favBtn()}</div><div class="gq-p">US$ ${nf(c, c < 1 ? 6 : 2)} <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span></div><div class="sub">${raw.fuente ? "Datos de " + esc(raw.fuente) + " · última vela " : "Cierre del "}${fd(raw.t[n - 1])}</div></div>
     <div class="gq-r"><div class="lbl">Rango de 52 semanas</div><div class="r52"><span>${nf(L, dec)}</span><div class="r52b"><i style="left:${pos.toFixed(1)}%"></i></div><span>${nf(H, dec)}</span></div><div class="sub">${nf((c / H - 1) * 100, 1)}% del máximo · ${nf((c / L - 1) * 100, 1)}% sobre el mínimo</div></div></div>`;
+  wireFav();
+}
+
+function dibUI() {
+  $("gDH").setAttribute("aria-pressed", String(st.dib === "h")); $("gDT").setAttribute("aria-pressed", String(st.dib === "t"));
+  $("gchartBox").classList.toggle("drawing", !!st.dib);
+  if (st.dib) $("gDrawMsg").textContent = st.dib === "h" ? "Tocá el gráfico en el precio donde querés la línea horizontal." : st.dibA ? "Ahora tocá el segundo punto de la línea." : "Tocá el primer punto de la línea de tendencia.";
+}
+
+// ---------- favoritos ----------
+const favBtn = () => { const on = FAVS.includes(st.t); return `<button type="button" class="gfav ${on ? "on" : ""}" id="gFav" aria-pressed="${on}" title="${on ? "Quitar de favoritos" : "Agregar a favoritos"}">${on ? "★" : "☆"}</button>`; };
+function wireFav() {
+  const b = $("gFav"); if (!b) return;
+  b.onclick = () => { FAVS = FAVS.includes(st.t) ? FAVS.filter((x) => x !== st.t) : [st.t].concat(FAVS).slice(0, 30); LS.set("graf.favs", JSON.stringify(FAVS)); b.outerHTML = favBtn(); wireFav(); chips(); };
 }
 
 // ---------- interfaz ----------
@@ -348,15 +471,17 @@ function tickers() {
 function chips() {
   const mias = [...new Set((window.__mia ? window.__mia.list() : []).filter((m) => m.pv == null).map((m) => m.t))];
   const coco = [...new Set((window.__coco ? window.__coco() : []).filter((e) => e.pv == null).map((e) => e.t))];
-  const grupo = (tit, ts) => (ts.length ? `<div class="gch"><span class="sub">${tit}</span>${ts.map((t) => `<button type="button" data-gt="${esc(t)}" class="${t === st.t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>` : "");
-  $("gChips").innerHTML = grupo("Mis activos", mias) + grupo("Cartera Coco", coco) + grupo("Índices", ["SPY", "QQQ", "DIA", "IWM"]) + grupo("Cripto", ["BTC", "ETH", "SOL", "XRP", "DOGE"]) + grupo("Populares", ["TSLA", "AAPL", "NVDA", "AMZN", "MELI", "GGAL"]);
+  const S = window.__mia ? window.__mia.series() : {};
+  const varDia = (t) => { const s2 = S[t]; if (!s2 || s2.length < 2) return ""; const v = s2[s2.length - 1][1] / s2[s2.length - 2][1] - 1; return ` <i class="${v >= 0 ? "pos" : "neg"}">${pc(v)}</i>`; };
+  const grupo = (tit, ts, conVar) => (ts.length ? `<div class="gch"><span class="sub">${tit}</span>${ts.map((t) => `<button type="button" data-gt="${esc(t)}" class="${t === st.t ? "on" : ""}">${esc(t)}${conVar ? varDia(t) : ""}</button>`).join("")}</div>` : "");
+  $("gChips").innerHTML = grupo("★ Favoritos", FAVS, true) + grupo("Mis activos", mias) + grupo("Cartera Coco", coco) + grupo("Índices", ["SPY", "QQQ", "DIA", "IWM"]) + grupo("Cripto", ["BTC", "ETH", "SOL", "XRP", "DOGE"]) + grupo("Populares", ["TSLA", "AAPL", "NVDA", "AMZN", "MELI", "GGAL"]);
   $("gChips").querySelectorAll("[data-gt]").forEach((b) => (b.onclick = () => elegir(b.dataset.gt)));
 }
 function elegir(t) {
   t = String(t || "").toUpperCase().trim().replace(/\s+/g, ""); if (!t) return;
   if (!/^[A-Z0-9.\-/]{1,15}$/.test(t)) { $("gMsg").textContent = "Escribí un ticker válido, por ejemplo TSLA o BTC."; return; }
   const b = baseCripto(t); if (b && !esLocal(t)) t = b;
-  st.t = t; st.tv = false; save(); $("gTick").value = ""; chips();
+  st.t = t; st.tv = false; st.dib = null; st.dibA = null; $("gDrawMsg").textContent = ""; save(); $("gTick").value = ""; chips();
   if (st.sub === "tec") dibujar(); else fundamental();
   if (window.__track) window.__track("grafico-" + t);
 }
@@ -365,7 +490,21 @@ function toolbar() {
   seg("gTf", [["D", "Diario"], ["S", "Semanal"], ["M", "Mensual"]], st.tf, (v) => { st.tf = v; save(); dibujar(); });
   seg("gRg", RANGOS.map(([k]) => [k, k]), st.rango, (v) => { st.rango = v; save(); dibujar(); });
   const tg = (id, k) => { const b = $(id); b.setAttribute("aria-pressed", String(st[k])); b.onclick = () => { st[k] = !st[k]; b.setAttribute("aria-pressed", String(st[k])); save(); dibujar(); }; };
-  tg("gProm", "prom"); tg("gOps", "ops"); tg("gFibB", "fib"); tg("gEllB", "ell"); tg("gVol", "vol"); tg("gTvB", "tv");
+  tg("gProm", "prom"); tg("gOps", "ops"); tg("gFibB", "fib"); tg("gEllB", "ell"); tg("gVol", "vol"); tg("gTvB", "tv"); tg("gSR", "sr"); tg("gLog", "log");
+  $("gTipo").value = st.tipoG; $("gTipo").onchange = () => { st.tipoG = $("gTipo").value; save(); dibujar(); };
+  // comparar
+  const cmpUI = () => { $("gCmpB").setAttribute("aria-pressed", String(!!st.cmp)); $("gCmpB").textContent = st.cmp ? `Comparando con ${st.cmp}` : "Comparar"; };
+  const ponerCmp = (t) => { t = String(t || "").toUpperCase().trim(); const b = baseCripto(t); if (b && !esLocal(t) && !esAmplia(t)) t = b; st.cmp = t; save(); cmpUI(); $("gCmpBox").hidden = true; $("gDrawMsg").textContent = ""; dibujar(); };
+  cmpUI();
+  $("gCmpB").onclick = () => { $("gCmpBox").hidden = !$("gCmpBox").hidden; if (!$("gCmpBox").hidden) $("gCmpIn").focus(); };
+  $("gCmpGo").onclick = () => ponerCmp($("gCmpIn").value);
+  $("gCmpIn").addEventListener("keydown", (e) => { if (e.key === "Enter") ponerCmp($("gCmpIn").value); });
+  $("gCmpBox").querySelectorAll("[data-cmp]").forEach((b) => (b.onclick = () => ponerCmp(b.dataset.cmp)));
+  $("gCmpX").onclick = () => ponerCmp("");
+  // dibujar
+  $("gDH").onclick = () => { st.dib = st.dib === "h" ? null : "h"; st.dibA = null; if (!st.dib) $("gDrawMsg").textContent = ""; dibUI(); };
+  $("gDT").onclick = () => { st.dib = st.dib === "t" ? null : "t"; st.dibA = null; if (!st.dib) $("gDrawMsg").textContent = ""; dibUI(); };
+  $("gDX").onclick = () => { const b = $("gDX"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "¿Borrar todo? Tocá de nuevo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "✕ Borrar dibujos"; }, 4000); return; } b.dataset.armed = ""; b.textContent = "✕ Borrar dibujos"; setDib([]); $("gDrawMsg").textContent = "Dibujos borrados."; dibujar(); };
   $("gIndN").textContent = st.ind.size;
 }
 function panelIndicadores() {
@@ -382,7 +521,7 @@ function cargarLib() {
 function sub(k) {
   st.sub = k; save();
   document.querySelectorAll("#gSub [data-gs]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gs === k)));
-  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund";
+  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund"; $("gAnal").hidden = k !== "tec";
   if (k === "tec") dibujar(); else fundamental();
 }
 function fundamental() {

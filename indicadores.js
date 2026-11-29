@@ -238,3 +238,54 @@ export function autoElliott(piv) {
   }
   return null;
 }
+
+// ---------- Velas Heikin Ashi ----------
+export function heikinAshi(o, h, l, c) {
+  const n = c.length, ho = new Array(n), hc = new Array(n), hh = new Array(n), hl = new Array(n);
+  for (let i = 0; i < n; i++) {
+    hc[i] = (o[i] + h[i] + l[i] + c[i]) / 4;
+    ho[i] = i === 0 ? (o[0] + c[0]) / 2 : (ho[i - 1] + hc[i - 1]) / 2;
+    hh[i] = Math.max(h[i], ho[i], hc[i]); hl[i] = Math.min(l[i], ho[i], hc[i]);
+  }
+  return { o: ho, h: hh, l: hl, c: hc };
+}
+
+// ---------- Soportes y resistencias automáticos ----------
+// Junta los giros (pivotes) que cayeron en precios parecidos: cuantas más veces rebotó el precio
+// en una zona, más fuerte es. Devuelve hasta 3 soportes (debajo del precio) y 3 resistencias (arriba).
+export function soportesResistencias(h, l, c, desde, umbral) {
+  const piv = zigzag(h.slice(desde), l.slice(desde), umbral).map((p) => ({ ...p, i: p.i + desde }));
+  const tol = Math.max(0.01, umbral * 0.35), lv = [];
+  piv.forEach((p) => {
+    const m = lv.find((x) => Math.abs(x.p / p.p - 1) <= tol);
+    if (m) { m.p = (m.p * m.n + p.p) / (m.n + 1); m.n++; m.last = Math.max(m.last, p.i); }
+    else lv.push({ p: p.p, n: 1, last: p.i });
+  });
+  const cur = c[c.length - 1], n = c.length, score = (x) => x.n * 2 + x.last / n;
+  const sop = lv.filter((x) => x.p < cur * 0.995).sort((a, b) => score(b) - score(a)).slice(0, 3).sort((a, b) => b.p - a.p);
+  const res = lv.filter((x) => x.p > cur * 1.005).sort((a, b) => score(b) - score(a)).slice(0, 3).sort((a, b) => a.p - b.p);
+  return { sop, res };
+}
+
+// ---------- Resumen técnico (como el "Technical rating" de TradingView) ----------
+// +1 = señal alcista, −1 = bajista, 0 = neutral. Devuelve el detalle y el puntaje de −1 a 1.
+export function resumenTecnico(h, l, c) {
+  const n = c.length, ult = (a) => { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
+  const precio = c[n - 1], medias = [], osc = [];
+  for (const p of [10, 20, 50, 100, 200]) {
+    for (const [nom, fn] of [["SMA", sma], ["EMA", ema]]) {
+      const v = ult(fn(c, p));
+      if (v != null) medias.push({ n: `${nom} ${p}`, v, s: precio > v ? 1 : precio < v ? -1 : 0 });
+    }
+  }
+  const r = ult(rsi(c)); if (r != null) osc.push({ n: "RSI (14)", v: r, s: r < 30 ? 1 : r > 70 ? -1 : 0 });
+  const st = stoch(h, l, c), k = ult(st.k); if (k != null) osc.push({ n: "Estocástico %K", v: k, s: k < 20 ? 1 : k > 80 ? -1 : 0 });
+  const cc = ult(cci(h, l, c)); if (cc != null) osc.push({ n: "CCI (20)", v: cc, s: cc < -100 ? 1 : cc > 100 ? -1 : 0 });
+  const m = macd(c), mv = ult(m.macd), ms = ult(m.signal); if (mv != null && ms != null) osc.push({ n: "MACD (12, 26)", v: mv, s: mv > ms ? 1 : -1 });
+  const w = ult(willr(h, l, c)); if (w != null) osc.push({ n: "Williams %R", v: w, s: w < -80 ? 1 : w > -20 ? -1 : 0 });
+  const a = adx(h, l, c), av = ult(a.adx), pd = ult(a.pdi), md = ult(a.mdi); if (av != null) osc.push({ n: "ADX (14)", v: av, s: av > 25 ? (pd > md ? 1 : -1) : 0 });
+  const ro = ult(roc(c, 10)); if (ro != null) osc.push({ n: "Momentum (10)", v: ro, s: ro > 0 ? 1 : ro < 0 ? -1 : 0 });
+  const prom = (x) => (x.length ? x.reduce((s, y) => s + y.s, 0) / x.length : 0);
+  const pm = prom(medias), po = prom(osc);
+  return { medias, osc, pm, po, total: (pm + po) / 2 };
+}

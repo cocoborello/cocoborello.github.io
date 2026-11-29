@@ -492,3 +492,33 @@ body.noscroll { overflow: hidden; }
 .gtec.fs .gfs-b { display: none; }
 .gtec.fs .gchart { flex: 1 1 auto; height: auto !important; min-height: 0; border-radius: 10px; }
 .gtec.fs .note, .gtec.fs .gnote { display: none !important; }
+
+/* ---------- gráficos: tipo, comparar, dibujo, análisis ---------- */
+.gsel select { min-height: 34px; padding: 4px 28px 4px 11px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink-2); font: 700 12.5px Inter, sans-serif; cursor: pointer; width: auto; }
+.gdraw .gdl { font-size: 12px; margin-right: 2px; }
+.gcmp { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.gcmp input { flex: 1 1 200px; min-width: 0; }
+.gcmp .gch { margin-top: 0; }
+#gDrawMsg:empty { display: none; }
+#gDrawMsg { margin: 0 0 8px; font-size: 13px; color: var(--accent); }
+.gchart.drawing, .gchart.drawing canvas { cursor: crosshair !important; }
+.gleg .lg-i { display: flex; flex-wrap: wrap; gap: 0 8px; width: 100%; font-weight: 600; }
+.gch button i { font-style: normal; font-size: 11px; margin-left: 3px; }
+.gch button.on i { color: inherit; }
+.gfav { background: none; border: 0; padding: 0 4px; font-size: 20px; line-height: 1; color: var(--mut); cursor: pointer; vertical-align: -2px; min-height: 0; }
+.gfav.on { color: #f5b942; }
+.ganal { margin-top: 14px; align-items: start; }
+.ganal > .card { margin-top: 0; }
+.gres-top { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 6px; }
+.gauge { width: 180px; height: auto; display: block; }
+.gres-top .mid { font-size: 22px; font-weight: 800; }
+.gres-c { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.gres-c > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 2px; }
+.gres-c b { font-size: 13px; color: var(--mut); font-weight: 600; } .gres-c span { font-weight: 800; font-size: 16px; } .gres-c small { font-size: 12px; color: var(--mut); }
+.gres-d { margin-top: 12px; }
+.grend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.grend > div { padding: 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); display: grid; gap: 2px; text-align: center; }
+.grend small { font-size: 11.5px; color: var(--mut); } .grend b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.grend .up b { color: var(--pos); } .grend .dn b { color: var(--neg); }
+@media (max-width: 560px) { .gres-top { grid-template-columns: 130px minmax(0, 1fr); } .gres-top .mid { font-size: 18px; } .gauge { width: 130px; } .grend { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gres-c { grid-template-columns: 1fr; } }
+.gtec.fs .gcmp { flex: none; margin: 0; } .gtec.fs .gdl { display: none; }

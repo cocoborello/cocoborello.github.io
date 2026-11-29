@@ -241,6 +241,7 @@
       <div class="gbar">
         <div class="seg-p" id="gTf" role="group" aria-label="Velas"></div>
         <div class="seg-p" id="gRg" role="group" aria-label="Período"></div>
+        <label class="gsel" id="gTipoL"><span class="vh">Tipo de gráfico</span><select id="gTipo"><option value="velas">Velas</option><option value="ha">Heikin Ashi</option><option value="linea">Línea</option><option value="area">Área</option></select></label>
         <button class="btn ghost sm gfs-b" id="gFsB" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Pantalla completa</span></button>
       </div>
       <div class="gbar gtog">
@@ -250,15 +251,36 @@
         <button class="tgl" id="gFibB" type="button" aria-pressed="false">Auto Fibonacci</button>
         <button class="tgl" id="gEllB" type="button" aria-pressed="false">Auto Elliott</button>
         <button class="tgl" id="gVol" type="button" aria-pressed="true">Volumen</button>
+        <button class="tgl" id="gSR" type="button" aria-pressed="false">Soportes y resistencias</button>
+        <button class="tgl" id="gLog" type="button" aria-pressed="false">Escala log</button>
+        <button class="tgl" id="gCmpB" type="button" aria-pressed="false">Comparar</button>
         <button class="tgl" id="gTvB" type="button" aria-pressed="false">Vista TradingView</button>
       </div>
+      <div class="gbar gtog gdraw" id="gDraw">
+        <span class="sub gdl">Dibujar:</span>
+        <button class="tgl" id="gDH" type="button" aria-pressed="false" title="Línea horizontal">― Horizontal</button>
+        <button class="tgl" id="gDT" type="button" aria-pressed="false" title="Línea de tendencia">╱ Tendencia</button>
+        <button class="tgl" id="gDX" type="button" title="Borrar mis dibujos de este activo">✕ Borrar dibujos</button>
       </div>
+      </div>
+      <div class="gcmp" id="gCmpBox" hidden>
+        <input id="gCmpIn" placeholder="Comparar con: SPY, QQQ, otra acción o BTC" autocapitalize="characters" list="gList" aria-label="Comparar con">
+        <button class="btn primary sm" id="gCmpGo" type="button">Comparar</button>
+        <span class="gch"><button type="button" data-cmp="SPY">SPY</button><button type="button" data-cmp="QQQ">QQQ</button><button type="button" data-cmp="BTC">BTC</button></span>
+        <button class="btn link" id="gCmpX" type="button">Quitar</button>
+      </div>
+      <div class="msg" id="gDrawMsg" aria-live="polite"></div>
       <div class="gchart" id="gchartBox"><div class="gleg" id="gLeg"></div><button class="gfs-x" id="gFsX" type="button" aria-label="Pantalla completa" title="Pantalla completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div id="tvChart"></div></div>
       <div class="info gnote" id="gFib" hidden></div>
       <div class="info gnote" id="gEll" hidden></div>
+      <div class="info gnote" id="gSRi" hidden></div>
       <p class="note" id="gNoteTv" hidden>Gráfico de TradingView: elegí indicadores con el botón "Indicadores" de arriba del gráfico y dibujá Fibonacci, tendencias y más con la barra de la izquierda. El promedio de compra y Elliott automático funcionan en los activos de la base de la app y en las criptos.</p>
       <p class="note" id="gNote">Velas diarias con precios en dólares de la acción en EE. UU. "Mi promedio" es tu precio promedio de compra (azul) y el de la Cartera Coco (amarillo, punteado); las flechas son tus compras y ventas. Fibonacci y Elliott se detectan solos a partir de los máximos y mínimos del período elegido: son una ayuda para analizar, no una recomendación.</p>
     </section>
+    <div class="grid2 ganal" id="gAnal">
+      <section class="card" id="gRes"></section>
+      <section class="card" id="gRend"></section>
+    </div>
     <div id="gFund" hidden></div>
   </div>
   <dialog id="gInd" aria-labelledby="gIndT"><div class="dlg-in"><div class="dlg-h"><h2 id="gIndT">Indicadores</h2><button class="x" type="button" onclick="this.closest('dialog').close()" aria-label="Cerrar">×</button></div>
