@@ -30,13 +30,13 @@ const CATS = [
     ["p_vl", "Precio / valor libros", veces, menor(3, 10), "Precio contra el patrimonio contable."],
     ["ev_ebitda", "EV / EBITDA", veces, positivo(menor(12, 25)), "Valor de la empresa (con deuda) contra su ganancia operativa. Menos de 12 es razonable."],
   ] },
-  { k: "ren", t: "Rentabilidad", d: "¿Gana plata con lo que vende y con lo que tiene?", m: [
+  { k: "ren", t: "Rentabilidad", d: "¿Es rentable con lo que vende y con los activos que tiene?", m: [
     ["margen_bruto", "Margen bruto", pct, mayor(0.4, 0.2), "Lo que queda de cada venta después del costo directo."],
     ["margen_operativo", "Margen operativo", pct, mayor(0.15, 0.05), "Lo que queda después de todos los gastos del negocio."],
     ["margen_neto", "Margen neto", pct, mayor(0.1, 0.03), "La ganancia final por cada dólar vendido."],
-    ["roe", "ROE (retorno sobre patrimonio)", pct, mayor(0.15, 0.08), "Cuánto gana sobre la plata de los accionistas."],
+    ["roe", "ROE (retorno sobre patrimonio)", pct, mayor(0.15, 0.08), "Cuánto gana sobre el capital de los accionistas."],
     ["roa", "ROA (retorno sobre activos)", pct, mayor(0.07, 0.03), "Cuánto gana sobre todo lo que tiene."],
-    ["margen_fcf", "Margen de flujo de caja libre", pct, mayor(0.1, 0), "Plata que realmente le queda después de invertir, por cada dólar vendido."],
+    ["margen_fcf", "Margen de flujo de caja libre", pct, mayor(0.1, 0), "Efectivo que realmente le queda después de invertir, por cada dólar vendido."],
   ] },
   { k: "cre", t: "Crecimiento", d: "¿Está creciendo?", m: [
     ["crec_ventas", "Ventas (interanual)", pcs, mayor(0.1, 0), "Cuánto crecieron las ventas contra el mismo trimestre del año pasado."],

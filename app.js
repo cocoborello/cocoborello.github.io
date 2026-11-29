@@ -504,8 +504,8 @@ function renderDash(root, A, o) {
         ["Ganancia no realizada", usdS(un), cost ? pc(un / cost) : "", cls(un)], ["Ganancia realizada", usdS(real), costC ? pc(real / costC) + " sobre lo vendido" : "por ventas", cls(real)],
         ["Dividendos", usdS(divs), (o.broker || []).length ? "cobrados según tu broker" : "estimado bruto", cls(divs)],
         ["Ganancia total", usdS(tot), "con dividendos", cls(tot)]];
-      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Tu plata en dólares</h2><span class="sub">precios en EE. UU., sin comisiones</span></div><div class="kpis k6">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
-    } else mon.innerHTML = `<div class="info">Para ver tu <b>plata en dólares</b> (valor de mercado, invertido y ganancia en US$) cargá la cantidad de acciones en todas tus compras, o importá el archivo de tu broker.</div>`;
+      mon.innerHTML = `<section class="card"><div class="card-h"><h2>Tu capital en dólares</h2><span class="sub">precios en EE. UU., sin comisiones</span></div><div class="kpis k6">${T.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("")}</div></section>`;
+    } else mon.innerHTML = `<div class="info">Para ver tu <b>capital en dólares</b> (valor de mercado, invertido y ganancia en US$) cargá la cantidad de acciones en todas tus compras, o importá el archivo de tu broker.</div>`;
   } else mon.innerHTML = "";
 
   // dividendos
@@ -696,10 +696,10 @@ function renderCoco() {
     alertsHTML: (A2) => alertsCard(nuevas.map((e) => ({ k: "info", ic: "★", t: e.fv ? `Coco <b>vendió ${esc(e.t)}</b> el ${fds(e.fv)} a ${p2(e.pv)}.` : `Coco <b>compró ${esc(e.t)}</b> el ${fds(e.f)} a ${p2(e.px)}.` })).concat(priceAlerts(A2, S)),
       nuevas.length ? `<button class="btn ghost sm" type="button" data-seen>Marcar novedades como vistas</button>` : ""),
     onAlerts: (root) => { const b = root.querySelector("[data-seen]"); if (b) b.onclick = () => { LS.set("cc.seenOps", JSON.stringify(keys)); renderCoco(); }; },
-    more: { label: "Cómo trabajo", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 1 de diciembre.", emptyPos: "Sin posiciones abiertas por ahora." });
+    more: { label: "Estrategia", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 1 de diciembre.", emptyPos: "Sin posiciones abiertas por ahora." });
   $("slots").innerHTML = Array.from({ length: MAX }, (_, i) => { const x = ab[i]; return x ? `<div class="slot on"><b>${esc(x.e.t)}</b><span class="${cls(x.c.r)}">${pc(x.c.r)}</span></div>` : `<div class="slot"><b style="color:var(--mut)">Libre</b><span>lugar ${i + 1}</span></div>`; }).join("");
   $("slotChip").textContent = `${ab.length} de ${MAX} ocupados`;
-  $("slotTxt").textContent = "Se suman hasta 2 entradas por mes, y cada venta libera un lugar.";
+  $("slotTxt").textContent = "Hasta 2 incorporaciones por mes. Cada venta libera una posición.";
 }
 
 // ---------- Mi cartera ----------

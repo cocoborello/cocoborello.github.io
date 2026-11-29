@@ -55,7 +55,7 @@ async function start() {
   // ---------- Google ----------
   const inApp = /WhatsApp|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
   $("gIn").onclick = async () => {
-    if (inApp) { msg("Google no deja entrar desde el navegador de WhatsApp. Abrí este link en Chrome o Safari (menú ⋮ o ⋯ → Abrir en el navegador) o entrá con tu email."); return; }
+    if (inApp) { msg("Google no permite iniciar sesión desde el navegador interno de otras apps. Abrí este link en Chrome o Safari (menú ⋮ o ⋯ → Abrir en el navegador) o entrá con tu email."); return; }
     msg("");
     try {
       await persist();
