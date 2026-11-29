@@ -565,3 +565,8 @@ body.noscroll { overflow: hidden; }
 #gQuoteW { min-height: 70px; }
 #gQuoteW .tradingview-widget-container { width: 100%; }
 #gTf button { min-width: 34px; }
+.wa { margin-top: 10px; background: linear-gradient(135deg, rgba(37,211,102,.13), transparent 60%), var(--surface); }
+.wa-ic { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #25d366; color: #fff; }
+.wa-btn { background: #25d366; border-color: #25d366; color: #05200f; font-weight: 800; }
+.wa-btn svg { flex: none; }
+@media (max-width: 560px) { .wa-ic { width: 48px; height: 48px; } .wa-ic svg { width: 26px; height: 26px; } }
