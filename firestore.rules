@@ -17,6 +17,17 @@ service cloud.firestore {
         && request.resource.data.t is string && request.resource.data.t.size() <= 12
         && request.resource.data.f is string && request.resource.data.usd is number;
     }
+    // Suscripción al resumen diario por email. La lee solo la cuenta bot que manda los emails
+    // (verificada, con el email de Coco + "bot").
+    match /suscripciones/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && request.auth.token.email == "damianborello90+bot@gmail.com"
+        && request.auth.token.email_verified == true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'on', 'mia', 'tickers', 'ts'])
+        && request.resource.data.email is string && request.resource.data.on is bool
+        && request.resource.data.tickers is list && request.resource.data.tickers.size() <= 60;
+    }
     // Todo lo demás, cerrado.
     match /{document=**} {
       allow read, write: if false;

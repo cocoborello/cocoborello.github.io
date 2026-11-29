@@ -108,17 +108,20 @@ async function start() {
   $("outBtn").onclick = () => { sessionStorageSafe.del("cc.unlocked"); A.signOut(auth); };
 
   // ---------- sesión ----------
-  let unsub = null, unsubD = null, current = null;
+  let unsub = null, unsubD = null, unsubS = null, current = null;
   A.onAuthStateChanged(auth, (u) => {
     current = u;
     if (unsub) { unsub(); unsub = null; }
     if (unsubD) { unsubD(); unsubD = null; }
+    if (unsubS) { unsubS(); unsubS = null; }
     $("miaAuth").hidden = !!u;
     $("miaApp").hidden = !u;
     if (!u) {
       window.__auth = null;
       window.__setMia && window.__setMia([]);
       window.__setDiv && window.__setDiv([]);
+      window.__userEmail = null;
+      window.__setSub && window.__setSub(undefined);
       hideLock();
       return;
     }
@@ -130,6 +133,7 @@ async function start() {
       put: (id, o) => F.setDoc(F.doc(col, id), o),
       del: (id) => F.deleteDoc(F.doc(col, id)),
       putDiv: (id, o) => F.setDoc(F.doc(colD, id), o),
+      saveSub: (o) => F.setDoc(F.doc(db, "suscripciones", u.uid), o),
       delDiv: (id) => F.deleteDoc(F.doc(colD, id)),
     };
     const tm = setTimeout(() => { $("mMsg").textContent = "Tarda en cargar tu cartera… revisá tu conexión."; }, 10000);
@@ -138,6 +142,8 @@ async function start() {
       window.__setMia && window.__setMia(s.docs.map((d) => ({ id: d.id, data: d.data() })));
     }, (e) => { clearTimeout(tm); $("mMsg").textContent = "No se pudo leer tu cartera: " + (e.code || e.message); });
     // dividendos cobrados (importados del broker). Si las reglas viejas no lo permiten, se ignora sin romper nada.
+    window.__userEmail = u.email || null;
+    unsubS = F.onSnapshot(F.doc(db, "suscripciones", u.uid), (d) => { window.__setSub && window.__setSub(d.exists() ? d.data() : null); }, () => { window.__setSub && window.__setSub(null); });
     unsubD = F.onSnapshot(colD, (s) => { window.__setDiv && window.__setDiv(s.docs.map((d) => ({ id: d.id, data: d.data() }))); }, () => {});
     bioUI();
     maybeLock();

@@ -31,7 +31,8 @@
       <img src="logo-256.png" alt="" width="40" height="40">
       <div><b>Coco Borello</b><span>Cartera WhatsApp</span></div>
     </div>
-    <a class="yt-mini" href="https://www.youtube.com/@cocoborello?sub_confirmation=1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>Suscribite</a>
+    <div class="top-act"><button class="help-btn" id="helpOpen" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 18h.01"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Ayuda</span></button>
+    <a class="yt-mini" href="https://www.youtube.com/@cocoborello?sub_confirmation=1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>Suscribite</a></div>
   </div>
   <div class="wrap">
     <nav class="tabs" role="tablist" aria-label="Secciones">
@@ -229,12 +230,24 @@
         <p class="sub" id="nUpd">Cargando…</p>
       </div>
     </div>
+    <section class="card mailcard" id="mailCard">
+      <div class="mail-h"><span class="mail-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg></span>
+        <div><h2>El resumen del día, en tu email</h2><p class="sub">Cada día hábil a la noche: lo que pasó en el mercado, explicado por IA en pocas líneas, y la noticia más importante de cada activo de tu cartera y de la Cartera Coco.</p></div></div>
+      <div id="mailOff"><button class="btn primary" id="mailLogin" type="button">Entrar para suscribirme</button><p class="note">Necesitás tu cuenta de Mi cartera (Google o email). Es gratis y te das de baja cuando quieras.</p></div>
+      <div id="mailOn" hidden>
+        <label class="chk sw"><input type="checkbox" id="mailSw"> <span>Recibir el resumen diario en <b id="mailAddr"></b></span></label>
+        <label class="chk sw"><input type="checkbox" id="mailMia" checked> <span>Incluir las noticias de los activos de mi cartera</span></label>
+        <div class="msg" id="mailMsg" aria-live="polite"></div>
+        <p class="note">Llega de lunes a viernes alrededor de las 20 h (hora argentina). Para darte de baja, destildá la primera opción. Solo guardamos tu email y la lista de tickers de tu cartera, sin montos.</p>
+      </div>
+    </section>
     <div class="filt" role="group" aria-label="Filtrar noticias">
       <button type="button" data-f="todas" aria-pressed="true">Todas</button>
       <button type="button" data-f="coco" aria-pressed="false">Cartera Coco</button>
       <button type="button" data-f="mia" aria-pressed="false">Mi cartera</button>
       <button type="button" data-f="mercado" aria-pressed="false">Mercado</button>
     </div>
+    <section class="card" id="resBox" hidden><div class="card-h"><h2>Resumen del día</h2><span class="tag">IA</span></div><div id="resBody"></div></section>
     <section class="card" id="nCocoBox"><div class="card-h"><h2>De la cartera de Coco</h2></div><div class="news" id="nCoco"></div></section>
     <section class="card" id="nMiaBox"><div class="card-h"><h2>De mi cartera</h2></div><div class="news" id="nMia"></div></section>
     <section class="card" id="nMerBox"><div class="card-h"><h2>Mercado</h2></div><div class="news" id="nMer"></div></section>
@@ -253,10 +266,30 @@
   </section>
 </div>
 
+<dialog id="help" aria-labelledby="helpT">
+  <form id="helpForm" novalidate>
+    <div class="dlg-h"><h2 id="helpT">Ayuda y soporte</h2><button class="x" type="button" id="helpClose" aria-label="Cerrar">×</button></div>
+    <p class="sub">¿Algo no anda, ves un número raro o tenés una idea? Contanos y le llega directo a Coco.</p>
+    <fieldset class="seg tipo"><legend class="vh">Tipo de consulta</legend>
+      <label><input type="radio" name="tipo" value="Falla / bug" checked> Falla</label>
+      <label><input type="radio" name="tipo" value="Reclamo"> Reclamo</label>
+      <label><input type="radio" name="tipo" value="Sugerencia"> Sugerencia</label>
+      <label><input type="radio" name="tipo" value="Otro"> Otro</label>
+    </fieldset>
+    <label class="fl">¿Qué pasó?<textarea id="hMsg" required minlength="10" maxlength="3000" placeholder="Ej.: al importar el archivo de Balanz me aparece AAPL dos veces. Contanos qué hiciste, qué esperabas y qué viste."></textarea></label>
+    <label class="fl">Tu email para responderte<input id="hMail" type="email" autocomplete="email" placeholder="tu@email.com"></label>
+    <label class="chk"><input type="checkbox" id="hTech" checked> Adjuntar datos técnicos (navegador, pantalla, solapa y versión de la app). No incluye tu cartera.</label>
+    <input type="text" name="_honey" id="hHoney" tabindex="-1" autocomplete="off" class="vh" aria-hidden="true">
+    <div class="msg" id="hRes" aria-live="polite"></div>
+    <div class="row-btns"><button class="btn primary" id="hSend" type="submit">Enviar</button><button class="btn ghost" type="button" id="helpCancel">Cancelar</button></div>
+    <p class="fine">Se envía con FormSubmit al email de Coco. Ver la <a href="privacidad.html">política de privacidad</a>.</p>
+  </form>
+</dialog>
+
 <div id="lock" hidden><div class="lockin"><img src="logo-256.png" alt="" width="96" height="96"><h2>Cartera Coco</h2><p class="sub" id="lockTxt">Desbloqueá con tu huella o la cara para ver tu cartera.</p><button class="btn primary" id="lockGo" type="button">Desbloquear</button><button class="btn link" id="lockOut" type="button">Entrar con mi contraseña</button></div></div>
 
 <footer class="foot"><div class="wrap">
-  <p>Es el registro de las operaciones de Coco para compartir con amigos, no una recomendación de compra o venta. Rendimientos pasados no garantizan resultados futuros. <a href="privacidad.html">Privacidad</a>.</p>
+  <p>Es el registro de las operaciones de Coco para compartir con amigos, no una recomendación de compra o venta. Rendimientos pasados no garantizan resultados futuros. <a href="privacidad.html">Privacidad</a> · <a href="#" id="helpFoot">Ayuda y soporte</a>.</p>
   <details class="foot-more"><summary>Cómo se calcula y cuándo se actualiza</summary>
     <p><b>Cuándo se actualiza:</b> de lunes a viernes después del cierre de Wall Street. Antes de esa hora ves los precios del cierre anterior. Las compras y ventas de Coco y las noticias se suman a las 19 h.</p>
     <p><b>Cómo se calcula:</b> rendimiento ponderado en el tiempo (como los fondos), con precios de cierre en EE. UU. en dólares, sin comisiones. Con "Con dividendos" se suman los dividendos brutos cobrados (fecha ex-dividendo, Yahoo Finance), también al S&amp;P 500; con "Solo precio", no. El S&amp;P 500 se mide con la misma plata entrando y saliendo en las mismas fechas. Tasa libre de riesgo para Sharpe y alfa: 4 % anual. Precios: Yahoo Finance. Noticias: <a href="https://bigdata.com">Bigdata.com</a> y comunicados de las empresas.</p>
@@ -268,6 +301,7 @@
 <script type="module" src="app.js"></script>
 <script type="module" src="auth.js"></script>
 <script type="module" src="importar.js"></script>
+<script type="module" src="soporte.js"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

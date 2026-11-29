@@ -671,7 +671,7 @@ async function shareImage(label, A) {
 }
 
 // ======================= ESTADO Y DATOS =======================
-let D = null, PR = null, PRS = null, NEWS = null, MIA = [], SNAP = {};
+let D = null, PR = null, PRS = null, NEWS = null, RES = null, MIA = [], SNAP = {};
 function allSeries() { const s = Object.assign({}, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return s; }
 function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY && D.actualizado].filter(Boolean).sort().pop() || today(); }
 function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || ""; }
@@ -804,6 +804,7 @@ function renderMia() {
   });
   const pl = $("dMia").querySelector('[data-k="pos"]'); if (pl) pl.id = "mAb";
   renderVsCoco(A);
+  if (window.__auth && window.__auth.uid) syncSubTickers();
 }
 
 // ---------- Mi cartera vs Cartera Coco (mismo período) ----------
@@ -907,6 +908,12 @@ function newsFor(ts) {
   return [...new Set(ts)].flatMap((t) => (NEWS.tickers[t] || []).map((n) => ({ ...n, t }))).filter((n) => { const k = n.ti + "|" + n.f; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => (a.f < b.f ? 1 : -1)).slice(0, 30);
 }
 function renderNews() {
+  renderMail();
+  const rb = $("resBox");
+  if (rb) {
+    rb.hidden = !(RES && RES.resumen && RES.resumen.length);
+    if (!rb.hidden) $("resBody").innerHTML = `<p class="sub">${esc(fd(RES.fecha))}${RES.titulo ? " · <b>" + esc(RES.titulo) + "</b>" : ""}</p>` + RES.resumen.map((p) => `<p class="res-p">${esc(p)}</p>`).join("") + (RES.claves && RES.claves.length ? `<ul class="res-k">${RES.claves.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : "") + `<p class="note">Resumen escrito por IA a partir de las noticias del día. Puede tener errores: no es una recomendación.</p>`;
+  }
   $("nUpd").innerHTML = NEWS ? `<span class="chip live">Actualizado ${fd(NEWS.actualizado)}</span> Lo último de cada empresa, resumido en español` : "Las noticias se renuevan cada día hábil a las 19 h.";
   const tc = D ? (D.entradas || []).filter((e) => e.pv == null).map((e) => e.t) : [], tm = MIA.filter((m) => m.pv == null).map((m) => m.t);
   $("nCoco").innerHTML = newsHTML(newsFor(tc), tc.length ? "Sin noticias nuevas de estas empresas." : "Las noticias aparecen cuando Coco tenga posiciones abiertas (desde el 1/12).");
@@ -915,6 +922,36 @@ function renderNews() {
   $("nCocoBox").hidden = !(FILT === "todas" || FILT === "coco"); $("nMiaBox").hidden = !(FILT === "todas" || FILT === "mia"); $("nMerBox").hidden = !(FILT === "todas" || FILT === "mercado");
 }
 document.querySelectorAll(".filt button").forEach((b) => (b.onclick = () => { FILT = b.dataset.f; document.querySelectorAll(".filt button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); renderNews(); }));
+
+// ---------- resumen diario por email ----------
+let SUB; // undefined: sin sesión · null: sin suscripción · objeto: suscripción guardada
+const miaTickers = () => [...new Set(MIA.filter((m) => m.pv == null).map((m) => m.t))].sort();
+function renderMail() {
+  const logged = !!(window.__auth && window.__auth.uid);
+  $("mailOff").hidden = logged; $("mailOn").hidden = !logged;
+  if (!logged) return;
+  $("mailAddr").textContent = window.__userEmail || "tu email";
+  $("mailSw").checked = !!(SUB && SUB.on);
+  $("mailMia").checked = SUB ? SUB.mia !== false : true;
+  $("mailMia").disabled = !$("mailSw").checked;
+}
+async function saveSub(msg) {
+  const Au = window.__auth; if (!Au || !Au.saveSub) return;
+  if (!window.__userEmail) { $("mailMsg").textContent = "Tu cuenta no tiene email. Entrá con Google o con email y contraseña."; $("mailMsg").className = "msg err"; return; }
+  const on = $("mailSw").checked, mia = $("mailMia").checked;
+  const o = { email: window.__userEmail, on, mia, tickers: mia ? miaTickers().slice(0, 60) : [], ts: today() };
+  try {
+    await Au.saveSub(o); SUB = o;
+    if (msg !== "") { $("mailMsg").textContent = msg || (on ? "Listo: te mandamos el resumen cada día hábil a la noche." : "Listo: ya no te vamos a mandar el resumen."); $("mailMsg").className = "msg ok"; }
+    track(on ? "email-alta" : "email-baja");
+  } catch (e) { $("mailMsg").textContent = "No se pudo guardar: " + (e.code || e.message) + ". Avisale a Coco desde Ayuda."; $("mailMsg").className = "msg err"; }
+}
+function syncSubTickers() { if (SUB && SUB.on && SUB.mia !== false && JSON.stringify(miaTickers().slice(0, 60)) !== JSON.stringify(SUB.tickers || [])) saveSub(""); }
+window.__setSub = (d) => { SUB = d; renderMail(); if (d) syncSubTickers(); };
+$("mailSw").onchange = async () => { $("mailMia").disabled = !$("mailSw").checked; await saveSub(); renderMail(); };
+$("mailMia").onchange = () => saveSub("Listo, guardado.");
+$("mailLogin").onclick = () => show("mia");
+window.__track = (n) => track(n);
 
 // ---------- solapas ----------
 const TABS = ["coco", "mia", "news"];
@@ -935,7 +972,8 @@ const getJSON = (f) => fetch(f + "?v=" + Date.now(), { cache: "no-store" }).then
 function load(btn) {
   if (btn) { btn.disabled = true; $("refMsg").textContent = "Buscando los últimos precios…"; }
   const prev = hoyMia();
-  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json")]).then(([c, p, n, dv]) => {
+  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json")]).then(([c, p, n, dv, rs]) => {
+    if (rs.status === "fulfilled") RES = rs.value;
     if (dv.status === "fulfilled" && dv.value && dv.value.div) setDivs(dv.value.div);
     if (c.status === "fulfilled") D = c.value; else if (!D) $("upd").textContent = "No se pudieron cargar los datos. Probá de nuevo.";
     if (p.status === "fulfilled" && p.value && p.value.fechas) {
