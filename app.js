@@ -926,7 +926,11 @@ document.querySelectorAll(".filt button").forEach((b) => (b.onclick = () => { FI
 // ---------- resumen diario por email ----------
 let SUB; // undefined: sin sesión · null: sin suscripción · objeto: suscripción guardada
 const miaTickers = () => [...new Set(MIA.filter((m) => m.pv == null).map((m) => m.t))].sort();
+// Envío por email en pausa hasta configurar la cuenta bot y Gmail (ver scripts/emails.py). Poner en true para activarlo.
+const MAIL_ON = false;
 function renderMail() {
+  $("mailSoon").hidden = MAIL_ON;
+  if (!MAIL_ON) { $("mailOff").hidden = true; $("mailOn").hidden = true; return; }
   const logged = !!(window.__auth && window.__auth.uid);
   $("mailOff").hidden = logged; $("mailOn").hidden = !logged;
   if (!logged) return;
@@ -946,7 +950,7 @@ async function saveSub(msg) {
     track(on ? "email-alta" : "email-baja");
   } catch (e) { $("mailMsg").textContent = "No se pudo guardar: " + (e.code || e.message) + ". Avisale a Coco desde Ayuda."; $("mailMsg").className = "msg err"; }
 }
-function syncSubTickers() { if (SUB && SUB.on && SUB.mia !== false && JSON.stringify(miaTickers().slice(0, 60)) !== JSON.stringify(SUB.tickers || [])) saveSub(""); }
+function syncSubTickers() { if (MAIL_ON && SUB && SUB.on && SUB.mia !== false && JSON.stringify(miaTickers().slice(0, 60)) !== JSON.stringify(SUB.tickers || [])) saveSub(""); }
 window.__setSub = (d) => { SUB = d; renderMail(); if (d) syncSubTickers(); };
 $("mailSw").onchange = async () => { $("mailMia").disabled = !$("mailSw").checked; await saveSub(); renderMail(); };
 $("mailMia").onchange = () => saveSub("Listo, guardado.");
