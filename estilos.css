@@ -549,3 +549,13 @@ body.noscroll { overflow: hidden; }
 @media (max-width: 420px) { .brand span { display: none; } }
 .gq-ars { display: block; font-size: 12px; font-weight: 500; color: var(--mut); margin-top: 2px; }
 .gtec.fs .gq-ars { display: none; }
+
+/* ---------- precio en vivo ---------- */
+.live { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; padding: 1px 8px; border-radius: 999px; background: var(--pos-soft); color: var(--pos); font-weight: 700; font-size: 11.5px; }
+.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--pos); animation: livep 1.4s ease-in-out infinite; }
+@keyframes livep { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+#gPx { border-radius: 6px; padding: 0 2px; margin: 0 -2px; }
+.tick-up { animation: tup .7s ease-out; } .tick-dn { animation: tdn .7s ease-out; }
+@keyframes tup { from { background: rgba(46,229,157,.35); } to { background: transparent; } }
+@keyframes tdn { from { background: rgba(255,107,129,.35); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .live i, .tick-up, .tick-dn { animation: none; } }

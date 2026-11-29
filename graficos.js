@@ -175,6 +175,7 @@ function tema() {
 // ---------- armado del gráfico ----------
 let chart = null, ro = null;
 async function dibujar() {
+  cortarVivo();
   const box = $("tvChart"), msg = $("gMsg");
   if (!st.t) return;
   const k = tipo(st.t);
@@ -391,9 +392,63 @@ async function dibujar() {
       (LG.length ? `<span class="lg-i">${LG.map((x) => { const v = x.a[i]; if (v == null) return ""; if (x.cmp) { const b = x.a.slice(i0).find((y) => y != null); return `<span style="color:${x.col}">${esc(x.lab)} ${b ? pc(v / b - 1) : nf(v)}</span>`; } return `<span style="color:${x.col}">${esc(x.lab)} ${nf(v, x.d != null ? x.d : dd)}</span>`; }).join(" ")}</span>` : "");
   };
   show(n - 1);
-  chart.subscribeCrosshairMove((p) => { if (!p || !p.time) return show(n - 1); show(time.indexOf(fmtTime(p.time))); });
+  let mirando = false;
+  chart.subscribeCrosshairMove((p) => { if (!p || !p.time) { mirando = false; return show(time.length - 1); } mirando = true; show(time.indexOf(fmtTime(p.time))); });
+  vivo(raw, d, velasS, () => { if (!mirando) show(time.length - 1); });
   analisis(d, raw);
 }
+
+// ---------- precio en vivo (criptos, por WebSocket de Binance, sin clave) ----------
+let ws = null, wsRe = null, wsTh = null;
+function cortarVivo() {
+  if (ws) { const s = ws; ws = null; s.onclose = null; try { s.close(); } catch (e) { /* ya cerrado */ } }
+  clearTimeout(wsRe); clearTimeout(wsTh); wsRe = wsTh = null;
+  const b = $("gLive"); if (b) b.hidden = true;
+}
+function vivo(raw, d, serie, refrescarLeyenda) {
+  const m = /^Binance \((\w+)\)/.exec(raw.fuente || ""); if (!m || !("WebSocket" in window)) return;
+  const sym = m[1].toLowerCase(), hosts = ["wss://data-stream.binance.vision/ws/", "wss://stream.binance.com:9443/ws/"], dec = raw.c[raw.c.length - 1] < 1 ? 6 : 2;
+  let intento = 0, ultimo = 0, pend = null, prev = raw.c[raw.c.length - 1];
+  const aplicar = (k) => {
+    if ($("p-graf").hidden || document.hidden) { cortarVivo(); return; }
+    const dia = new Date(k.t).toISOString().slice(0, 10), o = +k.o, h = +k.h, l = +k.l, c = +k.c, v = +k.v;
+    const n = raw.t.length;
+    if (raw.t[n - 1] === dia) { raw.o[n - 1] = o; raw.h[n - 1] = h; raw.l[n - 1] = l; raw.c[n - 1] = c; raw.v[n - 1] = v; }
+    else if (dia > raw.t[n - 1]) { raw.t.push(dia); raw.o.push(o); raw.h.push(h); raw.l.push(l); raw.c.push(c); raw.v.push(v); }
+    else return;
+    if (d !== raw) { const j = d.t.length - 1; d.h[j] = Math.max(d.h[j], h); d.l[j] = Math.min(d.l[j], l); d.c[j] = c; }
+    const j = d.t.length - 1, tt = d.t[j];
+    try {
+      if (st.tipoG === "linea" || st.tipoG === "area") serie.update({ time: tt, value: d.c[j] });
+      else if (st.tipoG === "ha") { const H = I.heikinAshi(d.o.slice(-300), d.h.slice(-300), d.l.slice(-300), d.c.slice(-300)), q = H.c.length - 1; serie.update({ time: tt, open: H.o[q], high: H.h[q], low: H.l[q], close: H.c[q] }); }
+      else serie.update({ time: tt, open: d.o[j], high: d.h[j], low: d.l[j], close: d.c[j] });
+    } catch (e) { /* la vela nueva se ve al volver a abrir */ }
+    // cabecera: precio y variación contra el cierre de ayer
+    const N = raw.c.length, ch = raw.c[N - 1] / raw.c[N - 2] - 1, px = $("gPx"), chs = $("gCh");
+    if (px) {
+      px.textContent = M(c, dec);
+      if (c !== prev) { px.classList.remove("tick-up", "tick-dn"); void px.offsetWidth; px.classList.add(c > prev ? "tick-up" : "tick-dn"); }
+      chs.textContent = pc(ch); chs.className = ch >= 0 ? "pos" : "neg";
+      if (fs) cabeceraFs();
+    }
+    prev = c;
+    refrescarLeyenda();
+  };
+  const abrirWS = () => {
+    const s = new WebSocket(hosts[intento % hosts.length] + sym + "@kline_1d"); ws = s;
+    s.onopen = () => { intento = 0; const b = $("gLive"); if (b) b.hidden = false; };
+    s.onmessage = (ev) => {
+      let k; try { k = JSON.parse(ev.data).k; } catch (e) { return; } if (!k) return;
+      pend = k; const ahora = Date.now();
+      if (ahora - ultimo > 400) { ultimo = ahora; aplicar(k); }
+      else if (!wsTh) wsTh = setTimeout(() => { wsTh = null; ultimo = Date.now(); if (ws === s) aplicar(pend); }, 400);
+    };
+    s.onclose = () => { if (ws !== s) return; const b = $("gLive"); if (b) b.hidden = true; intento++; if (intento < 8) wsRe = setTimeout(abrirWS, Math.min(30000, 2000 * intento)); };
+  };
+  abrirWS();
+}
+// al volver a la app, retomar el vivo
+document.addEventListener("visibilitychange", () => { if (document.hidden) cortarVivo(); else if (listo && chart && !$("p-graf").hidden && tipo(st.t) === "cripto" && !st.tv) dibujar(); });
 
 // ---------- resumen técnico y rendimiento ----------
 function gauge(v) {
@@ -452,7 +507,7 @@ function cabecera(raw) {
   const nom = nombreDe(st.t);
   const dec = c < 1 ? 6 : 2;
   const pos = H > L ? ((c - L) / (H - L)) * 100 : 50;
-  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span> ${favBtn()}</div><div class="gq-p">${M(c, c < 1 ? 6 : 2)} <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>${window.PREF.enPesos() ? `<small class="gq-ars">al dólar MEP · el gráfico sigue en US$</small>` : ""}</div><div class="sub">${raw.fuente ? "Datos de " + esc(raw.fuente) + " · última vela " : "Cierre del "}${fd(raw.t[n - 1])}</div></div>
+  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span> ${favBtn()}</div><div class="gq-p"><span id="gPx">${M(c, c < 1 ? 6 : 2)}</span> <span id="gCh" class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>${window.PREF.enPesos() ? `<small class="gq-ars">al dólar MEP · el gráfico sigue en US$</small>` : ""}</div><div class="sub"><span class="live" id="gLive" hidden><i></i>En vivo</span>${raw.fuente ? "Datos de " + esc(raw.fuente) + " · última vela " : "Cierre del "}${fd(raw.t[n - 1])}</div></div>
     <div class="gq-r"><div class="lbl">Rango de 52 semanas</div><div class="r52"><span>${M(L, dec)}</span><div class="r52b"><i style="left:${pos.toFixed(1)}%"></i></div><span>${M(H, dec)}</span></div><div class="sub">${nf((c / H - 1) * 100, 1)}% del máximo · ${nf((c / L - 1) * 100, 1)}% sobre el mínimo</div></div></div>`;
   wireFav();
 }
