@@ -58,13 +58,23 @@ const CRIPTO = { BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", BNB: "BNB", XRP
   APT: "Aptos", ARB: "Arbitrum", OP: "Optimism", SUI: "Sui", PEPE: "Pepe", POL: "Polygon", BCH: "Bitcoin Cash", HBAR: "Hedera", FIL: "Filecoin",
   ICP: "Internet Computer", RENDER: "Render", INJ: "Injective", AAVE: "Aave", ETC: "Ethereum Classic", XMR: "Monero", ALGO: "Algorand", TAO: "Bittensor", WLD: "Worldcoin" };
 const esLocal = (t) => tickers().includes(t);
+// base ampliada (~1.100 acciones y ETF) publicada por GitHub en la rama "datos"
+const DATOS = "https://raw.githubusercontent.com/cocoborello/cartera-coco/datos/";
+let AMPLIA = { t: [], nombres: {} }, ampliaSet = new Set();
+async function cargarAmplia() {
+  try {
+    const r = await fetch(DATOS + "universo.json", { cache: "no-store" });
+    if (r.ok) { AMPLIA = await r.json(); ampliaSet = new Set(AMPLIA.t || []); }
+  } catch (e) { /* sin base ampliada: se usa TradingView */ }
+}
+const esAmplia = (t) => ampliaSet.has(t);
 function baseCripto(t) {
   const m = String(t).replace(/[-/ ]/g, "").match(/^([A-Z0-9]{2,10}?)(USDT|USDC|USD)?$/);
   if (!m) return null;
   return CRIPTO[m[1]] || m[2] ? m[1] : null;
 }
-const tipo = (t) => (esLocal(t) ? "local" : baseCripto(t) ? "cripto" : "tv");
-const nombreDe = (t) => (esLocal(t) && window.__mia ? window.__mia.nombre(t) : CRIPTO[baseCripto(t)] || "");
+const tipo = (t) => (esLocal(t) ? "local" : esAmplia(t) ? "amplia" : baseCripto(t) ? "cripto" : "tv");
+const nombreDe = (t) => (esLocal(t) && window.__mia ? window.__mia.nombre(t) : esAmplia(t) ? (AMPLIA.nombres || {})[t] || "" : CRIPTO[baseCripto(t)] || "");
 
 const cache = new Map();
 async function binance(base) {
@@ -91,7 +101,7 @@ async function velas(t) {
   let d;
   if (tipo(t) === "cripto") d = await binance(baseCripto(t));
   else {
-    const r = await fetch(`data/velas/${encodeURIComponent(t)}.json?v=${new Date().toISOString().slice(0, 10)}`);
+    const r = await fetch(tipo(t) === "amplia" ? `${DATOS}velas/${encodeURIComponent(t)}.json` : `data/velas/${encodeURIComponent(t)}.json?v=${new Date().toISOString().slice(0, 10)}`);
     if (!r.ok) throw new Error("sin velas");
     d = await r.json();
   }
@@ -377,13 +387,16 @@ function sub(k) {
 }
 function fundamental() {
   const k = tipo(st.t), box = $("gFund");
-  if (k === "local") { renderFundamental(box, st.t); return; }
+  if (k === "local" || k === "amplia") { renderFundamental(box, st.t, k === "amplia" ? DATOS : "data/", () => fundamentalTV(box)); return; }
   if (k === "cripto") {
     box.innerHTML = `<section class="card"><div class="card-h"><h2>${esc(nombreDe(st.t) || st.t)}</h2></div><p class="sub">Las criptomonedas no son empresas: no tienen ganancias, balances ni dividendos, así que no tienen análisis fundamental como una acción. Para analizarlas se usan el gráfico, el volumen y los datos de la red.</p></section><section class="card"><div id="gTvInfo" style="height:430px"></div></section>`;
     widgetTV($("gTvInfo"), "embed-widget-symbol-info.js", { symbol: tvSym(st.t), width: "100%" }, "430px");
     return;
   }
-  box.innerHTML = `<section class="card"><p class="sub">${esc(st.t)} no está en la base de la app, así que se muestran los datos de TradingView (perfil y estados contables).</p></section><section class="card"><div id="gTvProf" style="height:480px"></div></section><section class="card"><div id="gTvFin" style="height:860px"></div></section>`;
+  fundamentalTV(box);
+}
+function fundamentalTV(box) {
+  box.innerHTML = `<section class="card"><p class="sub">Para ${esc(st.t)} se muestran el perfil y los estados contables de TradingView.</p></section><section class="card"><div id="gTvProf" style="height:480px"></div></section><section class="card"><div id="gTvFin" style="height:860px"></div></section>`;
   widgetTV($("gTvProf"), "embed-widget-symbol-profile.js", { symbol: st.t, width: "100%", height: "100%" }, "480px");
   widgetTV($("gTvFin"), "embed-widget-financials.js", { symbol: st.t, displayMode: "regular", width: "100%", height: "100%", largeChartUrl: "" }, "860px");
 }
@@ -394,7 +407,9 @@ async function abrir() {
   if (!listo) {
     listo = true;
     const ts = tickers();
-    $("gList").innerHTML = ts.map((t) => `<option value="${esc(t)}">${esc(window.__mia.nombre(t))}</option>`).join("") + Object.entries(CRIPTO).map(([t, n]) => `<option value="${t}">${esc(n)} (cripto)</option>`).join("");
+    await cargarAmplia();
+    const extra = (AMPLIA.t || []).filter((t) => !ts.includes(t));
+    $("gList").innerHTML = ts.map((t) => `<option value="${esc(t)}">${esc(window.__mia.nombre(t))}</option>`).join("") + extra.map((t) => `<option value="${esc(t)}">${esc((AMPLIA.nombres || {})[t] || "")}</option>`).join("") + Object.entries(CRIPTO).map(([t, n]) => `<option value="${t}">${esc(n)} (cripto)</option>`).join("");
     $("gTick").addEventListener("change", (e) => elegir(e.target.value));
     $("gTick").addEventListener("keydown", (e) => { if (e.key === "Enter") elegir(e.target.value); });
     $("gGo").onclick = () => elegir($("gTick").value);

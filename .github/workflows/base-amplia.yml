@@ -1,0 +1,48 @@
+# Base ampliada de la solapa Gráficos (~1.100 acciones y ETF): velas diarias y fundamentales.
+# Se publica en la rama "datos" (se reemplaza entera cada vez, así no crece el historial).
+name: Base ampliada de gráficos
+
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"   # 19:30 hora argentina
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/universo_amplio.py
+
+permissions:
+  contents: write
+
+concurrency:
+  group: base-amplia
+  cancel-in-progress: false
+
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet yfinance pandas requests lxml
+      - name: Traer la rama datos (si existe)
+        run: |
+          git clone --depth 1 --branch datos "https://github.com/${{ github.repository }}.git" salida 2>/dev/null || mkdir -p salida
+          rm -rf salida/.git
+      - name: Armar la base ampliada
+        run: python scripts/universo_amplio.py salida 200
+      - name: Publicar en la rama datos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd salida
+          git init -q
+          git checkout -q -b datos
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Base ampliada $(date -u +%Y-%m-%d)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" datos

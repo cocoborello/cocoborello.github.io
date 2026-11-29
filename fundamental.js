@@ -128,18 +128,19 @@ function tabla(titulo, t, filas) {
 
 const cache = new Map();
 let descs = null;
-async function datos(t) {
+async function datos(t, base = "data/") {
   if (!cache.has(t)) {
-    const r = await fetch(`data/fund/${encodeURIComponent(t)}.json?v=${new Date().toISOString().slice(0, 10)}`);
+    const r = await fetch(`${base}fund/${encodeURIComponent(t)}.json${base === "data/" ? "?v=" + new Date().toISOString().slice(0, 10) : ""}`);
     cache.set(t, r.ok ? await r.json() : null);
   }
   if (descs === null) { try { const r = await fetch("data/descripciones.json"); descs = r.ok ? await r.json() : {}; } catch (e) { descs = {}; } }
   return cache.get(t);
 }
 
-export async function renderFundamental(box, t) {
+export async function renderFundamental(box, t, base = "data/", sinDatos = null) {
   box.innerHTML = `<div class="empty">Cargando los datos de ${esc(t)}…</div>`;
-  const f = await datos(t).catch(() => null);
+  const f = await datos(t, base).catch(() => null);
+  if (!f && sinDatos) { sinDatos(); return; }
   if (!f) { box.innerHTML = `<section class="card"><div class="empty">Todavía no hay datos fundamentales de ${esc(t)}. Se actualizan una vez por semana.</div></section>`; return; }
   const x = derivar(f);
   const desc = (descs && descs[t]) || null;

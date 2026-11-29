@@ -1,0 +1,148 @@
+"""Base ampliada para la solapa Gráficos: ~1.100 acciones y ETF de EE. UU.
+
+Arma, en la carpeta que se le pasa (rama "datos" del repo):
+  universo.json         {"actualizado", "t": [...], "nombres": {T: nombre}}
+  velas/<T>.json        velas diarias desde 2020 (mismo formato que data/velas)
+  fund/<T>.json         fundamentales (mismo formato que data/fund), ~200 por día, los más viejos primero
+  fund-estado.json      {T: "YYYY-MM-DD"} de la última actualización de cada fundamental
+
+Uso: python scripts/universo_amplio.py <carpeta_salida> [cantidad_fundamentales]
+"""
+import io
+import json
+import math
+import os
+import sys
+import time
+
+import pandas as pd
+import requests
+import yfinance as yf
+
+sys.path.insert(0, os.path.dirname(__file__))
+from fundamentales import uno  # noqa: E402
+
+INICIO = "2020-01-02"
+UA = {"User-Agent": "Mozilla/5.0 (cartera-coco data bot)"}
+
+ADRS = """TSM ASML NVO AZN SAP SONY TM HMC NVS GSK SNY UL DEO BUD BP SHEL TTE RIO BHP VALE PBR ITUB BBD ABEV ERJ SID GGB
+CX AMX BABA JD PDD BIDU NIO XPEV LI BILI TCOM NTES BEKE YUMC ZTO TME VIPS IQ FUTU TAL EDU HTHT
+NU MELI SE SHOP SPOT GLOB STNE PAGS XP INTR DLO ARCO CAAP DESP CRESY IRS TEO EDN BBAR LOMA SUPV CEPU TGS PAM YPF GGAL BMA VIST
+INFY WIT HDB IBN RDY ING SAN BBVA DB UBS CS BCS LYG HSBC MUFG SMFG NMR ORAN VOD TEF E ENB SU CNQ CVE TRP CP CNI BAM BN
+RY TD BNS BMO CM MFC SLF NTR GOLD NEM AEM KGC WPM FNV PAAS AG HL CDE B SBSW GFI AU HMY CCJ UEC NXE DNN
+SQM ALB LAC MP ARM SNOW PLTR RKLB COIN HOOD SOFI AFRM UPST RIVN LCID SMCI MSTR MARA RIOT CLSK HUT BITF CIFR IREN WULF
+DKNG RBLX U PATH AI SOUN IONQ RGTI QBTS ASTS LUNR ACHR JOBY OKLO SMR NNE CEG VST TLN GEV
+NET CRWD ZS DDOG MDB OKTA TEAM HUBS ZM DOCU TWLO ROKU PINS SNAP LYFT DASH ABNB UBER CVNA CHWY ETSY W EBAY
+PYPL SQ XYZ TOST BILL FOUR GPN FI FIS INTU ADSK WDAY NOW PANW FTNT CHKP CYBR S TENB QLYS
+BYND OPEN CHPT PLUG FCEL BLNK RUN ENPH SEDG FSLR NOVA SPWR AMC GME BB NOK ERIC""".split()
+
+ETFS = """SPY VOO IVV VTI QQQ QQQM DIA IWM IJH IJR MDY VTV VUG SCHD VYM DGRO VIG NOBL RSP SPLG
+EEM VWO IEMG EFA VEA IEFA EWZ EWW EWJ EWG EWU FXI MCHI KWEB INDA EWT EWY ARGT
+XLK XLF XLE XLV XLY XLP XLI XLB XLU XLRE XLC SMH SOXX IGV SKYY HACK CIBR IBB XBI ITB XHB KRE KBE
+GLD IAU SLV GDX GDXJ SIL USO UNG DBC PDBC CPER URA URNM LIT TAN ICLN
+TLT IEF SHY BND AGG LQD HYG JNK TIP SGOV BIL EMB
+ARKK ARKW ARKG ARKF BITO IBIT FBTC GBTC ETHA ETHE
+TQQQ SQQQ SPXL SPXS SOXL SOXS UPRO SSO QLD UVXY VXX SVXY""".split()
+
+
+def wiki(url, col_sym, col_name):
+    try:
+        html = requests.get(url, headers=UA, timeout=30).text
+        for tb in pd.read_html(io.StringIO(html)):
+            cols = [str(c) for c in tb.columns]
+            if col_sym in cols:
+                nom = col_name if col_name in cols else None
+                return {str(r[col_sym]).strip().replace("-", "."): (str(r[nom]).strip() if nom else "") for _, r in tb.iterrows() if isinstance(r[col_sym], str)}
+    except Exception as e:  # noqa: BLE001
+        print("No se pudo leer", url, e)
+    return {}
+
+
+def escribir(ruta, obj):
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+
+
+def leer(ruta, defecto):
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defecto
+
+
+def main():
+    out = sys.argv[1]
+    n_fund = int(sys.argv[2]) if len(sys.argv) > 2 else 200
+    nombres = {}
+    nombres.update(wiki("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "Symbol", "Security"))
+    nombres.update(wiki("https://en.wikipedia.org/wiki/List_of_S%26P_400_companies", "Symbol", "Security"))
+    nombres.update(wiki("https://en.wikipedia.org/wiki/Nasdaq-100", "Ticker", "Company"))
+    base = json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", "precios.json"), encoding="utf-8"))
+    nombres.update({t: n for t, n in base.get("nombres", {}).items()})
+    for t in ADRS + ETFS:
+        nombres.setdefault(t, "")
+    universo = sorted({t.upper() for t in nombres if t and len(t) <= 8 and t.upper() == t.upper().strip()})
+    print(f"universo: {len(universo)} tickers")
+
+    # ---------- velas ----------
+    ok = []
+    for k in range(0, len(universo), 150):
+        lote = universo[k:k + 150]
+        try:
+            df = yf.download([t.replace(".", "-") for t in lote], start=INICIO, interval="1d", auto_adjust=False,
+                             group_by="ticker", threads=True, progress=False)
+        except Exception as e:  # noqa: BLE001
+            print("lote con error", k, e)
+            continue
+        for t in lote:
+            try:
+                x = df[t.replace(".", "-")].dropna(subset=["Open", "High", "Low", "Close"])
+            except KeyError:
+                continue
+            v = {"t": [], "o": [], "h": [], "l": [], "c": [], "v": []}
+            for d, r in x.iterrows():
+                if r["Close"] <= 0:
+                    continue
+                v["t"].append(d.strftime("%Y-%m-%d"))
+                for kk, col in (("o", "Open"), ("h", "High"), ("l", "Low"), ("c", "Close")):
+                    v[kk].append(round(float(r[col]), 4 if r["Close"] < 10 else 2))
+                vol = r.get("Volume")
+                v["v"].append(int(vol) if vol == vol and vol is not None else 0)
+            if len(v["t"]) > 20:
+                escribir(os.path.join(out, "velas", t + ".json"), v)
+                ok.append(t)
+        time.sleep(2)
+    print(f"velas: {len(ok)} de {len(universo)}")
+    if len(ok) < 100:
+        sys.exit("Muy pocas velas: no se publica nada")
+
+    # ---------- nombres que falten ----------
+    for t in ok:
+        if not nombres.get(t):
+            f = leer(os.path.join(out, "fund", t + ".json"), {})
+            nombres[t] = f.get("nombre", "")
+    escribir(os.path.join(out, "universo.json"), {"actualizado": time.strftime("%Y-%m-%d"), "t": ok, "nombres": {t: nombres.get(t, "") for t in ok}})
+
+    # ---------- fundamentales: los más viejos primero ----------
+    estado = leer(os.path.join(out, "fund-estado.json"), {})
+    pend = sorted([t for t in ok], key=lambda t: estado.get(t, "0000"))[:n_fund]
+    hechos = 0
+    for t in pend:
+        try:
+            d = uno(t)
+            if len(d) > 5:
+                escribir(os.path.join(out, "fund", t + ".json"), d)
+                estado[t] = time.strftime("%Y-%m-%d")
+                hechos += 1
+        except Exception as e:  # noqa: BLE001
+            print(f"{t}: {e}")
+            time.sleep(4)
+        time.sleep(1.0)
+    escribir(os.path.join(out, "fund-estado.json"), estado)
+    print(f"fundamentales: {hechos} actualizados hoy · {len(estado)} en total")
+
+
+if __name__ == "__main__":
+    main()
