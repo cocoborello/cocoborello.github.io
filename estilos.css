@@ -559,3 +559,9 @@ body.noscroll { overflow: hidden; }
 @keyframes tup { from { background: rgba(46,229,157,.35); } to { background: transparent; } }
 @keyframes tdn { from { background: rgba(255,107,129,.35); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .live i, .tick-up, .tick-dn { animation: none; } }
+.gquote { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gquote-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
+.gquote-h .live { margin-right: 0; }
+#gQuoteW { min-height: 70px; }
+#gQuoteW .tradingview-widget-container { width: 100%; }
+#gTf button { min-width: 34px; }

@@ -41,6 +41,11 @@ const COL = { a: "#f5b942", b: "#4c8dff", c: "#c084fc", d: "#f472b6", e: "#22d3e
 const MA_COL = { sma20: "#f5b942", sma50: "#4c8dff", sma200: "#c084fc", ema9: "#22d3ee", ema21: "#f472b6", ema50: "#60a5fa", ema200: "#e879f9" };
 const RANGOS = [["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260], ["Todo", 0]];
 const TF = { D: 1, S: 5, M: 21 };
+// velas de minutos y horas (solo criptos, desde Binance): segundos por vela
+const INTRA = { "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400 };
+const esIntra = (tf) => tf in INTRA;
+const TZ = () => -new Date().getTimezoneOffset() * 60; // las velas se muestran en hora local
+const fdt = (x) => { if (typeof x !== "number") return fd(x); const z = new Date(x * 1000); const p2 = (v) => String(v).padStart(2, "0"); return `${p2(z.getUTCDate())}/${p2(z.getUTCMonth() + 1)} ${p2(z.getUTCHours())}:${p2(z.getUTCMinutes())}`; };
 
 const st = {
   t: LS.get("graf.t") || "", tf: LS.get("graf.tf") || "D", rango: LS.get("graf.rango") || "1A",
@@ -53,10 +58,10 @@ const st = {
 let FAVS = []; try { FAVS = JSON.parse(LS.get("graf.favs") || "[]"); } catch (e) { FAVS = []; }
 const save = () => { LS.set("graf.t", st.t); LS.set("graf.tf", st.tf); LS.set("graf.rango", st.rango); LS.set("graf.ind", JSON.stringify([...st.ind])); ["prom", "ops", "fib", "ell"].forEach((k) => LS.set("graf." + k, st[k] ? "1" : "0")); LS.set("graf.vol", st.vol ? "1" : "0"); LS.set("graf.sub", st.sub); LS.set("graf.tipoG", st.tipoG); LS.set("graf.log", st.log ? "1" : "0"); LS.set("graf.sr", st.sr ? "1" : "0"); LS.set("graf.cmp", st.cmp); };
 // dibujos del usuario, guardados por activo en este navegador
-const dibKey = () => "graf.dib." + st.t;
+const dibKey = () => "graf.dib." + st.t + (esIntra(st.tf) ? "." + st.tf : "");
 const getDib = () => { try { return JSON.parse(LS.get(dibKey()) || "[]"); } catch (e) { return []; } };
 const setDib = (a) => LS.set(dibKey(), JSON.stringify(a));
-const fmtTime = (x) => (typeof x === "string" ? x : `${x.year}-${String(x.month).padStart(2, "0")}-${String(x.day).padStart(2, "0")}`);
+const fmtTime = (x) => (typeof x === "string" || typeof x === "number" ? x : `${x.year}-${String(x.month).padStart(2, "0")}-${String(x.day).padStart(2, "0")}`);
 
 // ---------- de dónde salen los datos de cada activo ----------
 // local: activos de la base de la app (velas propias, promedio de compra, Fibonacci y Elliott)
@@ -105,6 +110,25 @@ async function binance(base) {
   }
   throw new Error("sin datos de Binance");
 }
+const cacheI = new Map();
+async function binanceIntra(base, iv) {
+  const k = base + "|" + iv, c0 = cacheI.get(k);
+  if (c0 && Date.now() - c0.at < 60000) return c0.d;
+  const sym = base + "USDT";
+  for (const host of ["https://data-api.binance.vision", "https://api.binance.com"]) {
+    try {
+      const r = await fetch(`${host}/api/v3/klines?symbol=${sym}&interval=${iv}&limit=1000`);
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json();
+      if (j.length > 20) {
+        const f = (i) => j.map((x) => +x[i]), z = TZ();
+        const d = { t: j.map((x) => Math.floor(x[0] / 1000) + z), o: f(1), h: f(2), l: f(3), c: f(4), v: f(5), fuente: "Binance (" + sym + ")", iv };
+        cacheI.set(k, { at: Date.now(), d }); return d;
+      }
+    } catch (e) { /* probar el otro servidor */ }
+  }
+  throw new Error("sin velas intradiarias");
+}
 async function velas(t) {
   if (cache.has(t)) return cache.get(t);
   let d;
@@ -133,11 +157,27 @@ function widgetTV(box, archivo, cfg, alto) {
   sc.text = JSON.stringify({ ...cfg, locale: "es", colorTheme: oscuro() ? "dark" : "light", isTransparent: true });
   w.appendChild(sc); box.appendChild(w);
 }
+// precio en vivo de acciones y ETF: widget gratuito de TradingView (se recrea solo si cambia el activo o el tema)
+let quoteKey = "";
+function precioVivo(k) {
+  const box = $("gQuote"), ver = (k === "local" || k === "amplia") && !st.tv && st.sub === "tec";
+  box.hidden = !ver; if (!ver) return;
+  const sym = st.t.replace("-", "."), key = sym + "|" + oscuro();
+  if (key === quoteKey && $("gQuoteW").childElementCount) return;
+  quoteKey = key;
+  const w = $("gQuoteW"); w.innerHTML = "";
+  const c = document.createElement("div"); c.className = "tradingview-widget-container";
+  c.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
+  const sc = document.createElement("script");
+  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js"; sc.async = true; sc.type = "text/javascript";
+  sc.text = JSON.stringify({ symbol: sym, width: "100%", isTransparent: true, colorTheme: oscuro() ? "dark" : "light", locale: "es" });
+  c.appendChild(sc); w.appendChild(c);
+}
 function graficoTV() {
   if (chart) { chart.remove(); chart = null; }
   $("gchartBox").style.height = "";
   widgetTV($("tvChart"), "embed-widget-advanced-chart.js", {
-    autosize: true, symbol: tvSym(st.t), interval: { D: "D", S: "W", M: "M" }[st.tf], timezone: "America/Argentina/Buenos_Aires", theme: oscuro() ? "dark" : "light",
+    autosize: true, symbol: tvSym(st.t), interval: { "1m": "1", "5m": "5", "15m": "15", "1h": "60", "4h": "240", D: "D", S: "W", M: "M" }[st.tf] || "D", timezone: "America/Argentina/Buenos_Aires", theme: oscuro() ? "dark" : "light",
     style: "1", withdateranges: true, hide_side_toolbar: false, allow_symbol_change: true, details: false, calendar: false, save_image: true,
     studies: [...new Set([...st.ind].map((k) => TV_STUDIES[k]).filter(Boolean))], support_host: "https://www.tradingview.com",
   });
@@ -156,7 +196,8 @@ function agrupar(d, tf) {
   });
   return o;
 }
-const futuro = (desde, n, tf) => { const out = []; const x = new Date(desde + "T12:00:00Z"); while (out.length < n) { x.setUTCDate(x.getUTCDate() + (tf === "M" ? 30 : tf === "S" ? 7 : 1)); if (tf !== "D" || (x.getUTCDay() % 6 !== 0)) out.push(x.toISOString().slice(0, 10)); } return out; };
+const futuro = (desde, n, tf) => {
+  if (typeof desde === "number") return Array.from({ length: n }, (_, i) => desde + (i + 1) * (INTRA[tf] || 86400)); const out = []; const x = new Date(desde + "T12:00:00Z"); while (out.length < n) { x.setUTCDate(x.getUTCDate() + (tf === "M" ? 30 : tf === "S" ? 7 : 1)); if (tf !== "D" || (x.getUTCDay() % 6 !== 0)) out.push(x.toISOString().slice(0, 10)); } return out; };
 
 // compras y ventas propias y de Coco
 function operaciones(t) {
@@ -180,6 +221,7 @@ async function dibujar() {
   if (!st.t) return;
   const k = tipo(st.t);
   modo(k);
+  precioVivo(k);
   msg.textContent = "";
   if (k === "tv" || st.tv) { graficoTV(); return; }
   if (!window.LightweightCharts) return;
@@ -189,7 +231,15 @@ async function dibujar() {
     msg.textContent = `Todavía no hay gráfico de ${st.t}.`; box.innerHTML = ""; return;
   }
   if (box.querySelector(".tradingview-widget-container")) box.innerHTML = "";
-  const d = agrupar(raw, st.tf), n = d.t.length, LW = window.LightweightCharts, T = tema();
+  const intra = k === "cripto" && esIntra(st.tf);
+  let d;
+  if (intra) {
+    try { d = await binanceIntra(baseCripto(st.t), st.tf); } catch (e) { msg.textContent = "No se pudieron bajar las velas de minutos: se muestran las diarias."; d = null; }
+  }
+  if (!d) d = agrupar(raw, esIntra(st.tf) ? "D" : st.tf);
+  const nota = $("gNote"); if (!nota.dataset.base) nota.dataset.base = nota.textContent;
+  nota.textContent = d.iv ? `Velas de ${{ "1m": "1 minuto", "5m": "5 minutos", "15m": "15 minutos", "1h": "1 hora", "4h": "4 horas" }[d.iv]} de Binance, en el horario de tu celular. La última vela se mueve en vivo; los indicadores se recalculan al volver a abrir el gráfico. Fibonacci y Elliott son una ayuda para analizar, no una recomendación.` : nota.dataset.base;
+  const n = d.t.length, LW = window.LightweightCharts, T = tema();
   cabecera(raw);
   if (chart) { chart.remove(); chart = null; }
   chart = LW.createChart(box, {
@@ -197,7 +247,7 @@ async function dibujar() {
     layout: { background: { type: "solid", color: T.bg }, textColor: T.txt, fontFamily: "Inter, system-ui, sans-serif", fontSize: 11, panes: { separatorColor: T.line, separatorHoverColor: T.line, enableResize: true } },
     grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
     rightPriceScale: { borderColor: T.line },
-    timeScale: { borderColor: T.line, rightOffset: 8, timeVisible: false },
+    timeScale: { borderColor: T.line, rightOffset: 8, timeVisible: !!d.iv, secondsVisible: false },
     crosshair: { mode: 0 },
     localization: { locale: "es-AR", dateFormat: "dd/MM/yy" },
   });
@@ -218,10 +268,11 @@ async function dibujar() {
     velasS.setData(time.map((t, i) => ({ time: t, open: src.o[i], high: src.h[i], low: src.l[i], close: src.c[i] })));
   }
   // escala: % al comparar, logarítmica o normal
-  velasS.priceScale().applyOptions({ mode: st.cmp && st.cmp !== st.t ? 2 : st.log ? 1 : 0 });
+  velasS.priceScale().applyOptions({ mode: st.cmp && st.cmp !== st.t && !d.iv ? 2 : st.log ? 1 : 0 });
   const LG = []; // valores para la leyenda
+  let volS = null;
   if (st.vol) {
-    const v = chart.addSeries(LW.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }, 0);
+    const v = volS = chart.addSeries(LW.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }, 0);
     v.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     v.setData(time.map((t, i) => ({ time: t, value: d.v[i], color: d.c[i] >= d.o[i] ? "rgba(46,229,157,.35)" : "rgba(255,107,129,.35)" })));
   }
@@ -231,7 +282,8 @@ async function dibujar() {
   for (const k of ["sma20", "sma50", "sma200"]) if (st.ind.has(k)) { const a = I.sma(c, +k.slice(3)); line(pts(a), MA_COL[k], k === "sma200" ? 2 : 1.5, 0, { title: k.toUpperCase().replace("SMA", "SMA ") }); LG.push({ lab: k.toUpperCase().replace("SMA", "SMA "), a, col: MA_COL[k] }); }
   for (const k of ["ema9", "ema21", "ema50", "ema200"]) if (st.ind.has(k)) { const a = I.ema(c, +k.slice(3)); line(pts(a), MA_COL[k], 1.5, 0, { title: k.toUpperCase().replace("EMA", "EMA ") }); LG.push({ lab: k.toUpperCase().replace("EMA", "EMA "), a, col: MA_COL[k] }); }
   // comparar con otro activo (en %)
-  if (st.cmp && st.cmp !== st.t) {
+  if (st.cmp && st.cmp !== st.t && d.iv) $("gDrawMsg").textContent = "La comparación funciona con velas diarias, semanales o mensuales.";
+  else if (st.cmp && st.cmp !== st.t) {
     try {
       const cr = agrupar(await velas(st.cmp), st.tf), mp = new Map(cr.t.map((t, i) => [t, cr.c[i]]));
       line(time.map((t) => (mp.has(t) ? { time: t, value: mp.get(t) } : { time: t })), "#f5b942", 2, 0, { title: st.cmp, lastValueVisible: true });
@@ -276,12 +328,12 @@ async function dibujar() {
 
   // rango visible
   const [, bars] = RANGOS.find(([k]) => k === st.rango) || RANGOS[2];
-  const vis = bars ? Math.max(20, Math.round(bars / TF[st.tf])) : n;
+  const vis = d.iv ? Math.min(n, 160) : bars ? Math.max(20, Math.round(bars / TF[st.tf])) : n;
   const desde = Math.max(0, n - vis);
 
   // promedio de compra y operaciones
   const ops = operaciones(st.t), marks = [];
-  if (st.prom && !(st.cmp && st.cmp !== st.t) && (ops.promMio || ops.promCoco)) {
+  if (st.prom && !(st.cmp && st.cmp !== st.t && !d.iv) && (ops.promMio || ops.promCoco)) {
     // que la escala incluya siempre los promedios, aunque estén lejos del precio actual
     const ext = [ops.promMio, ops.promCoco].filter((x) => x);
     velasS.applyOptions({ autoscaleInfoProvider: (orig) => { const r = orig(); if (!r || !r.priceRange) return r; return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...ext) * 0.98, maxValue: Math.max(r.priceRange.maxValue, ...ext) * 1.02 } }; } });
@@ -290,7 +342,7 @@ async function dibujar() {
     if (ops.promMio) velasS.createPriceLine({ price: ops.promMio, color: "#4c8dff", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "Tu promedio" });
     if (ops.promCoco) velasS.createPriceLine({ price: ops.promCoco, color: "#f5b942", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "Prom. Coco" });
   }
-  const enBarra = (f) => { let k = time.findIndex((t) => t >= f); if (k < 0) return null; if (time[k] > f && k > 0 && st.tf !== "D") k--; return time[k]; };
+  const enBarra = (f) => { if (d.iv) return null; let k = time.findIndex((t) => t >= f); if (k < 0) return null; if (time[k] > f && k > 0 && st.tf !== "D") k--; return time[k]; };
   if (st.ops) {
     ops.mias.forEach((m) => { const t1 = enBarra(m.f); if (t1) marks.push({ time: t1, position: "belowBar", color: "#4c8dff", shape: "arrowUp", text: "C" }); if (m.pv != null) { const t2 = enBarra(m.fv); if (t2) marks.push({ time: t2, position: "aboveBar", color: "#ff6b81", shape: "arrowDown", text: "V" }); } });
     ops.coco.forEach((m) => { const t1 = enBarra(m.f); if (t1) marks.push({ time: t1, position: "belowBar", color: "#f5b942", shape: "arrowUp", text: "Coco" }); if (m.pv != null) { const t2 = enBarra(m.fv); if (t2) marks.push({ time: t2, position: "aboveBar", color: "#f5b942", shape: "arrowDown", text: "Coco V" }); } });
@@ -384,17 +436,17 @@ async function dibujar() {
   // leyenda con los valores de la vela bajo la cruz
   const leg = $("gLeg");
   const show = (i) => {
-    if (i == null || i < 0 || i >= n) i = n - 1;
+    if (i == null || i < 0 || i >= time.length) i = time.length - 1;
     const ch = i > 0 ? d.c[i] / d.c[i - 1] - 1 : null;
     const dd = d.c[n - 1] < 1 ? 6 : 2, i0 = Math.max(0, n - vis);
-    leg.innerHTML = `<b>${esc(st.t)}</b> <span class="lg-d">${fd(time[i])}</span> A <b>${nf(d.o[i], dd)}</b> M <b>${nf(d.h[i], dd)}</b> m <b>${nf(d.l[i], dd)}</b> C <b class="${ch >= 0 ? "pos" : "neg"}">${nf(d.c[i], dd)}</b> <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>` +
+    leg.innerHTML = `<b>${esc(st.t)}</b> <span class="lg-d">${fdt(time[i])}</span> A <b>${nf(d.o[i], dd)}</b> M <b>${nf(d.h[i], dd)}</b> m <b>${nf(d.l[i], dd)}</b> C <b class="${ch >= 0 ? "pos" : "neg"}">${nf(d.c[i], dd)}</b> <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>` +
       (st.prom && (ops.promMio || ops.promCoco) ? `<span class="lg-i">${ops.promMio ? `<span style="color:#4c8dff">Tu promedio ${nf(ops.promMio, dd)} (${pc(d.c[i] / ops.promMio - 1)})</span>` : ""}${ops.promCoco ? `<span style="color:#f5b942">Prom. Coco ${nf(ops.promCoco, dd)} (${pc(d.c[i] / ops.promCoco - 1)})</span>` : ""}</span>` : "") +
       (LG.length ? `<span class="lg-i">${LG.map((x) => { const v = x.a[i]; if (v == null) return ""; if (x.cmp) { const b = x.a.slice(i0).find((y) => y != null); return `<span style="color:${x.col}">${esc(x.lab)} ${b ? pc(v / b - 1) : nf(v)}</span>`; } return `<span style="color:${x.col}">${esc(x.lab)} ${nf(v, x.d != null ? x.d : dd)}</span>`; }).join(" ")}</span>` : "");
   };
   show(n - 1);
   let mirando = false;
   chart.subscribeCrosshairMove((p) => { if (!p || !p.time) { mirando = false; return show(time.length - 1); } mirando = true; show(time.indexOf(fmtTime(p.time))); });
-  vivo(raw, d, velasS, () => { if (!mirando) show(time.length - 1); });
+  vivo(raw, d, velasS, () => { if (!mirando) show(time.length - 1); }, volS);
   analisis(d, raw);
 }
 
@@ -405,24 +457,38 @@ function cortarVivo() {
   clearTimeout(wsRe); clearTimeout(wsTh); wsRe = wsTh = null;
   const b = $("gLive"); if (b) b.hidden = true;
 }
-function vivo(raw, d, serie, refrescarLeyenda) {
+function vivo(raw, d, serie, refrescarLeyenda, volS) {
   const m = /^Binance \((\w+)\)/.exec(raw.fuente || ""); if (!m || !("WebSocket" in window)) return;
   const sym = m[1].toLowerCase(), hosts = ["wss://data-stream.binance.vision/ws/", "wss://stream.binance.com:9443/ws/"], dec = raw.c[raw.c.length - 1] < 1 ? 6 : 2;
+  const iv = d.iv || "1d", z = TZ();
   let intento = 0, ultimo = 0, pend = null, prev = raw.c[raw.c.length - 1];
+  const barra = (o, h, l, c, v, key) => {
+    // actualiza o agrega la última vela del arreglo A
+    return (A) => {
+      const j = A.t.length - 1;
+      if (A.t[j] === key) { A.o[j] = o; A.h[j] = h; A.l[j] = l; A.c[j] = c; A.v[j] = v; return true; }
+      if (key > A.t[j]) { A.t.push(key); A.o.push(o); A.h.push(h); A.l.push(l); A.c.push(c); A.v.push(v); return true; }
+      return false;
+    };
+  };
   const aplicar = (k) => {
     if ($("p-graf").hidden || document.hidden) { cortarVivo(); return; }
-    const dia = new Date(k.t).toISOString().slice(0, 10), o = +k.o, h = +k.h, l = +k.l, c = +k.c, v = +k.v;
-    const n = raw.t.length;
-    if (raw.t[n - 1] === dia) { raw.o[n - 1] = o; raw.h[n - 1] = h; raw.l[n - 1] = l; raw.c[n - 1] = c; raw.v[n - 1] = v; }
-    else if (dia > raw.t[n - 1]) { raw.t.push(dia); raw.o.push(o); raw.h.push(h); raw.l.push(l); raw.c.push(c); raw.v.push(v); }
-    else return;
-    if (d !== raw) { const j = d.t.length - 1; d.h[j] = Math.max(d.h[j], h); d.l[j] = Math.min(d.l[j], l); d.c[j] = c; }
+    const o = +k.o, h = +k.h, l = +k.l, c = +k.c, v = +k.v;
+    if (d.iv) {
+      if (!barra(o, h, l, c, v, Math.floor(k.t / 1000) + z)(d)) return;
+      // la vela diaria (cabecera) toma el último precio
+      const N = raw.c.length; raw.c[N - 1] = c; raw.h[N - 1] = Math.max(raw.h[N - 1], c); raw.l[N - 1] = Math.min(raw.l[N - 1], c);
+    } else {
+      if (!barra(o, h, l, c, v, new Date(k.t).toISOString().slice(0, 10))(raw)) return;
+      if (d !== raw) { const j = d.t.length - 1; d.h[j] = Math.max(d.h[j], h); d.l[j] = Math.min(d.l[j], l); d.c[j] = c; }
+    }
     const j = d.t.length - 1, tt = d.t[j];
     try {
       if (st.tipoG === "linea" || st.tipoG === "area") serie.update({ time: tt, value: d.c[j] });
       else if (st.tipoG === "ha") { const H = I.heikinAshi(d.o.slice(-300), d.h.slice(-300), d.l.slice(-300), d.c.slice(-300)), q = H.c.length - 1; serie.update({ time: tt, open: H.o[q], high: H.h[q], low: H.l[q], close: H.c[q] }); }
       else serie.update({ time: tt, open: d.o[j], high: d.h[j], low: d.l[j], close: d.c[j] });
-    } catch (e) { /* la vela nueva se ve al volver a abrir */ }
+      if (volS && d.iv) volS.update({ time: tt, value: d.v[j], color: d.c[j] >= d.o[j] ? "rgba(46,229,157,.35)" : "rgba(255,107,129,.35)" });
+    } catch (e) { /* se ve al volver a abrir */ }
     // cabecera: precio y variación contra el cierre de ayer
     const N = raw.c.length, ch = raw.c[N - 1] / raw.c[N - 2] - 1, px = $("gPx"), chs = $("gCh");
     if (px) {
@@ -435,7 +501,7 @@ function vivo(raw, d, serie, refrescarLeyenda) {
     refrescarLeyenda();
   };
   const abrirWS = () => {
-    const s = new WebSocket(hosts[intento % hosts.length] + sym + "@kline_1d"); ws = s;
+    const s = new WebSocket(hosts[intento % hosts.length] + sym + "@kline_" + iv); ws = s;
     s.onopen = () => { intento = 0; const b = $("gLive"); if (b) b.hidden = false; };
     s.onmessage = (ev) => {
       let k; try { k = JSON.parse(ev.data).k; } catch (e) { return; } if (!k) return;
@@ -461,7 +527,7 @@ const etiq = (v) => (v <= -0.5 ? ["Fuertemente bajista", "neg"] : v <= -0.1 ? ["
 function analisis(d, raw) {
   const R = I.resumenTecnico(d.h, d.l, d.c), [lab, cl] = etiq(R.total);
   const cuenta = (x) => ({ a: x.filter((y) => y.s > 0).length, n: x.filter((y) => y.s === 0).length, b: x.filter((y) => y.s < 0).length });
-  const cm = cuenta(R.medias), co = cuenta(R.osc), tfN = { D: "diario", S: "semanal", M: "mensual" }[st.tf];
+  const cm = cuenta(R.medias), co = cuenta(R.osc), tfN = d.iv ? `de ${{ "1m": "1 minuto", "5m": "5 minutos", "15m": "15 minutos", "1h": "1 hora", "4h": "4 horas" }[d.iv]}` : { D: "diario", S: "semanal", M: "mensual" }[st.tf];
   const fila = (x) => `<tr><td>${esc(x.n)}</td><td class="n s">${nf(x.v, Math.abs(x.v) < 10 ? 2 : 1)}</td><td class="n ${x.s > 0 ? "pos" : x.s < 0 ? "neg" : ""}">${x.s > 0 ? "Alcista" : x.s < 0 ? "Bajista" : "Neutral"}</td></tr>`;
   $("gRes").innerHTML = `<div class="card-h"><h2>Resumen técnico</h2><span class="sub">gráfico ${tfN}</span></div>
     <div class="gres-top">${gauge(R.total)}<div><div class="mid ${cl}">${lab}</div><p class="sub">Lectura de ${R.medias.length + R.osc.length} indicadores del gráfico ${tfN}.</p></div></div>
@@ -493,6 +559,7 @@ function modo(k) {
   ["gRg", "gIndBtn", "gProm", "gOps", "gFibB", "gEllB", "gVol", "gSR", "gLog", "gCmpB", "gDraw", "gTipoL"].forEach((id) => { $(id).hidden = tv; });
   if (tv) { $("gCmpBox").hidden = true; $("gSRi").hidden = true; $("gDrawMsg").textContent = ""; }
   $("gAnal").hidden = tv || st.sub !== "tec";
+  segTf(); $("gRg").hidden = tv || esIntra(st.tf);
   $("gTvB").hidden = k === "tv"; $("gTvB").setAttribute("aria-pressed", String(!!st.tv));
   $("gProm").hidden = $("gOps").hidden = tv || k !== "local";
   $("gNote").hidden = tv; $("gNoteTv").hidden = !tv;
@@ -547,9 +614,19 @@ function elegir(t) {
   if (st.sub === "tec") dibujar(); else fundamental();
   if (window.__track) window.__track("grafico-" + t);
 }
+let segTfCripto = null;
+function segTf() {
+  const cr = tipo(st.t) === "cripto";
+  if (!cr && esIntra(st.tf)) { st.tf = "D"; save(); }
+  if (segTfCripto === cr && $("gTf").childElementCount) { $("gTf").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === st.tf))); return; }
+  segTfCripto = cr;
+  const items = (cr ? [["1m", "1m"], ["5m", "5m"], ["15m", "15m"], ["1h", "1h"], ["4h", "4h"]] : []).concat([["D", cr ? "D" : "Diario"], ["S", cr ? "S" : "Semanal"], ["M", cr ? "M" : "Mensual"]]);
+  $("gTf").innerHTML = items.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === st.tf}" title="${{ "1m": "Velas de 1 minuto", "5m": "Velas de 5 minutos", "15m": "Velas de 15 minutos", "1h": "Velas de 1 hora", "4h": "Velas de 4 horas", D: "Velas diarias", S: "Velas semanales", M: "Velas mensuales" }[k]}">${l}</button>`).join("");
+  $("gTf").querySelectorAll("button").forEach((b) => (b.onclick = () => { st.tf = b.dataset.v; save(); $("gTf").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); dibujar(); }));
+}
 function toolbar() {
   const seg = (id, items, cur, fn) => { $(id).innerHTML = items.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === cur}">${l}</button>`).join(""); $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { fn(b.dataset.v); $(id).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); })); };
-  seg("gTf", [["D", "Diario"], ["S", "Semanal"], ["M", "Mensual"]], st.tf, (v) => { st.tf = v; save(); dibujar(); });
+  segTf();
   seg("gRg", RANGOS.map(([k]) => [k, k]), st.rango, (v) => { st.rango = v; save(); dibujar(); });
   const tg = (id, k) => { const b = $(id); b.setAttribute("aria-pressed", String(st[k])); b.onclick = () => { st[k] = !st[k]; b.setAttribute("aria-pressed", String(st[k])); save(); dibujar(); }; };
   tg("gProm", "prom"); tg("gOps", "ops"); tg("gFibB", "fib"); tg("gEllB", "ell"); tg("gVol", "vol"); tg("gTvB", "tv"); tg("gSR", "sr"); tg("gLog", "log");
@@ -583,7 +660,7 @@ function cargarLib() {
 function sub(k) {
   st.sub = k; save();
   document.querySelectorAll("#gSub [data-gs]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gs === k)));
-  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund"; $("gAnal").hidden = k !== "tec";
+  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund"; $("gAnal").hidden = k !== "tec"; if (k !== "tec") $("gQuote").hidden = true;
   if (k === "tec") dibujar(); else fundamental();
 }
 function fundamental() {
