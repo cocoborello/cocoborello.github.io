@@ -1118,3 +1118,13 @@ div.mk { cursor: default; }
 .cart-res b { font: 800 22px/1.1 var(--f-num); } .cart-res span { font-size: 13px; color: var(--mut); font-weight: 600; }
 .cart-res i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
 .cart-nota { margin: 8px 0 0; }
+
+
+/* ---------- recorrido guiado ---------- */
+.tour { width: min(440px, calc(100vw - 24px)); text-align: center; }
+.tour h2 { font: 800 30px/1.05 var(--f-num); margin: 8px 0; } .tour p { color: var(--ink-2); margin: 0 0 14px; }
+.tour-ic { width: 72px; height: 72px; margin: 6px auto 4px; border-radius: 22px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.tour-ic svg { width: 38px; height: 38px; }
+.tour-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 14px; } .tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); } .tour-dots i.on { background: var(--accent); width: 22px; border-radius: 4px; }
+.tour .row-btns { justify-content: center; }
+.yt-menu { background: #d6002b !important; color: #fff !important; border-color: #d6002b !important; }

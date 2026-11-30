@@ -258,6 +258,8 @@ function riesgoCartera(G, R, w, fechas, volP, X) {
 // ---------- valuación al 31/12 ----------
 let MEP = null;
 async function mepSerie() { if (MEP) return MEP; try { const pr = window.PREF && window.PREF.serieP && window.PREF.serieP.mep; if (pr) MEP = await pr; else { const r = await fetch("data/mep.json"); MEP = r.ok ? await r.json() : []; } } catch (e) { MEP = []; } return MEP; }
+let CCLS = null;
+async function cclSerie() { if (CCLS) return CCLS; try { const pr = window.PREF && window.PREF.serieP && window.PREF.serieP.ccl; if (pr) CCLS = await pr; else { const r = await fetch("data/ccl.json"); CCLS = r.ok ? await r.json() : []; } } catch (e) { CCLS = []; } return CCLS; }
 function valuacion(el, A, X) {
   if (!el) return;
   if (!A.pond || !A.E.length) { el.innerHTML = ""; return; }
@@ -272,16 +274,29 @@ function valuacion(el, A, X) {
   const tot = filas.reduce((s, f) => s + (f.v || 0), 0);
   const fmtQ = (q) => (window.PREF && window.PREF.ocultar ? "••" : nfAR(Number(q), 0, 4));
   el.innerHTML = `<section class="card"><div class="card-h"><h2>Valuación al 31/12</h2>${anios.length > 1 ? `<div class="seg-p" role="group" aria-label="Año">${anios.slice(0, 4).map((a) => `<button type="button" data-va="${a}" aria-pressed="${a === y}">${a}</button>`).join("")}</div>` : `<span class="sub">${y}</span>`}</div>
-    <div class="vs2"><div><div class="lbl">Total en dólares</div><div class="mid">${X.usd(tot)}</div></div><div><div class="lbl">En pesos al dólar MEP</div><div class="mid" id="v31ars">…</div><div class="sub" id="v31mep"></div></div></div>
-    <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">Acciones</th><th class="n">Valor</th></tr></thead><tbody>
-    ${filas.map((f) => `<tr><td><b>${X.esc(f.t)}</b><span class="h">precio 31/12: ${f.p == null ? "—" : "US$ " + nf(f.p, 2)}</span></td><td class="n">${fmtQ(f.q)}</td><td class="n">${f.v == null ? "—" : X.usd(f.v)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="vs2"><div><div class="lbl">Total en dólares</div><div class="mid">${X.usd(tot)}</div></div><div><div class="lbl">En pesos para Bienes Personales</div><div class="mid" id="v31ars">…</div><div class="sub" id="v31mep"></div></div></div>
+    <div class="row-btns"><button type="button" class="btn sm" id="v31csv">Descargar para el contador (Excel/CSV)</button></div>
+    <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">CEDEAR</th><th class="n">Acciones EE. UU.</th><th class="n">Valor</th></tr></thead><tbody>
+    ${filas.map((f) => { const r = window.__ratioCedear ? window.__ratioCedear(f.t) : null; return `<tr><td><b>${X.esc(f.t)}</b><span class="h">precio 31/12: ${f.p == null ? "—" : "US$ " + nf(f.p, 2)}${r ? ` · ratio ${r}:1` : ""}</span></td><td class="n">${r ? fmtQ(Math.round(f.q * r)) : "—"}</td><td class="n">${fmtQ(f.q)}</td><td class="n">${f.v == null ? "—" : X.usd(f.v)}</td></tr>`; }).join("")}</tbody></table></div>
     <p class="note">Ayuda para la declaración de Bienes Personales: posiciones que tenías al cierre del ${X.fd(F)} valuadas al último precio en EE. UU. de ese año. Para CEDEARs, la valuación oficial es su cotización en pesos al 31/12, que puede diferir algo de esta estimación con el MEP. No es asesoramiento impositivo: consultalo con tu contador.</p></section>`;
   el.querySelectorAll("[data-va]").forEach((b) => (b.onclick = () => { LS.set("cc.val31", b.dataset.va); valuacion(el, A, X); }));
-  mepSerie().then((M) => {
-    const m = [...M].reverse().find((x) => x.fecha <= F), a = el.querySelector("#v31ars"); if (!a) return;
+  // Los CEDEAR se valúan a su cotización en pesos al 31/12, que equivale a su valor en dólares por el CCL de ese día
+  cclSerie().then((C) => {
+    const m = [...C].reverse().find((x) => x.fecha <= F), a = el.querySelector("#v31ars"); if (!a) return;
     if (!m) { a.textContent = "—"; return; }
     a.textContent = window.PREF && window.PREF.ocultar ? "$ ••••" : "$ " + nf(tot * m.venta, 0);
-    el.querySelector("#v31mep").textContent = `MEP del ${X.fd(m.fecha)}: $ ${nf(m.venta, 2)}`;
+    el.querySelector("#v31mep").textContent = `aprox. con el CCL del ${X.fd(m.fecha)}: $ ${nf(m.venta, 2)}`;
+    const b = el.querySelector("#v31csv");
+    if (b) b.onclick = () => {
+      const n2 = (x, d) => (x == null ? "" : Number(x).toFixed(d).replace(".", ","));
+      const L = [["Especie", "Cantidad de CEDEAR", "Ratio", "Acciones EE. UU. equivalentes", "Precio en EE. UU. al " + X.fd(F) + " (US$)", "Valor en US$", "CCL al " + X.fd(m.fecha), "Valor aprox. en $"]];
+      filas.forEach((f) => { const r = window.__ratioCedear ? window.__ratioCedear(f.t) : null; L.push([f.t, r ? Math.round(f.q * r) : "", r || "", n2(f.q, 4), n2(f.p, 2), n2(f.v, 2), n2(m.venta, 2), n2(f.v == null ? null : f.v * m.venta, 2)]); });
+      L.push(["Total", "", "", "", "", n2(tot, 2), n2(m.venta, 2), n2(tot * m.venta, 2)]);
+      L.push([]); L.push(["Valuación aproximada para Bienes Personales. Verificá con la constancia de saldos de tu broker al 31/12 (la cotización oficial de cada CEDEAR en pesos)."]);
+      const csv = "\ufeff" + L.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const a2 = document.createElement("a"); a2.href = url; a2.download = `bienes-personales-${y}.csv`; document.body.appendChild(a2); a2.click(); a2.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    };
   });
 }
 

@@ -207,6 +207,27 @@ function portada() {
   </section>`;
 }
 
+// ---------- recorrido guiado: la primera vez que alguien entra con su cuenta ----------
+function recorrido() {
+  const uid = (window.__auth && window.__auth.uid) || ""; if (!uid || LS.get("cc.tour." + uid)) return;
+  LS.set("cc.tour." + uid, "1");
+  const P = [
+    ["Tu cartera, en dólares y contra el S&P 500", "Importá el archivo de movimientos de tu broker (Balanz, Cocos, IOL, Bull Market) o cargá tus compras a mano. Ves tu saldo como en el broker y si le ganás al mercado.", "M4 16 9 11l4 3 7-7M15 7h5v5", "Importar ahora", () => accion("importar")],
+    ["Todo el mercado a mano", "Inicio te muestra el mercado de hoy, tus activos, tu lista de seguimiento y los dividendos que vas a cobrar. En Argentina tenés dólares, riesgo país, Merval y bonos.", "M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z", null, null],
+    ["Buscá cualquier cosa", "Con la lupa de arriba (o la tecla /) encontrás una acción, una cripto o lo que quieras hacer: importar, calcular cuánto comprar, crear una alerta…", "M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM16 16l4.5 4.5", null, null],
+  ];
+  let k = 0;
+  const dlg = document.createElement("dialog"); dlg.className = "gcfg tour"; dlg.setAttribute("aria-label", "Bienvenida");
+  const pintar = () => {
+    const [t, d, ic, acc] = P[k];
+    dlg.innerHTML = `<div class="gcfg-in"><div class="tour-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h2>${t}</h2><p>${d}</p><div class="tour-dots" aria-hidden="true">${P.map((_, i) => `<i class="${i === k ? "on" : ""}"></i>`).join("")}</div>
+      <div class="row-btns">${k < P.length - 1 ? `<button type="button" class="btn primary" data-t="sig">Siguiente</button>` : `<button type="button" class="btn primary" data-t="fin">Empezar</button>`}${acc ? `<button type="button" class="btn ghost" data-t="acc">${acc}</button>` : ""}<button type="button" class="btn link" data-t="fin">Saltear</button></div></div>`;
+    dlg.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { const a = b.dataset.t; if (a === "sig") { k++; pintar(); window.__vib && window.__vib(8); } else { dlg.close(); dlg.remove(); if (a === "acc") P[k][4](); } }));
+  };
+  document.body.appendChild(dlg); pintar(); dlg.showModal();
+}
+
 // ---------- armado ----------
 let armado = false;
 function render() {
@@ -220,6 +241,7 @@ function render() {
     <div class="ini-col">${accesos(d)}${pasos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
   cablear(box);
   armado = true;
+  if (d.logged) setTimeout(recorrido, 600);
 }
 function accion(k) {
   if (k === "cargar") ir("mia", "#addCard", "more");

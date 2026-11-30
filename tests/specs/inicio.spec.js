@@ -76,3 +76,16 @@ test("solapa Argentina: dólares, panel líder, bonos y gráficos", async ({ pag
   await expect(page.locator("#agDet svg")).toBeVisible();
   expect(errores).toEqual([]);
 });
+
+test("recorrido guiado: aparece la primera vez que entrás con tu cuenta", async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => { window.__auth = { uid: "nuevo", put: async () => {}, del: async () => {}, putDiv: async () => {}, delDiv: async () => {}, saveSub: async () => {} }; window.__setMia([]); window.__show("inicio"); });
+  const t = page.locator("dialog.tour");
+  await expect(t).toBeVisible();
+  await t.locator('[data-t="sig"]').click(); await t.locator('[data-t="sig"]').click();
+  await t.locator('[data-t="fin"]').first().click();
+  await expect(page.locator("dialog.tour")).toHaveCount(0);
+  await page.evaluate(() => window.__show("inicio"));
+  await page.waitForTimeout(900);
+  await expect(page.locator("dialog.tour")).toHaveCount(0); // no vuelve a aparecer
+});

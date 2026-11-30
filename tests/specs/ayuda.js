@@ -19,6 +19,7 @@ async function abrir(page, { ls = {}, hash = "" } = {}) {
 // Sesión simulada: lo que se "guarda en la nube" queda en memoria de la página.
 async function sesion(page) {
   await page.evaluate(() => {
+    try { localStorage.setItem("cc.tour.prueba", "1"); } catch (e) { /* nada */ } // el recorrido guiado tiene su propia prueba
     window.__nube = {};
     window.__auth = { uid: "prueba", put: async (id, o) => { window.__nube[id] = o; }, del: async (id) => { delete window.__nube[id]; }, putDiv: async () => {}, delDiv: async () => {}, saveSub: async () => {} };
     window.__setMia([]);
