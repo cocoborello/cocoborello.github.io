@@ -396,7 +396,7 @@ function idDe(e) {
   return `${e.t.replace(/[^A-Z0-9]/g, "")}-${e.f}-${h.toString(36)}`;
 }
 // Combina tu cartera actual con las operaciones del archivo.
-// Por cada activo, día y tipo (compra o venta) se queda con el total mayor: si el archivo repite operaciones que ya estaban
+// Por cada activo, día y tipo (compra o venta), lo que trae el archivo reemplaza lo guardado: si el archivo repite operaciones
 // (archivos que se pisan en fechas o el mismo archivo dos veces) no se duplican, y las ventas nuevas cierran compras viejas.
 function combinar(actual, nuevas) {
   const ops = [];
@@ -408,7 +408,8 @@ function combinar(actual, nuevas) {
   const agr = (L) => { const m = new Map(); L.forEach((o) => { if (o.sinQ) return; const k = `${o.side}|${o.t}|${o.f}`; const x = m.get(k) || { side: o.side, t: o.t, f: o.f, q: 0, v: 0 }; x.q += o.q; x.v += o.q * o.px; m.set(k, x); }); return m; };
   const A = agr(ops), N = agr(nuevas), out = [];
   const keys = new Set([...A.keys(), ...N.keys()]);
-  keys.forEach((k) => { const a = A.get(k), n = N.get(k), x = !a ? n : !n ? a : n.q > a.q * 1.005 ? n : a; out.push({ side: x.side, t: x.t, f: x.f, q: x.q, px: x.v / x.q }); });
+  // si el archivo trae esa operación (mismo activo, día y tipo), manda el archivo: corrige datos viejos o mal calculados
+  keys.forEach((k) => { const a = A.get(k), n = N.get(k), x = n || a; out.push({ side: x.side, t: x.t, f: x.f, q: x.q, px: x.v / x.q }); });
   // compras sin cantidad (cargadas a mano): se conservan si el archivo no trae ese mismo activo y día
   ops.filter((o) => o.sinQ && !N.has(`C|${o.t}|${o.f}`)).forEach((o) => out.push(o));
   nuevas.filter((o) => o.sinQ).forEach((o) => out.push(o));
