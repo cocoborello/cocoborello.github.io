@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611300023">
-<script src="prefs.js?v=202611300023"></script>
+<link rel="stylesheet" href="estilos.css?v=202611300027">
+<script src="prefs.js?v=202611300027"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -42,6 +42,7 @@
         <label class="pref-r pref-sw"><span>Ocultar saldos</span><input type="checkbox" id="prefOcultar" role="switch"><i aria-hidden="true"></i></label>
         <p class="pref-n" id="prefMep"></p>
         <a class="btn sm wa-btn pref-help" href="https://chat.whatsapp.com/JFnkr9rgvYQCdB9j9M1Dn1" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.1-1.2l-.4-.3z"/></svg>Comunidad en WhatsApp</a>
+        <button class="btn ghost sm pref-help" type="button" id="instMenu" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Instalar la app en el celular</button>
         <button class="btn ghost sm pref-help" type="button" onclick="document.getElementById('prefPop').hidden=true;document.getElementById('helpOpen').click()">Ayuda y soporte</button>
       </div>
     </div>
@@ -57,6 +58,22 @@
     </nav>
   </div>
 </header>
+<div class="wrap"><div class="inst" id="instBar" hidden role="region" aria-label="Instalar la app">
+  <img src="icon-192.png" alt="" width="40" height="40">
+  <div class="inst-t"><b>Instalá la app en tu celular</b><span>Abrila desde un ícono, a pantalla completa y más rápida.</span></div>
+  <button class="btn primary sm" id="instGo" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Instalar</button>
+  <button class="x" id="instX" type="button" aria-label="Cerrar">×</button>
+</div></div>
+<dialog id="instDlg" aria-labelledby="instT"><div class="dlg-in"><div class="dlg-h"><h2 id="instT">Instalar la app</h2><button class="x" type="button" onclick="this.closest('dialog').close()" aria-label="Cerrar">×</button></div>
+  <div id="instIos" hidden><p class="sub">En iPhone se instala desde <b>Safari</b> (Apple no permite hacerlo con un botón):</p>
+    <ol class="steps compact"><li><span class="k">1</span><div><b>Abrí esta página en Safari</b><p>Si estás en otra app (WhatsApp, Instagram), tocá ⋯ → "Abrir en Safari".</p></div></li>
+    <li><span class="k">2</span><div><b>Tocá Compartir</b><p>El cuadrado con la flecha hacia arriba, abajo en el centro.</p></div></li>
+    <li><span class="k">3</span><div><b>Elegí "Agregar a pantalla de inicio"</b><p>Y después "Agregar". Listo: te queda el ícono de Coco Borello.</p></div></li></ol></div>
+  <div id="instOtro" hidden><p class="sub">Tu navegador no permite instalar con un botón. Hacelo así:</p>
+    <ol class="steps compact"><li><span class="k">1</span><div><b>Abrí esta página en Chrome</b><p>Si estás en WhatsApp o Instagram, tocá ⋮ → "Abrir en Chrome".</p></div></li>
+    <li><span class="k">2</span><div><b>Tocá el menú ⋮</b><p>Arriba a la derecha.</p></div></li>
+    <li><span class="k">3</span><div><b>Elegí "Instalar app" o "Agregar a pantalla principal"</b><p>Y confirmá.</p></div></li></ol></div>
+</div></dialog>
 
 <div id="contenido">
 <!-- ================= CARTERA COCO ================= -->
@@ -123,6 +140,8 @@
         <div id="authOff" class="sub" hidden>Mi cartera se activa en unos días. Mientras tanto podés ver la cartera de Coco y las noticias.</div>
         <div id="authBox">
           <button class="btn gbtn" id="gIn" type="button"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar con Google</button>
+          <button class="btn sbtn xbtn" id="xIn" type="button" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L1.8 3h6.4l4.4 5.9L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg>Continuar con X</button>
+          <button class="btn sbtn abtn" id="aIn" type="button" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.6.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3.1 2.4 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.6-1-2.8-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.2-.6 2.9-1.4z"/></svg>Continuar con Apple</button>
           <div class="or"><span>o con tu email</span></div>
           <form id="eForm" class="form1" novalidate>
             <label id="nameL" hidden>Nombre de usuario<input id="eName" autocomplete="nickname" maxlength="40"></label>
@@ -399,12 +418,13 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611300023"></script>
-<script type="module" src="auth.js?v=202611300023"></script>
-<script type="module" src="importar.js?v=202611300023"></script>
-<script type="module" src="soporte.js?v=202611300023"></script>
-<script type="module" src="asistente.js?v=202611300023"></script>
-<script type="module" src="graficos.js?v=202611300023"></script>
+<script type="module" src="app.js?v=202611300027"></script>
+<script type="module" src="auth.js?v=202611300027"></script>
+<script type="module" src="importar.js?v=202611300027"></script>
+<script type="module" src="soporte.js?v=202611300027"></script>
+<script src="instalar.js?v=202611300027"></script>
+<script type="module" src="asistente.js?v=202611300027"></script>
+<script type="module" src="graficos.js?v=202611300027"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

@@ -720,3 +720,20 @@ footer.foot { padding-bottom: 80px; }
 .imp-tips { margin-top: 14px; } .tips { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; color: var(--ink-2); }
 .saldo-c { font-size: 12px; color: var(--mut); margin-top: 2px; } .saldo-c .tkl { font-size: 12px; color: var(--accent); }
 .pref-seg.tres { grid-template-columns: repeat(3, 1fr); } .pref-seg.tres button { font-size: 12.5px; padding: 0 4px; } .pref-h { font-size: 11.5px; color: var(--mut); font-weight: 500; line-height: 1.4; }
+
+/* ---------- entrar con X y Apple ---------- */
+.sbtn { width: 100%; margin-top: 8px; gap: 10px; font-weight: 700; }
+.xbtn, .abtn { background: #000; color: #fff; border-color: #000; }
+:root[data-theme="dark"] .xbtn, :root[data-theme="dark"] .abtn { border-color: #3a4357; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .xbtn, :root:not([data-theme="light"]) .abtn { border-color: #3a4357; } }
+
+/* ---------- instalar la app ---------- */
+.inst { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; margin-top: 12px; padding: 10px 10px 10px 12px; border-radius: 14px;
+  border: 1px solid rgba(46,229,157,.35); background: linear-gradient(120deg, var(--accent-soft), transparent 70%), var(--surface); }
+.inst img { border-radius: 10px; }
+.inst-t b { display: block; font-size: 14px; } .inst-t span { display: block; font-size: 12px; color: var(--mut); line-height: 1.35; }
+.inst .btn { white-space: nowrap; } .inst .x { width: 32px; height: 32px; }
+@media (max-width: 400px) { .inst-t span { display: none; } }
+dialog#instDlg { width: min(460px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--line-2); border-radius: 18px; background: var(--surface); color: var(--ink); }
+dialog#instDlg::backdrop { background: rgba(3,6,12,.7); }
+.pref-help svg { flex: none; }

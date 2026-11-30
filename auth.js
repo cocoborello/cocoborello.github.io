@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG } from "./firebase-config.js?v=202611300023";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202611300027";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -42,7 +42,8 @@ async function start() {
     "auth/wrong-password": "Email o contraseña incorrectos.",
     "auth/user-not-found": "No hay una cuenta con ese email. Creala abajo.",
     "auth/too-many-requests": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
-    "auth/popup-closed-by-user": "Cerraste la ventana de Google antes de terminar.",
+    "auth/popup-closed-by-user": "Cerraste la ventana antes de terminar.",
+    "auth/account-exists-with-different-credential": "Ya tenés una cuenta con ese email usando otra forma de entrar (por ejemplo Google). Entrá con esa.",
     "auth/network-request-failed": "Sin conexión. Probá de nuevo.",
     "auth/unauthorized-domain": "Falta autorizar este sitio en Firebase (avisale a Coco).",
     "auth/operation-not-allowed": "Esta forma de entrar todavía no está activada (avisale a Coco).",
@@ -52,19 +53,21 @@ async function start() {
   const keep = () => $("keep").checked;
   const persist = () => A.setPersistence(auth, keep() ? A.browserLocalPersistence : A.browserSessionPersistence);
 
-  // ---------- Google ----------
+  // ---------- Google, X y Apple ----------
   const inApp = /WhatsApp|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent);
-  $("gIn").onclick = async () => {
-    if (inApp) { msg("Google no permite iniciar sesión desde el navegador interno de otras apps. Abrí este link en Chrome o Safari (menú ⋮ o ⋯ → Abrir en el navegador) o entrá con tu email."); return; }
+  const social = (nombre, crear) => async () => {
+    if (inApp) { msg(`${nombre} no permite iniciar sesión desde el navegador interno de otras apps. Abrí este link en Chrome o Safari (menú ⋮ o ⋯ → Abrir en el navegador) o entrá con tu email.`); return; }
     msg("");
     try {
       await persist();
-      const prov = new A.GoogleAuthProvider();
-      prov.setCustomParameters({ prompt: "select_account" });
+      const prov = crear();
       try { await A.signInWithPopup(auth, prov); }
       catch (e) { if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") await A.signInWithRedirect(auth, prov); else throw e; }
     } catch (e) { say(e); }
   };
+  $("gIn").onclick = social("Google", () => { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); return p; });
+  if (LOGIN && LOGIN.x) { $("xIn").hidden = false; $("xIn").onclick = social("X", () => new A.TwitterAuthProvider()); }
+  if (LOGIN && LOGIN.apple) { $("aIn").hidden = false; $("aIn").onclick = social("Apple", () => { const p = new A.OAuthProvider("apple.com"); p.addScope("email"); p.addScope("name"); p.setCustomParameters({ locale: "es_ES" }); return p; }); }
   A.getRedirectResult(auth).catch(say);
 
   // ---------- email y contraseña ----------
