@@ -224,7 +224,7 @@ function dividendos(d) {
 
 function coco(d) {
   const M = (d.cocoMov || []).flatMap((e) => [{ f: e.f, t: e.t, txt: "compró", px: e.px }].concat(e.fv ? [{ f: e.fv, t: e.t, txt: "vendió", px: e.pv }] : [])).sort((a, b) => (a.f < b.f ? 1 : -1)).slice(0, 3);
-  const ini = d.cocoInicio || "2026-12-01";
+  const ini = d.cocoInicio || "2026-11-30";
   return `<section class="card"><div class="card-h"><h2>Lo último de Coco</h2><button type="button" class="btn link" data-ir="coco">Ver la cartera ›</button></div>
     ${M.length ? `<ul class="agd">${M.map((x) => `<li><span class="agd-f">${fd(x.f)}</span><span>Coco <b class="${x.txt === "compró" ? "pos" : "neg"}">${x.txt}</b> <button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> a US$ ${nf(x.px)}</span></li>`).join("")}</ul>`
       : `<p class="sub">La Cartera Coco arranca el ${fd(ini)}. Cada compra y venta aparece acá y te llega en el resumen diario por email.</p>`}</section>`;

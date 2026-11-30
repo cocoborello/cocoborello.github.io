@@ -1042,7 +1042,14 @@ div.mk { cursor: default; }
 @keyframes spFade { to { opacity: 1; } }
 @keyframes spUp { to { opacity: 1; transform: none; } }
 @keyframes spOut { to { opacity: 0; transform: scale(1.04); visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) { .splash { display: none; } }
+/* con "reducir movimiento" (o "quitar animaciones" en Android) la apertura se ve igual, pero solo con fundidos */
+@media (prefers-reduced-motion: reduce) {
+  .splash, .sp-logo, .sp-t, .sp-s, .sp-line, .sp-area { animation-duration: .6s !important; animation-delay: 0s !important; }
+  .splash { animation-name: spIn !important; }
+  .sp-logo { animation-name: spFade !important; transform: none !important; }
+  .sp-ring, .sp-dust, .sp-glint { display: none; }
+  .sp-line { animation-name: spDraw !important; }
+}
 
 /* ================= portada de Inicio (quien todavía no tiene cuenta) ================= */
 .portada { position: relative; overflow: hidden; margin: 6px 0 18px; padding: 26px 22px 22px; border-radius: 22px; border: 1px solid var(--accent-line); background: radial-gradient(520px 260px at 100% 0%, var(--accent-soft), transparent 70%), var(--surface); box-shadow: var(--shadow); }

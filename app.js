@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301712";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301714";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -886,7 +886,7 @@ function renderCoco() {
   const ini = D.inicio || (E.length ? D.entradas.map((e) => e.f).sort()[0] : "");
   $("upd").innerHTML = E.length
     ? `<span class="chip live" title="Se actualizan cada día hábil alrededor de las 19 h">Precios al ${fd(hoy)}</span> Desde el ${fd(ini)} · ${E.length} ${E.length === 1 ? "entrada" : "entradas"}`
-    : `<span class="chip live">En vivo</span> La cartera comienza el ${fd(D.inicio || "2026-12-01")}. Las primeras compras aparecen acá.`;
+    : `<span class="chip live">En vivo</span> La cartera comienza el ${fd(D.inicio || "2026-11-30")}. Las primeras compras aparecen acá.`;
   let extra = null;
   if (!$("dCoco")._built) extra = $("cocoExtra").content.cloneNode(true);
   const S = allSeries(), A0 = DIVON && A.ok ? analyze(D.entradas || [], S, hoy, false) : null;
@@ -899,7 +899,7 @@ function renderCoco() {
     alertsHTML: (A2) => alertsCard(nuevas.map((e) => ({ k: "info", ic: "★", t: e.fv ? `Coco <b>vendió ${esc(e.t)}</b> el ${fds(e.fv)} a ${p2(e.pv)}.` : `Coco <b>compró ${esc(e.t)}</b> el ${fds(e.f)} a ${p2(e.px)}.` })).concat(priceAlerts(A2, S)),
       nuevas.length ? `<button class="btn ghost sm" type="button" data-seen>Marcar novedades como vistas</button>` : ""),
     onAlerts: (root) => { const b = root.querySelector("[data-seen]"); if (b) b.onclick = () => { LS.set("cc.seenOps", JSON.stringify(keys)); renderCoco(); }; },
-    more: { label: "Estrategia", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 1 de diciembre.", emptyPos: "Sin posiciones abiertas por ahora." });
+    more: { label: "Estrategia", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 30 de noviembre.", emptyPos: "Sin posiciones abiertas por ahora." });
   $("slots").innerHTML = Array.from({ length: MAX }, (_, i) => { const x = ab[i]; return x ? `<div class="slot on"><b>${esc(x.e.t)}</b><span class="${cls(x.c.r)}">${pc(x.c.r)}</span></div>` : `<div class="slot"><b style="color:var(--mut)">Libre</b><span>lugar ${i + 1}</span></div>`; }).join("");
   $("slotChip").textContent = `${ab.length} de ${MAX} ocupados`;
   $("slotTxt").textContent = "Hasta 2 incorporaciones por mes. Cada venta libera una posición.";
@@ -1088,7 +1088,7 @@ function renderVsCoco(A) {
   const ch = $("vsChart"); if (!ch._obs) { ro.observe(ch); ch._obs = true; }
   const pill = $("dMia").querySelector('[data-k="dif"]');
   const msg = (t) => { body.innerHTML = `<div class="info">${t}</div>`; more.hidden = true; $("vsSince").textContent = ""; };
-  const cocoIni = (D && D.inicio) || "2026-12-01";
+  const cocoIni = (D && D.inicio) || "2026-11-30";
   if (!A.ok) return msg("Agregá compras a tu cartera y acá vas a ver cómo te va contra la Cartera Coco en el mismo período.");
   if (!D || !(D.entradas || []).length) return msg(`La Cartera Coco arranca el <b>${fd(cocoIni)}</b>. Desde ese día vas a ver acá cómo te va contra ella, día por día y en el mismo período.`);
   const AC = analyze(D.entradas, allSeries(), hoyMia());
@@ -1225,7 +1225,7 @@ function renderNews() {
   const resumenTono = (L) => { const p2 = L.filter((n) => tonoDe(n) === "pos").length, n2 = L.filter((n) => tonoDe(n) === "neg").length; return L.length ? `▲ ${p2} · ▼ ${n2}` : ""; };
   $("nMiaT").textContent = resumenTono(mia); $("nCocoT").textContent = resumenTono(cocoN);
   $("nMia").innerHTML = newsHTML(mia.slice(0, 12), tm.length ? "Sin noticias nuevas de tus empresas en los últimos días." : "Entrá a Mi cartera y cargá tus compras para ver las noticias de tus empresas.");
-  $("nCoco").innerHTML = newsHTML(cocoN.slice(0, 12), tc.length ? "Sin noticias nuevas de estas empresas." : "Las noticias aparecen cuando Coco tenga posiciones abiertas (desde el 1/12).");
+  $("nCoco").innerHTML = newsHTML(cocoN.slice(0, 12), tc.length ? "Sin noticias nuevas de estas empresas." : "Las noticias aparecen cuando Coco tenga posiciones abiertas (desde el 30/11).");
   $("nMer").innerHTML = newsHTML(mer.filter((n) => n !== top).slice(0, 10), "Todavía no hay noticias del mercado.");
   $("nMac").innerHTML = newsHTML(mac.filter((n) => n !== top).slice(0, 10), "Todavía no hay noticias de economía y política.");
   $("nArg").innerHTML = newsHTML(arg.slice(0, 10), "Todavía no hay noticias de Argentina.");

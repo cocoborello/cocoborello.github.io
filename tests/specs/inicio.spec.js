@@ -6,7 +6,9 @@ test("la app abre en Inicio con la portada y el mercado de hoy", async ({ page }
   const errores = await abrir(page);
   await expect(page.locator("#p-inicio")).toBeVisible();
   await expect(page.locator(".portada h1")).toContainText("CEDEARs");
-  await expect(page.locator(".mk").first()).toContainText("S&P 500");
+  await expect(page.locator("#iniLive")).toContainText("El mercado en vivo");
+  await expect(page.locator("#mkTV")).toHaveCount(1); // S&P, Nasdaq y Dow en vivo (TradingView)
+  await expect(page.locator("#mk-bolsa")).toContainText("Dólar MEP");
   await page.click('.portada .port-f [data-ir="graf"]');
   await expect(page.locator("#p-graf")).toBeVisible();
   expect(errores).toEqual([]);
