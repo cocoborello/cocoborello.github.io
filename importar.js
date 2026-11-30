@@ -30,7 +30,7 @@ const ALIAS = {
 const SKIPWORDS = new Set(["CEDEAR", "CEDEARS", "ACCION", "ACCIONES", "ACC", "BONO", "BONOS", "ON", "FCI", "COMPRA", "VENTA", "BOLETO", "INC", "CORP", "CO", "LTD", "SA", "S.A.", "ADR", "THE", "CLASS", "CL", "DIVIDENDO", "DIVIDENDOS", "DIVIDEND", "DIV", "EFECTIVO", "CASH", "PAGO", "EN", "DE", "POR"]);
 const RATIOS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 36, 39, 40, 42, 45, 46, 48, 50, 52, 55, 58, 60, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 240, 250, 300, 400, 500];
 // ratios de CEDEAR conocidos (cuántos CEDEAR equivalen a una acción de EE. UU.)
-const CEDEAR = { AAPL: 20, MSFT: 30, GOOGL: 58, AMZN: 144, META: 24, NVDA: 24, MELI: 120, TSLA: 15, KO: 5, AVGO: 39, IBIT: 10 };
+const CEDEAR = { AAPL: 20, MSFT: 30, GOOGL: 58, AMZN: 144, META: 24, NVDA: 24, MELI: 120, TSLA: 15, KO: 5, AVGO: 39, IBIT: 10, SPCX: 50 };
 // el CEDEAR cotiza al dólar CCL, que suele estar algo arriba del MEP: el ratio medido con el MEP sale ~3,5 % más bajo
 const CCL_MEP = 1.035;
 const snap = (r) => { if (!(r > 0)) return null; let best = null, bd = 9; for (const x of RATIOS) { const d = Math.abs(Math.log(r / x)); if (d < bd) { bd = d; best = x; } } return bd < 0.18 ? best : null; };
