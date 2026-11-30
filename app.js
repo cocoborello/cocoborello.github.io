@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301703";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301705";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -906,10 +906,51 @@ function renderCoco() {
 }
 
 // ---------- Mi cartera ----------
+// ---------- varias carteras (por ejemplo Balanz y Cocos) ----------
+// Cada operación puede tener "c" (nombre de la cartera); sin "c" es la cartera "Principal".
+// La cartera elegida (o "Todas", que las consolida) se recuerda en este dispositivo.
+const UIDK = () => (window.__auth && window.__auth.uid) || "anon";
+const cartDe = (m) => m.c || "Principal";
+const cartSel = () => LS.get("cc.cart." + UIDK()) || "";
+const enCart = (m) => { const c = cartSel(); return !c || cartDe(m) === c; };
+const MIAv = () => MIA.filter(enCart);
+function carteras() {
+  const s = new Set(["Principal"].concat(MIA.map(cartDe)));
+  try { JSON.parse(LS.get("cc.carts." + UIDK()) || "[]").forEach((x) => s.add(x)); } catch (e) { /* nada */ }
+  return [...s];
+}
+function renderCarts() {
+  const box = $("cartBar"); if (!box) return;
+  const L = carteras(), sel = cartSel();
+  let res = "";
+  if (!sel && L.length > 1 && PR) { // consolidado: cuánto hay en cada una
+    const S = allSeries(), hoy = hoyMia();
+    const filas = L.map((c) => { const E = MIA.filter((m) => cartDe(m) === c); if (!E.length) return null; const A = analyze(E.map((m) => ({ ...m, n: nombre(m.t) })), S, hoy), P = plataReal(A); return P ? { c, v: P.valorHoy, r: P.r } : null; }).filter(Boolean);
+    const tot = filas.reduce((a, x) => a + (x.v || 0), 0);
+    if (filas.length > 1) res = `<div class="cart-res">${filas.map((x) => `<button type="button" data-cart="${esc(x.c)}"><span>${esc(x.c)}</span><b>${usd(x.v)}</b><small class="${cls(x.r)}">${pc(x.r)}</small><i style="width:${tot ? (x.v / tot) * 100 : 0}%"></i></button>`).join("")}</div>`;
+  }
+  box.innerHTML = `<div class="cart-chips" role="group" aria-label="Elegir cartera"><span class="sub">Cartera:</span>
+    <button type="button" class="chip" data-cart="" aria-pressed="${!sel}">Todas</button>
+    ${L.map((c) => `<button type="button" class="chip" data-cart="${esc(c)}" aria-pressed="${sel === c}">${esc(c)}</button>`).join("")}
+    <button type="button" class="chip cart-new" id="cartNew">＋ Nueva</button></div>${res}
+    <form class="cart-form" id="cartForm" hidden><input id="cartIn" maxlength="24" autocomplete="off" placeholder="Nombre, por ejemplo Balanz…" aria-label="Nombre de la nueva cartera"><button class="btn sm primary" type="submit">Crear</button><button class="btn sm ghost" type="button" id="cartNo">Cancelar</button></form>
+    ${sel ? `<p class="note cart-nota">Estás viendo <b>${esc(sel)}</b>. Lo que cargues o importes ahora va a esta cartera, y "Reemplazar" solo toca esta.</p>` : ""}`;
+  box.querySelectorAll("[data-cart]").forEach((b) => (b.onclick = () => { LS.set("cc.cart." + UIDK(), b.dataset.cart); renderMia(); if (window.__inicio) window.__inicio(); }));
+  $("cartNew").onclick = () => { $("cartForm").hidden = false; $("cartIn").focus(); };
+  $("cartNo").onclick = () => { $("cartForm").hidden = true; };
+  $("cartForm").onsubmit = (e) => {
+    e.preventDefault();
+    const n = $("cartIn").value.trim().replace(/[<>"']/g, "").slice(0, 24); if (!n) return;
+    let L2 = []; try { L2 = JSON.parse(LS.get("cc.carts." + UIDK()) || "[]"); } catch (er) { /* nada */ }
+    if (!L2.includes(n)) L2.push(n); LS.set("cc.carts." + UIDK(), JSON.stringify(L2)); LS.set("cc.cart." + UIDK(), n); renderMia();
+    $("mMsg").textContent = `Listo: creaste la cartera "${n}". Importá o cargá sus operaciones desde "Cargar".`;
+  };
+}
+
 function saveMia() {
   const Au = window.__auth; if (!Au || !Au.uid) return false;
   const cur = {};
-  MIA.forEach((m) => { const o = { t: m.t, f: m.f, px: m.px }; if (m.q > 0) o.q = m.q; if (m.pv != null) { o.fv = m.fv; o.pv = m.pv; } cur[m.id] = o; });
+  MIA.forEach((m) => { const o = { t: m.t, f: m.f, px: m.px }; if (m.q > 0) o.q = m.q; if (m.pv != null) { o.fv = m.fv; o.pv = m.pv; } if (m.c && m.c !== "Principal") o.c = m.c; cur[m.id] = o; });
   const tareas = [];
   for (const id in cur) if (JSON.stringify(cur[id]) !== JSON.stringify(SNAP[id])) tareas.push(Au.put(id, cur[id]));
   for (const id in SNAP) if (!cur[id]) tareas.push(Au.del(id));
@@ -921,9 +962,12 @@ function saveMia() {
 window.__mia = {
   pedir(ts) { const p = new Set(pendientes()); ts.forEach((t) => p.add(t)); LS.set(PEND_K(), JSON.stringify([...p].slice(0, 20))); if (typeof syncSubTickers === "function") syncSubTickers(); return !!(SUB && SUB.mia !== false); },
   pendientes: () => pendientes(),
-  series: () => allSeries(), cargarSeries: (ts) => cargarExtra(ts).then(() => allSeries()), list: () => MIA, hoy: () => hoyMia(), nombre: (t) => nombre(t), logged: () => !!(window.__auth && window.__auth.uid),
-  apply(entries, replace) { if (replace) MIA = []; MIA.push(...entries); const ok = saveMia(); renderMia(); renderNews(); return ok; },
-  resumenGuardado: () => ({ ops: MIA.length, activos: new Set(MIA.filter((m) => !m.fv).map((m) => m.t)).size, tickers: [...new Set(MIA.filter((m) => !m.fv).map((m) => m.t))].sort() }),
+  series: () => allSeries(), cargarSeries: (ts) => cargarExtra(ts).then(() => allSeries()), list: () => MIAv(), hoy: () => hoyMia(), nombre: (t) => nombre(t), logged: () => !!(window.__auth && window.__auth.uid),
+  apply(entries, replace) {
+    const c = cartSel(); if (c && c !== "Principal") entries.forEach((e) => { if (!e.c) e.c = c; });
+    if (replace) MIA = MIA.filter((m) => !enCart(m)); // "Reemplazar" solo toca la cartera que estás viendo
+    MIA.push(...entries); const ok = saveMia(); renderMia(); renderNews(); return ok; },
+  resumenGuardado: () => ({ ops: MIAv().length, activos: new Set(MIAv().filter((m) => !m.fv).map((m) => m.t)).size, tickers: [...new Set(MIAv().filter((m) => !m.fv).map((m) => m.t))].sort() }),
   applyDiv(list, replace) {
     const Au = window.__auth; if (!Au || !Au.putDiv) return 0;
     if (replace) DIVM.forEach((d) => Au.delDiv(d.id).catch(() => {}));
@@ -959,7 +1003,7 @@ function armed(b, label, fn) {
   fn();
 }
 function sellFIFO(t, f, qty, p) {
-  const lots = MIA.filter((m) => m.t === t && m.pv == null && m.f <= f).sort((a, b) => (a.f < b.f ? -1 : 1));
+  const lots = MIA.filter((m) => m.t === t && m.pv == null && m.f <= f && enCart(m)).sort((a, b) => (a.f < b.f ? -1 : 1));
   if (!lots.length) return "No hay compras de " + t + " anteriores a esa fecha.";
   const allQ = lots.every((m) => m.q > 0);
   if (!allQ || !(qty > 0)) { lots.forEach((m) => { m.fv = f; m.pv = p; }); return null; }
@@ -979,22 +1023,23 @@ function renderRevision() {
   const box = $("revTbl"); if (!box) return;
   let R = {}; try { R = JSON.parse(LS.get("cc.ratios." + ((window.__auth && window.__auth.uid) || "anon")) || "{}"); } catch (e) { R = {}; }
   const g = {};
-  MIA.forEach((m) => { const x = g[m.t] || (g[m.t] = { q: 0, n: 0, f0: m.f, sinQ: 0, ce: 0 }); x.n++; if (m.f < x.f0) x.f0 = m.f; if (m.fv) { x.ce++; return; } if (m.q > 0) x.q += m.q; else x.sinQ++; });
+  MIAv().forEach((m) => { const x = g[m.t] || (g[m.t] = { q: 0, n: 0, f0: m.f, sinQ: 0, ce: 0 }); x.n++; if (m.f < x.f0) x.f0 = m.f; if (m.fv) { x.ce++; return; } if (m.q > 0) x.q += m.q; else x.sinQ++; });
   const L = Object.entries(g).sort((a, b) => b[1].q - a[1].q);
-  $("revN").textContent = `${MIA.length} ${MIA.length === 1 ? "operación" : "operaciones"} · ${L.filter(([, x]) => x.q > 0 || x.sinQ).length} activos abiertos`;
+  $("revN").textContent = `${MIAv().length} ${MIAv().length === 1 ? "operación" : "operaciones"} · ${L.filter(([, x]) => x.q > 0 || x.sinQ).length} activos abiertos`;
   const nq2 = (x) => nfAR(x, 0, 4);
   box.innerHTML = L.length ? `<table class="mtab"><thead><tr><th>Activo</th><th class="n">Acciones EE. UU.</th><th class="n">CEDEAR</th><th class="n">Desde</th></tr></thead><tbody>${L.map(([t, x]) => `<tr><td><b>${esc(t)}</b>${x.ce ? `<span class="h">${x.ce} ${x.ce === 1 ? "venta" : "ventas"} cerradas</span>` : ""}</td><td class="n">${x.q > 0 ? nq2(x.q) : x.sinQ ? "sin cantidad" : "vendido"}</td><td class="n">${x.q > 0 && R[t] ? nq2(Math.round(x.q * R[t])) + `<span class="h">ratio ${R[t]}:1</span>` : "—"}</td><td class="n">${fds(x.f0)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No tenés nada cargado.</div>`;
-  const b = $("revBorrar"); b.disabled = !MIA.length;
+  const b = $("revBorrar"); b.disabled = !MIAv().length;
   b.onclick = () => {
     if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "¿Seguro? Se borra todo. Tocá de nuevo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Borrar toda mi cartera"; }, 5000); return; }
     b.dataset.armed = ""; b.textContent = "Borrar toda mi cartera";
-    window.__mia.apply([], true); window.__mia.applyDiv([], true);
+    window.__mia.apply([], true); if (!cartSel()) window.__mia.applyDiv([], true);
     $("revMsg").textContent = "Listo, tu cartera quedó vacía. Ahora importá el historial completo de tu broker con \"Reemplazar\".";
   };
 }
 function renderMia() {
   renderRevision();
-  const S = allSeries(), hoy = hoyMia(), ents = MIA.map((m) => ({ ...m, n: nombre(m.t) })), A = analyze(ents, S, hoy);
+  renderCarts();
+  const S = allSeries(), hoy = hoyMia(), ents = MIAv().map((m) => ({ ...m, n: nombre(m.t) })), A = analyze(ents, S, hoy);
   LAST.mia = A;
   const nT = new Set(A.ab.map((x) => x.e.t)).size;
   $("mUpd").innerHTML = (A.E.length ? `<span class="chip live">Precios al ${fd(hoy)}</span> ${nT} ${nT === 1 ? "activo" : "activos"} en cartera · ${MIA.length} ${MIA.length === 1 ? "operación" : "operaciones"}` : "Agregá tu primera compra o importá el archivo de tu broker.");
@@ -1009,7 +1054,7 @@ function renderMia() {
     label: "Mi cartera", money: true, extra: vsNode, extraIn: "ana", broker: DIVM,
     aporte: DIVON && A.ok ? A.m.total - analyze(ents, S, hoy, false).m.total : null,
     alertsHTML: (A2) => alertsCard(priceAlerts(A2, S).concat(alertasPropias(allSeries(), window.__auth && window.__auth.uid))),
-    more: { label: "Cargar", ids: ["addCard", "impSec", "revCard", "bkCard"] }, defSub: () => (MIA.length ? "res" : "more"),
+    more: { label: "Cargar", ids: ["addCard", "impSec", "revCard", "bkCard"] }, defSub: () => (MIAv().length ? "res" : "more"),
     emptyMsg: "Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.", emptyPos: "Todavía no agregaste compras.",
     groupActions: (g) => { const t = esc(g.t); return `<details class="sellbox"><summary>Vender o borrar</summary><div class="pacts"><label>Fecha de venta<input type="date" data-gf="${t}" max="${td}" value="${td}"></label>${g.qty != null ? `<label>Acciones (de ${nq(g.qty)})<input inputmode="decimal" data-gq="${t}" placeholder="todas"></label>` : ""}<label>Precio US$<input inputmode="decimal" data-gp="${t}" placeholder="cierre del día"></label><button class="btn primary sm" data-gsell="${t}" type="button">Vender</button><button class="btn link" data-gdel="${t}" type="button">Borrar posición</button></div></details>`; },
     lotActions: (x) => `<button class="btn link" data-del="${esc(x.e.id)}" type="button">Borrar</button>`,
@@ -1108,7 +1153,8 @@ $("mAdd").onclick = () => {
   if (!S[t]) { $("mMsg").textContent = PR ? `Todavía no tenemos precios de ${t}. Pedile a Coco que lo sume a la lista.` : "Los precios todavía se están cargando. Probá en un rato."; return; }
   if (!S.SPY || S.SPY[0][0] > f) { $("mMsg").textContent = `Por ahora se pueden cargar compras desde el ${fd(S.SPY ? S.SPY[0][0] : "2023-01-03")}.`; return; }
   const q = num($("mQ").value);
-  MIA.push({ id: t + "-" + f + "-" + Date.now().toString(36), t, f, px: p, ...(q > 0 ? { q } : {}) });
+  const cs = cartSel();
+  MIA.push({ id: t + "-" + f + "-" + Date.now().toString(36), t, f, px: p, ...(q > 0 ? { q } : {}), ...(cs && cs !== "Principal" ? { c: cs } : {}) });
   $("mMsg").textContent = saveMia() ? `Listo: ${t} agregada.` : "Entrá con tu cuenta para guardar.";
   $("mT").value = ""; $("mP").value = ""; $("mQ").value = ""; renderMia(); renderNews();
 };
@@ -1271,7 +1317,7 @@ document.addEventListener("palert", () => renderMia());
 // datos para el asistente
 window.__datos = () => {
   const plata = (A) => { if (!A || !A.pond) return null; let val = 0, cost = 0, real = 0; A.E.forEach((x) => { const e = x.e; if (x.c.fin) real += e.q * (e.pv - e.px); else { cost += e.q * e.px; val += e.q * (x.c.v ?? e.px); } }); return { val, cost, real }; };
-  if (!LAST.mia && MIA.length && PR) LAST.mia = analyze(MIA.map((m) => ({ ...m, n: nombre(m.t) })), allSeries(), hoyMia());
+  if (!LAST.mia && MIA.length && PR) LAST.mia = analyze(MIAv().map((m) => ({ ...m, n: nombre(m.t) })), allSeries(), hoyMia());
   if (!LAST.coco && D && PR) LAST.coco = analyze(D.entradas || [], allSeries(), hoyMia());
   return { logged: !!(window.__auth && window.__auth.uid), listo: !!PR, mia: LAST.mia, coco: LAST.coco, mepH: MEPH, cclH: CCLH, series: allSeries(), cocoInicio: D && D.inicio, hoy: hoyMia(), cal: CAL, today: today(),
     pr: LAST.mia ? plataReal(LAST.mia) : null, divProy: LAST.mia ? proyDiv(LAST.mia) : null, mov: MIA, cocoMov: D ? D.entradas || [] : [], uid: window.__auth && window.__auth.uid, res: RES, news: NEWS, sect: SECT, divon: DIVON,

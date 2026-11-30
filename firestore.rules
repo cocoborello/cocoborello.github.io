@@ -5,13 +5,15 @@ service cloud.firestore {
     match /users/{uid}/posiciones/{id} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['t', 'f', 'px', 'q', 'fv', 'pv'])
+        && request.resource.data.keys().hasOnly(['t', 'f', 'px', 'q', 'fv', 'pv', 'c'])
         && request.resource.data.t is string && request.resource.data.t.size() <= 12
         && request.resource.data.f is string && request.resource.data.f.size() == 10
         && request.resource.data.px is number
         && (!('q' in request.resource.data) || request.resource.data.q is number)
         && (!('fv' in request.resource.data) || (request.resource.data.fv is string && request.resource.data.fv.size() == 10))
-        && (!('pv' in request.resource.data) || request.resource.data.pv is number);
+        && (!('pv' in request.resource.data) || request.resource.data.pv is number)
+        // nombre de la cartera (Balanz, Cocos…): opcional, texto corto
+        && (!('c' in request.resource.data) || (request.resource.data.c is string && request.resource.data.c.size() <= 24));
     }
     // Dividendos cobrados que cada usuario importa de su broker.
     match /users/{uid}/dividendos/{id} {

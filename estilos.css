@@ -1104,3 +1104,17 @@ div.mk { cursor: default; }
 .ini-div { margin: 2px 0 8px; } .ini-div b { font: 800 30px/1 var(--f-num); }
 .ini-dvb { display: flex; align-items: flex-end; gap: 3px; height: 44px; margin-bottom: 8px; }
 .ini-dvb i { flex: 1; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--pos) 60%, transparent); }
+
+
+/* ---------- varias carteras ---------- */
+.cart-bar { margin: 4px 0 10px; }
+.cart-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cart-chips .chip { cursor: pointer; min-height: 32px; padding: 4px 12px; font-size: 13.5px; }
+.cart-chips .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.cart-new { border-style: dashed !important; }
+.cart-form { display: flex; gap: 8px; margin-top: 8px; } .cart-form input { flex: 1; min-height: 36px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 15px var(--f); }
+.cart-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.cart-res button { position: relative; display: grid; gap: 1px; text-align: left; padding: 10px 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; overflow: hidden; }
+.cart-res b { font: 800 22px/1.1 var(--f-num); } .cart-res span { font-size: 13px; color: var(--mut); font-weight: 600; }
+.cart-res i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
+.cart-nota { margin: 8px 0 0; }
