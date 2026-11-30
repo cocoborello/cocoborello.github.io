@@ -304,7 +304,7 @@ function reporte(A, o, X) {
   const c = (v) => (v == null ? "" : v >= 0 ? "pos" : "neg");
   const kpi = (l, v, s2, k = "") => `<div class="k"><small>${l}</small><b class="${k}">${v}</b>${s2 ? `<i>${s2}</i>` : ""}</div>`;
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte ${X.esc(o.label)} · ${X.fd(hoyF)}</title>
-  <style>*{box-sizing:border-box}body{margin:0;background:#fff;color:#0b1324;font:13px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.pg{max-width:800px;margin:0 auto;padding:28px}
+  <style>*{box-sizing:border-box}body{margin:0;background:#fff;color:#0b1324;font:13px/1.5 "Sofia Sans",system-ui,-apple-system,"Segoe UI",sans-serif}.pg{max-width:800px;margin:0 auto;padding:28px}
   header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #2ee59d;padding-bottom:14px}header img{width:54px;height:54px;border-radius:50%}h1{margin:0;font-size:22px}header p{margin:2px 0 0;color:#5d6b84}
   h2{font-size:15px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.06em;color:#0b9b65}.ks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.k{border:1px solid #e2e8f1;border-radius:10px;padding:10px}.k small{display:block;color:#5d6b84;font-size:11px}.k b{font-size:18px}.k i{display:block;font-style:normal;color:#5d6b84;font-size:11px}
   .pos{color:#0a8a5a}.neg{color:#d6364f}table{width:100%;border-collapse:collapse}th,td{padding:6px 8px;border-bottom:1px solid #e2e8f1;text-align:left}th{font-size:11px;color:#5d6b84;text-transform:uppercase}td.n,th.n{text-align:right}

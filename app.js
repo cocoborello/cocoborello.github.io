@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301328";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301334";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -715,7 +715,7 @@ function alertsCard(items, extraBtn) {
 async function shareImage(label, A) {
   const M = A.m || {}; if (!A.ok) return;
   const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  const g = cv.getContext("2d"), F = (w, px) => `${w} ${px}px Inter, system-ui, sans-serif`;
+  const g = cv.getContext("2d"), F = (w, px) => `${w} ${px}px 'Sofia Sans', system-ui, sans-serif`;
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0a1226"); bg.addColorStop(1, "#050810"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const glow = g.createRadialGradient(W, 0, 0, W, 0, 700); glow.addColorStop(0, "rgba(46,229,157,.18)"); glow.addColorStop(1, "rgba(46,229,157,0)"); g.fillStyle = glow; g.fillRect(0, 0, W, H);
   try { const img = new Image(); img.src = "logo-256.png"; await img.decode(); g.save(); g.beginPath(); g.arc(130, 130, 62, 0, Math.PI * 2); g.clip(); g.drawImage(img, 68, 68, 124, 124); g.restore(); g.strokeStyle = "#2ee59d"; g.lineWidth = 4; g.beginPath(); g.arc(130, 130, 64, 0, Math.PI * 2); g.stroke(); } catch (e) { /* sin logo */ }

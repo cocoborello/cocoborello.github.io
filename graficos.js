@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301328";
-import { renderFundamental } from "./fundamental.js?v=202611301328";
-import { montarCapa } from "./capa.js?v=202611301328";
+import * as I from "./indicadores.js?v=202611301334";
+import { renderFundamental } from "./fundamental.js?v=202611301334";
+import { montarCapa } from "./capa.js?v=202611301334";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -252,7 +252,7 @@ async function dibujar() {
   if (chart) { chart.remove(); chart = null; }
   chart = LW.createChart(box, {
     autoSize: true,
-    layout: { background: { type: "solid", color: T.bg }, textColor: T.txt, fontFamily: "Inter, system-ui, sans-serif", fontSize: 11, panes: { separatorColor: T.line, separatorHoverColor: T.line, enableResize: true } },
+    layout: { background: { type: "solid", color: T.bg }, textColor: T.txt, fontFamily: "'Sofia Sans', system-ui, sans-serif", fontSize: 11, panes: { separatorColor: T.line, separatorHoverColor: T.line, enableResize: true } },
     grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
     rightPriceScale: { borderColor: T.line },
     timeScale: { borderColor: T.line, rightOffset: 8, timeVisible: !!d.iv, secondsVisible: false },
