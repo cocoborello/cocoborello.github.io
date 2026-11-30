@@ -36,6 +36,20 @@ service cloud.firestore {
         && request.resource.data.tickers is list && request.resource.data.tickers.size() <= 60
         && (!('ts' in request.resource.data) || (request.resource.data.ts is string && request.resource.data.ts.size() == 10));
     }
+    // Avisos en el celular (Web Push): la suscripción del navegador y qué avisos quiere cada usuario.
+    // La lee solo la cuenta bot que manda los avisos.
+    match /push/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && request.auth.token.email == "damianborello90+bot@gmail.com"
+        && request.auth.token.email_verified == true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['sub', 'op', 'tickers', 'alertas', 'ts'])
+        && request.resource.data.sub is map && request.resource.data.sub.keys().hasOnly(['endpoint', 'p256dh', 'auth'])
+        && request.resource.data.sub.endpoint is string && request.resource.data.sub.endpoint.matches('https://.{10,600}')
+        && request.resource.data.op is map
+        && request.resource.data.tickers is list && request.resource.data.tickers.size() <= 60
+        && request.resource.data.alertas is list && request.resource.data.alertas.size() <= 30;
+    }
     // Todo lo demás, cerrado.
     match /{document=**} {
       allow read, write: if false;

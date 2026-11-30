@@ -1,3 +1,4 @@
+import { PUSH_KEY } from "./firebase-config.js?v=202611301720";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -273,6 +274,65 @@ function portada() {
   </section>`;
 }
 
+// ---------- avisos en el celular (Web Push) ----------
+const OPS = [["coco", "Cuando Coco compra o vende"], ["mov", "Si un activo tuyo se mueve 4 % o más en el día"], ["div", "El día antes de que corten un dividendo tuyo"], ["alerta", "Cuando se cumple una de tus alertas de precio"]];
+const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const iosSinInstalar = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !(window.matchMedia && matchMedia("(display-mode: standalone)").matches) && navigator.standalone !== true;
+const pushK = () => "cc.push." + ((window.__auth && window.__auth.uid) || "");
+const pushOps = () => { try { return Object.assign({ coco: true, mov: true, div: true, alerta: true }, JSON.parse(LS.get(pushK() + ".op") || "{}")); } catch (e) { return { coco: true, mov: true, div: true, alerta: true }; } };
+const b64u = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...b].map((c) => c.charCodeAt(0))); };
+function pushDoc(sub, d) {
+  const j = sub.toJSON(), uid = (window.__auth && window.__auth.uid) || "";
+  let al = []; try { al = JSON.parse(LS.get("cc.palert." + uid) || "[]").slice(0, 30).map((a) => ({ t: String(a.t), c: a.c === "<" ? "<" : ">", p: +a.p })); } catch (e) { /* sin alertas */ }
+  const tk = [...new Set((d && d.mia ? d.grupos(d.mia).map((g) => g.t) : []).concat(favs()))].filter((t) => /^[A-Z0-9.\-]{1,12}$/.test(t)).slice(0, 60);
+  return { sub: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, op: pushOps(), tickers: tk, alertas: al, ts: new Date().toISOString().slice(0, 10) };
+}
+async function activarPush(d) {
+  const msg = $("avMsg");
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { msg.textContent = "No diste permiso para los avisos. Podés habilitarlo en los ajustes del navegador, en Notificaciones."; return false; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_KEY) }));
+    await window.__auth.savePush(pushDoc(sub, d));
+    LS.set(pushK(), "1"); window.__vib && window.__vib([20, 50, 20]);
+    msg.textContent = "Listo: te vamos a avisar en este celular."; return true;
+  } catch (e) { msg.textContent = "No se pudieron activar los avisos: " + (e.code || e.message || e) + ". Si sigue, avisale a Coco desde Ayuda."; return false; }
+}
+async function desactivarPush() {
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* ya no estaba */ }
+  try { await window.__auth.delPush(); } catch (e) { /* sin conexión */ }
+  LS.set(pushK(), "");
+}
+// mantiene al día los activos y alertas de la suscripción (una vez por día como mucho)
+async function sincPush(d) {
+  if (!LS.get(pushK()) || !pushOk() || LS.get(pushK() + ".sinc") === new Date().toISOString().slice(0, 10)) return;
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (!sub) { LS.set(pushK(), ""); return; } await window.__auth.savePush(pushDoc(sub, d)); LS.set(pushK() + ".sinc", new Date().toISOString().slice(0, 10)); } catch (e) { /* se reintenta otro día */ }
+}
+function avisos(d) {
+  if (!d.logged || !window.__auth || !window.__auth.savePush) return "";
+  if (!pushOk()) return "";
+  const on = !!LS.get(pushK()), ops = pushOps();
+  return `<section class="card av-card"><div class="card-h"><h2>Avisos en tu celular</h2>
+      <label class="pref-sw av-sw"><span class="sr">Activar avisos</span><input type="checkbox" id="avOn" role="switch" ${on ? "checked" : ""}><i aria-hidden="true"></i></label></div>
+    ${iosSinInstalar() ? `<p class="sub">En iPhone los avisos funcionan con la app instalada: tocá Compartir → "Agregar a pantalla de inicio" y abrila desde el ícono.</p>` : `<p class="sub">${on ? "Te avisamos aunque tengas la app cerrada." : "Activalos y enterate al momento, aunque tengas la app cerrada."}</p>`}
+    <ul class="av-ops">${OPS.map(([k, l]) => `<li><label class="chk"><input type="checkbox" data-avop="${k}" ${ops[k] ? "checked" : ""} ${on ? "" : "disabled"}> ${l}</label></li>`).join("")}</ul>
+    <p class="msg" id="avMsg" aria-live="polite"></p></section>`;
+}
+function cablearAvisos(d) {
+  const sw = $("avOn"); if (!sw) return;
+  sw.onchange = async () => {
+    sw.disabled = true;
+    if (sw.checked) { if (!(await activarPush(d))) sw.checked = false; } else { await desactivarPush(); $("avMsg").textContent = "Avisos desactivados."; }
+    sw.disabled = false; document.querySelectorAll("[data-avop]").forEach((c) => (c.disabled = !sw.checked));
+  };
+  document.querySelectorAll("[data-avop]").forEach((c) => (c.onchange = async () => {
+    const o = pushOps(); o[c.dataset.avop] = c.checked; LS.set(pushK() + ".op", JSON.stringify(o)); LS.set(pushK() + ".sinc", "");
+    await sincPush(d); $("avMsg").textContent = "Guardado.";
+  }));
+  sincPush(d);
+}
+
 // ---------- recorrido guiado: la primera vez que alguien entra con su cuenta ----------
 function recorrido() {
   const uid = (window.__auth && window.__auth.uid) || ""; if (!uid || LS.get("cc.tour." + uid)) return;
@@ -305,8 +365,9 @@ function render() {
   cablear($("iniTop"));
   armarVivo();
   box.innerHTML = `<div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${movidas(d)}${seguimiento(d)}</div>
-    <div class="ini-col">${accesos(d)}${pasos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
+    <div class="ini-col">${accesos(d)}${pasos(d)}${avisos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
   cablear(box);
+  cablearAvisos(d);
   armado = true;
   if (d.logged) setTimeout(recorrido, 600);
 }

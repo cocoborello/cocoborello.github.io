@@ -1155,3 +1155,10 @@ div.mk { cursor: default; }
   .mon-tg { gap: 4px; font-size: 10.5px; }
 }
 @media (max-width: 340px) { .mon-tg .mt-a, .mon-tg .mt-u { display: none; } }
+
+/* ---------- avisos en el celular ---------- */
+.av-card .card-h { align-items: center; }
+.av-sw { margin-left: auto; display: inline-flex; align-items: center; position: relative; }
+.av-sw i { display: inline-block; flex: none; }
+.av-ops { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.av-ops .chk { font-size: 14.5px; }

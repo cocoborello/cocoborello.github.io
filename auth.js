@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202611301714";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202611301720";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -155,6 +155,8 @@ async function start() {
       del: (id) => F.deleteDoc(F.doc(col, id)),
       putDiv: (id, o) => F.setDoc(F.doc(colD, id), o),
       saveSub: (o) => F.setDoc(F.doc(db, "suscripciones", u.uid), o),
+      savePush: (o) => F.setDoc(F.doc(db, "push", u.uid), o),
+      delPush: () => F.deleteDoc(F.doc(db, "push", u.uid)),
       delDiv: (id) => F.deleteDoc(F.doc(colD, id)),
     };
     const tm = setTimeout(() => { $("mMsg").textContent = "Tarda en cargar tu cartera… revisá tu conexión."; }, 10000);

@@ -68,3 +68,22 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(url.search.includes("v=") ? cachePrimero(req) : redPrimero(req, req.url));
   }
 });
+
+// ---------- avisos en el celular (Web Push) ----------
+// El aviso llega como JSON { title, body, url, tag } desde el GitHub Action "Avisos".
+self.addEventListener("push", (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (er) { d = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Coco Borello", {
+    body: d.body || "", tag: d.tag || "cc", renotify: true, icon: "icon-192.png", badge: "icon-96.webp",
+    vibrate: [30, 70, 30, 70, 70], data: { url: d.url || "./" }, lang: "es-AR",
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of cs) if (c.url.startsWith(self.registration.scope)) { await c.focus(); c.navigate && c.navigate(url).catch(() => {}); return; }
+    await self.clients.openWindow(url);
+  })());
+});
