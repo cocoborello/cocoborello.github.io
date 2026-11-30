@@ -133,6 +133,8 @@ function rebalanceoTotal(G, obj, V, X, val) {
 // ---------- alertas de precio propias ----------
 const keyAl = (uid) => "cc.palert." + (uid || "anon");
 function leerAl(uid) { try { return JSON.parse(LS.get(keyAl(uid)) || "[]"); } catch (e) { return []; } }
+export function agregarAlerta(uid, a) { const L = leerAl(uid); if (L.length >= 30) return false; LS.set(keyAl(uid), JSON.stringify(L.concat(a))); document.dispatchEvent(new CustomEvent("palert")); return true; }
+export const leerObjetivo = (uid) => { try { return JSON.parse(LS.get("cc.obj." + (uid || "anon")) || "{}"); } catch (e) { return {}; } };
 export function alertasPropias(S, uid) {
   return leerAl(uid).map((a) => { const u = ultimo(S[a.t]); if (!u) return null; const p = u[1]; const ok = a.c === "<" ? p <= a.p : p >= a.p; return ok ? { k: a.c === "<" ? "neg" : "pos", ic: "🔔", tk: a.t, t: `<b>${a.t}</b> ${a.c === "<" ? "bajó de" : "superó"} tu alerta de US$ ${nf(a.p, 2)}: cerró en US$ ${nf(p, 2)}.` } : null; }).filter(Boolean);
 }

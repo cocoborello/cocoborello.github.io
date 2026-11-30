@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300220";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300228";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -40,7 +40,10 @@ addS("Industria", "UBER BA CAT GE");
 addS("Materiales", "LOMA");
 addS("Inmobiliario", "IRS");
 addS("Metales", "GLD SLV");
-addS("ETF de índices", "SPY QQQ DIA IWM EEM EWZ ARKK");
+addS("ETF de índices", "SPY QQQ DIA IWM EEM EWZ ARKK IVV VOO VTI");
+addS("Cripto", "IBIT ETHA FBTC GBTC");
+addS("Tecnología", "IREN");
+addS("Industria", "SPCX LMT RTX");
 
 // ======================= MOTOR =======================
 function makeAt(series) {
@@ -805,7 +808,7 @@ function plataReal(A) {
   const neto = flujos.reduce((s2, x) => s2 + x.v, 0), comprado = flujos.filter((x) => x.v > 0).reduce((s2, x) => s2 + x.v, 0);
   const Vh = valor(hoy), Sh = spyValor(hoy), Kt = Kd(hoy);
   const ini = flujos[0].f, antes = (d) => { const i = A.dates.findIndex((x) => x >= d); return i > 0 ? A.dates[i - 1] : null; };
-  const periodo = (desde, lab) => { const a = antes(desde); if (!a || a < ini) return { lab, inicio: true, r: neto > 0 ? Vh / neto - 1 : null, b: neto > 0 ? Sh / neto - 1 : null }; return { lab, r: dietz(a, hoy, valor), b: dietz(a, hoy, spyValor) }; };
+  const periodo = (desde, lab) => { const a = antes(desde); if (!a || a < ini) return { lab, inicio: true, r: neto > 0 ? Vh / neto - 1 : null, b: neto > 0 ? Sh / neto - 1 : null, g: (Vh - neto) / Kt }; return { lab, r: dietz(a, hoy, valor), b: dietz(a, hoy, spyValor), g: (valor(hoy) - valor(a) - flujos.filter((x) => x.f > a && x.f <= hoy).reduce((s2, x) => s2 + x.v, 0)) / Kt }; };
   return {
     Kt, hoy, ini, neto, comprado, Vh, Sh,
     r: neto > 0 ? Vh / neto - 1 : null, b: neto > 0 ? Sh / neto - 1 : null,
@@ -1158,7 +1161,8 @@ document.addEventListener("palert", () => renderMia());
 // datos para el asistente
 window.__datos = () => {
   const plata = (A) => { if (!A || !A.pond) return null; let val = 0, cost = 0, real = 0; A.E.forEach((x) => { const e = x.e; if (x.c.fin) real += e.q * (e.pv - e.px); else { cost += e.q * e.px; val += e.q * (x.c.v ?? e.px); } }); return { val, cost, real }; };
-  return { logged: !!(window.__auth && window.__auth.uid), mia: LAST.mia, coco: LAST.coco, hoy: hoyMia(), cal: CAL, today: today(), res: RES, news: NEWS, sect: SECT, divon: DIVON,
+  return { logged: !!(window.__auth && window.__auth.uid), mia: LAST.mia, coco: LAST.coco, hoy: hoyMia(), cal: CAL, today: today(),
+    pr: LAST.mia ? plataReal(LAST.mia) : null, mov: MIA, cocoMov: D ? D.entradas || [] : [], uid: window.__auth && window.__auth.uid, res: RES, news: NEWS, sect: SECT, divon: DIVON,
     grupos: (A) => (A ? groupLots(A.ab, false).sort((a, b) => b.w - a.w) : []), alertas: (A) => (A ? priceAlerts(A, allSeries()) : []), plata, newsFor, nombre, serie: (t) => allSeries()[t] || null, nOps: MIA.length };
 };
 // el logo lleva al inicio (Cartera Coco)
