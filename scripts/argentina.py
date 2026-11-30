@@ -199,6 +199,22 @@ def merval_solo(dias=730):
         return None
 
 
+def merval_stooq(dias=730):
+    """segunda fuente del Merval: Stooq publica el índice (^MRV) en CSV"""
+    for sim in ("^mrv", "^merv"):
+        try:
+            r = requests.get(f"https://stooq.com/q/d/l/?s={sim}&i=d", headers=H, timeout=30)
+            filas = [l.split(",") for l in r.text.strip().splitlines()[1:]]
+            desde = (dt.date.today() - dt.timedelta(days=dias)).isoformat()
+            s = [[f[0], round(float(f[4]), 2)] for f in filas if len(f) >= 5 and f[0] >= desde and f[4] not in ("", "null")]
+            if len(s) > 50:
+                return s
+            print(f"  Stooq {sim}: {len(s)} datos")
+        except Exception as e:
+            print(f"  Stooq {sim}: {e}")
+    return None
+
+
 def indice_panel(Y):
     """respaldo: índice propio del panel líder (promedio de las variaciones diarias, base 100)"""
     series = {t: dict(s) for t, s in Y.items() if t.endswith(".BA") and len(s) > 50}
@@ -264,7 +280,7 @@ def main():
     mv = Y.get("^MERV")
     out["mervalFuente"] = "merval"
     if not mv or len(mv) < 50:
-        mv = merval_solo()
+        mv = merval_solo() or merval_stooq()
         if mv:
             escribir(os.path.join(ARG, "MERV.json"), mv)
         else:
