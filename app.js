@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301804";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301844";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -379,7 +379,7 @@ function dashHTML(label, subs) {
     <div class="hero-foot"><div class="seg-p" role="group" aria-label="Cómo se calcula" data-k="divtg"><button type="button" data-dv="0">Solo precio</button><button type="button" data-dv="1">Con dividendos</button></div><span class="hero-acts"><button class="btn ghost sm" type="button" data-k="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button><button class="btn ghost sm" type="button" data-k="pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></svg>Reporte PDF</button></span></div>
   </section>
   <div data-k="alerts"></div>
-  <nav class="subnav" role="tablist" aria-label="Secciones de la cartera" data-k="subnav">${subs.map(([k, l]) => `<button type="button" role="tab" data-st="${k}" aria-selected="false">${esc(l)}</button>`).join("")}</nav>
+  <nav class="subnav" role="tablist" aria-label="Secciones de la cartera" data-k="subnav">${subs.map(([k, l]) => `<button type="button" role="tab" data-st="${k}" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_SUB[k] || ICON_SUB.more}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(l)}</span></button>`).join("")}</nav>
   <div class="sp" data-sp="res">
   <div data-k="extra"></div>
   <section class="card">
@@ -452,6 +452,8 @@ function dashHTML(label, subs) {
   <div class="sp" data-sp="more" data-k="more" hidden></div>`;
 }
 
+// íconos de las sub-solapas (Resumen, Posiciones, Análisis, Cargar/Estrategia)
+const ICON_SUB = { res: "M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z", pos: "M4 6h16M4 12h16M4 18h10", ana: "M4 18l5-6 4 3 7-9M15 6h5v5", more: "M12 5v14M5 12h14" };
 function showSub(root, k, user) {
   if (!root.querySelector(`[data-sp="${k}"]`)) k = "res";
   root.querySelectorAll("[data-sp]").forEach((p) => (p.hidden = p.dataset.sp !== k));
@@ -1305,6 +1307,9 @@ function show(tab) {
   if (tab === "inicio" && window.__inicio) window.__inicio();
   if (tab === "arg" && window.__argentina) window.__argentina();
   if (tab === "coco") renderCoco(); if (tab === "mia") renderMia(); if (tab === "news") renderNews();
+  // al tocar la solapa, Mi cartera y la Cartera Coco empiezan siempre por el Resumen (Mi cartera vacía: por Cargar)
+  if (tab === "mia" && $("dMia")._built) showSub($("dMia"), MIAv().length ? "res" : "more", false);
+  if (tab === "coco" && $("dCoco") && $("dCoco")._built) showSub($("dCoco"), "res", false);
   if (tab === "graf" && window.__graf) window.__graf.abrir();
   window.scrollTo(0, 0);
 }

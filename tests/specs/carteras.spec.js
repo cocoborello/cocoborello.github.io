@@ -29,3 +29,14 @@ test("dos carteras, consolidado y Reemplazar por cartera", async ({ page }) => {
   expect(await resumen(page)).toEqual(todo);
   expect(errores).toEqual([]);
 });
+
+test("al tocar Mi cartera siempre arranca en el Resumen", async ({ page }) => {
+  await abrir(page); await sesion(page);
+  await page.evaluate(() => window.__setMia([{ id: "a", data: { t: "NVDA", f: "2025-06-02", px: 120, q: 3 } }]));
+  await solapa(page, "mia");
+  await page.click('#dMia [data-st="ana"]');
+  await expect(page.locator('#dMia [data-st="ana"]')).toHaveAttribute("aria-selected", "true");
+  await solapa(page, "inicio"); await solapa(page, "mia");
+  await expect(page.locator('#dMia [data-st="res"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('#dMia [data-sp="res"]')).toBeVisible();
+});
