@@ -21,7 +21,7 @@ NOMBRES = {
     "EEM": "Emergentes (ETF)", "EWZ": "Brasil (ETF)", "GLD": "Oro (ETF)", "SLV": "Plata (ETF)",
     "XLE": "Energía (ETF)", "XLF": "Financieras (ETF)", "ARKK": "ARK Innovation (ETF)",
     "AAPL": "Apple", "MSFT": "Microsoft", "GOOGL": "Alphabet (Google)", "AMZN": "Amazon", "META": "Meta",
-    "NVDA": "NVIDIA", "TSLA": "Tesla", "NFLX": "Netflix", "AMD": "AMD", "INTC": "Intel", "AVGO": "Broadcom",
+    "NVDA": "NVIDIA", "SPCX": "SpaceX", "IBIT": "iShares Bitcoin (ETF)", "IVV": "iShares S&P 500 (ETF)", "IREN": "IREN", "TSLA": "Tesla", "NFLX": "Netflix", "AMD": "AMD", "INTC": "Intel", "AVGO": "Broadcom",
     "TSM": "TSMC", "QCOM": "Qualcomm", "MU": "Micron", "ORCL": "Oracle", "CRM": "Salesforce", "ADBE": "Adobe",
     "PYPL": "PayPal", "SHOP": "Shopify", "UBER": "Uber", "SPOT": "Spotify", "PLTR": "Palantir",
     "COIN": "Coinbase", "MSTR": "Strategy (MicroStrategy)", "MELI": "MercadoLibre", "NU": "Nu Holdings",
