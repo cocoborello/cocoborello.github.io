@@ -1,0 +1,54 @@
+# Mercado argentino (solapa Argentina): dólares, riesgo país, Merval, panel líder, bonos, inflación y plazo fijo.
+# Corre durante la rueda de BYMA (11 a 17 h de Argentina) y al cierre, y también cuando cambia el script.
+name: Argentina
+
+on:
+  schedule:
+    - cron: "10 15 * * 1-5"   # 12:10 hora argentina
+    - cron: "40 17 * * 1-5"   # 14:40
+    - cron: "25 20 * * 1-5"   # 17:25, después del cierre
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/argentina.py
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: argentina
+  cancel-in-progress: false
+
+jobs:
+  argentina:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false   # la clave para publicar solo la usa el último paso
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pandas requests yfinance -c scripts/requirements.txt
+      - name: Bajar el mercado argentino
+        run: python scripts/argentina.py
+      - name: Guardar si cambió
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/argentina.json data/arg
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -m "Argentina al $(date -u +%Y-%m-%d)"
+          # si otro flujo subió algo justo antes, se vuelve a sincronizar y se reintenta (hasta 4 veces)
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          ok=0; for i in 1 2 3 4; do
+            if git pull -q --rebase --autostash "$URL" main && git push -q "$URL" HEAD:main; then ok=1; break; fi
+            echo "La subida chocó con otro cambio (intento $i): reintento"; sleep $((i * 15))
+          done
+          [ "$ok" = 1 ] || exit 1
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
