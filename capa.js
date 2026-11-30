@@ -1,0 +1,234 @@
+// Capa interactiva sobre el gráfico (como en TradingView):
+// · líneas de tendencia que se ven estirarse mientras se trazan, con dos manijas para ajustar cada extremo
+//   y arrastre de la línea entera; al tocarla aparece una barrita para extenderla, cambiarle el color o borrarla;
+// · perfil de volumen del tramo visible (POC, área de valor y volumen comprador/vendedor por precio).
+// Se dibuja en un SVG encima del gráfico usando las coordenadas de Lightweight Charts.
+
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, at = {}) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+const tactil = () => window.matchMedia && matchMedia("(pointer: coarse)").matches;
+
+// ---------- perfil de volumen ----------
+// Mismo método que los perfiles de volumen de código abierto en Pine Script (p. ej. "Fixed Range Volume Profile"):
+// el volumen de cada vela se reparte entre las filas de precio que cubre su rango (máximo-mínimo) en proporción
+// a cuánto de ese rango cae en cada fila; es "comprador" si la vela cerró arriba de la apertura y "vendedor" si no.
+// POC = la fila con más volumen. Área de valor: desde el POC se suma la fila vecina más grande (arriba o abajo)
+// hasta juntar el % pedido del volumen total (70 % por defecto).
+export function perfilVolumen(d, i0, i1, filas = 24, vaPct = 70) {
+  i0 = Math.max(0, i0); i1 = Math.min(d.c.length - 1, i1);
+  if (i1 - i0 < 2) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = i0; i <= i1; i++) { if (d.l[i] < lo) lo = d.l[i]; if (d.h[i] > hi) hi = d.h[i]; }
+  if (!(hi > lo)) return null;
+  const paso = (hi - lo) / filas, comp = new Array(filas).fill(0), vend = new Array(filas).fill(0);
+  let hayVol = false;
+  for (let i = i0; i <= i1; i++) {
+    const v = d.v && d.v[i] > 0 ? d.v[i] : 0; if (!v) continue; hayVol = true;
+    const arriba = d.c[i] >= d.o[i], a = d.l[i], b = d.h[i], rango = b - a;
+    const ka = Math.max(0, Math.min(filas - 1, Math.floor((a - lo) / paso))), kb = Math.max(0, Math.min(filas - 1, Math.floor((b - lo) / paso)));
+    for (let k = ka; k <= kb; k++) {
+      const parte = rango > 0 ? (Math.min(b, lo + (k + 1) * paso) - Math.max(a, lo + k * paso)) / rango : 1 / (kb - ka + 1);
+      if (parte <= 0) continue;
+      if (arriba) comp[k] += v * parte; else vend[k] += v * parte;
+    }
+  }
+  if (!hayVol) return null;
+  const tot = comp.map((x, k) => x + vend[k]), total = tot.reduce((s, x) => s + x, 0);
+  let poc = 0; tot.forEach((x, k) => { if (x > tot[poc]) poc = k; });
+  let dn = poc, up = poc, acum = tot[poc];
+  while (acum < (total * vaPct) / 100 && (dn > 0 || up < filas - 1)) {
+    const va = up < filas - 1 ? tot[up + 1] : -1, vb = dn > 0 ? tot[dn - 1] : -1;
+    if (va >= vb) { up++; acum += va; } else { dn--; acum += vb; }
+  }
+  return { lo, hi, paso, filas, comp, vend, tot, poc, val: lo + dn * paso, vah: lo + (up + 1) * paso, dn, up, pocP: lo + (poc + 0.5) * paso };
+}
+
+// ---------- capa ----------
+// ctx: { box, chart, serie, d, all (fechas con futuro), n, getDib, setDib, iman(), tipoG, colores, color(),
+//        dibujando(), terminar(msg), vp: {on, filas, va}, fmt(precio), alCambiar() }
+export function montarCapa(ctx) {
+  const { box, chart, serie, d, all, n } = ctx;
+  const ts = chart.timeScale();
+  const svg = el("svg", { class: "gcapa" });
+  const gVP = el("g"), gL = el("g"), gPrev = el("g");
+  svg.append(gVP, gL, gPrev);
+  const cubre = el("rect", { class: "gcapa-tapa", x: 0, y: 0, width: 0, height: 0 });
+  svg.append(cubre);
+  const barra = document.createElement("div"); barra.className = "gcapa-bar"; barra.hidden = true;
+  box.append(svg, barra);
+
+  let dibs = ctx.getDib(), sel = -1, arr = null, nuevo = null, raf = 0, firma = "", vivo = true;
+  const t2i = (t) => { let k = all.findIndex((x) => x >= t); if (k < 0) k = all.length - 1; return k; };
+  const X = (L) => ts.logicalToCoordinate(L), Y = (p) => serie.priceToCoordinate(p);
+  const dim = () => { let h = box.clientHeight; try { h = chart.panes()[0].getHeight(); } catch (e) { /* versión sin paneles */ } return { w: ts.width(), h }; };
+
+  // punto del gráfico bajo el puntero (con imán a la vela si está activo)
+  function punto(ev) {
+    const r = svg.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+    let L = ts.coordinateToLogical(x); if (L == null) return null;
+    L = Math.max(0, Math.min(all.length - 1, Math.round(L)));
+    let p = serie.coordinateToPrice(y); if (p == null) return null;
+    if (ctx.iman() && L < n) {
+      const c = ctx.tipoG === "linea" || ctx.tipoG === "area" ? [d.c[L]] : [d.o[L], d.h[L], d.l[L], d.c[L]];
+      const mejor = c.reduce((b, v) => (Math.abs(v - p) < Math.abs(b - p) ? v : b), c[0]);
+      if (Math.abs(Y(mejor) - y) < 36) p = mejor;
+    }
+    return { L, p, x, y };
+  }
+  const aDato = (q) => ({ t: all[q.L], p: q.p });
+
+  // ---------- dibujo ----------
+  function linea(g, a, b, dw, j) {
+    const xa = X(t2i(a.t)), xb = X(t2i(b.t)), ya = Y(a.p), yb = Y(b.p);
+    if ([xa, xb, ya, yb].some((v) => v == null)) return;
+    let x2 = xb, y2 = yb;
+    if (dw.x && xb !== xa) { const { w } = dim(); const m = (yb - ya) / (xb - xa); x2 = xb >= xa ? w : 0; y2 = ya + m * (x2 - xa); }
+    const col = dw.c || "#4c8dff";
+    if (j != null) {
+      const hit = el("line", { x1: xa, y1: ya, x2, y2, class: "gcapa-hit", "data-j": j, "stroke-width": tactil() ? 28 : 14 });
+      g.append(hit);
+    }
+    g.append(el("line", { x1: xa, y1: ya, x2, y2, stroke: col, "stroke-width": j === sel ? 2.6 : 2, "stroke-linecap": "round", class: "gcapa-l" }));
+    if (j == null || j === sel) {
+      [[xa, ya, "a"], [xb, yb, "b"]].forEach(([x, y, k]) => {
+        g.append(el("circle", { cx: x, cy: y, r: tactil() ? 7 : 5.5, class: "gcapa-h", stroke: col, "data-j": j == null ? "" : j, "data-k": k }));
+        if (j != null) g.append(el("circle", { cx: x, cy: y, r: tactil() ? 22 : 12, class: "gcapa-hh", "data-j": j, "data-k": k }));
+      });
+    }
+  }
+
+  function perfil() {
+    gVP.replaceChildren();
+    if (!ctx.vp.on) return;
+    const r = ts.getVisibleLogicalRange(); if (!r) return;
+    const P = perfilVolumen(d, Math.ceil(r.from), Math.floor(r.to), ctx.vp.filas, ctx.vp.va); if (!P) return;
+    const { w } = dim(), ancho = Math.min(w * 0.26, 240), mx = Math.max(...P.tot);
+    for (let k = 0; k < P.filas; k++) {
+      const y1 = Y(P.lo + (k + 1) * P.paso), y0 = Y(P.lo + k * P.paso); if (y1 == null || y0 == null) continue;
+      const h = Math.max(1, y0 - y1 - 1), dentro = k >= P.dn && k <= P.up, op = dentro ? 0.42 : 0.18;
+      const wc = (P.comp[k] / mx) * ancho, wv = (P.vend[k] / mx) * ancho;
+      gVP.append(el("rect", { x: w - wc - wv, y: y1, width: wc, height: h, fill: `rgba(46,229,157,${op})` }));
+      gVP.append(el("rect", { x: w - wv, y: y1, width: wv, height: h, fill: `rgba(255,107,129,${op})` }));
+    }
+    const yp = Y(P.pocP), yh = Y(P.vah), yl = Y(P.val);
+    if (yp != null) gVP.append(el("line", { x1: 0, x2: w, y1: yp, y2: yp, stroke: "#f5b942", "stroke-width": 1.6 }));
+    [[yh, "VAH"], [yl, "VAL"]].forEach(([y]) => { if (y != null) gVP.append(el("line", { x1: 0, x2: w, y1: y, y2: y, stroke: "rgba(76,141,255,.75)", "stroke-width": 1, "stroke-dasharray": "5 4" })); });
+    const tx = (y, s, col) => { if (y == null) return; const t = el("text", { x: 6, y: y - 4, fill: col, class: "gcapa-t" }); t.textContent = s; gVP.append(t); };
+    tx(yp, `POC ${ctx.fmt(P.pocP)}`, "#f5b942"); tx(yh, `VAH ${ctx.fmt(P.vah)}`, "#4c8dff"); tx(yl + 14, `VAL ${ctx.fmt(P.val)}`, "#4c8dff");
+    ctx.vpInfo && ctx.vpInfo(P);
+  }
+
+  function pintar() {
+    const { w, h } = dim();
+    svg.setAttribute("width", w); svg.setAttribute("height", h); svg.style.width = w + "px"; svg.style.height = h + "px";
+    cubre.setAttribute("width", w); cubre.setAttribute("height", h);
+    svg.classList.toggle("creando", ctx.dibujando());
+    gL.replaceChildren(); gPrev.replaceChildren();
+    dibs.forEach((dw, j) => { if (dw.k === "t") linea(gL, dw.a, dw.b, dw, j); });
+    if (nuevo && nuevo.b) linea(gPrev, nuevo.a, nuevo.b, { c: ctx.color() }, null);
+    else if (nuevo) { const x = X(t2i(nuevo.a.t)), y = Y(nuevo.a.p); if (x != null && y != null) gPrev.append(el("circle", { cx: x, cy: y, r: 6, class: "gcapa-h", stroke: ctx.color() })); }
+    perfil();
+    ubicarBarra();
+  }
+  // redibuja solo cuando cambia algo (zoom, desplazamiento, escala o tamaño)
+  function bucle() {
+    if (!vivo) return;
+    const r = ts.getVisibleLogicalRange(), { w, h } = dim();
+    const f = [r && r.from.toFixed(2), r && r.to.toFixed(2), w, h, Y(d.c[n - 1]), Y(d.c[0])].join("|");
+    if (f !== firma) { firma = f; pintar(); }
+    raf = requestAnimationFrame(bucle);
+  }
+
+  // ---------- barrita de la línea elegida ----------
+  function ubicarBarra() {
+    if (sel < 0 || !dibs[sel] || arr) { barra.hidden = true; return; }
+    const dw = dibs[sel], xa = X(t2i(dw.a.t)), xb = X(t2i(dw.b.t)), ya = Y(dw.a.p), yb = Y(dw.b.p);
+    if ([xa, xb, ya, yb].some((v) => v == null)) { barra.hidden = true; return; }
+    barra.hidden = false;
+    const { w, h } = dim(), bw = barra.offsetWidth || 220;
+    const x = Math.max(6, Math.min(w - bw - 6, (xa + xb) / 2 - bw / 2)), y = Math.min(ya, yb) - 52;
+    barra.style.left = x + "px"; barra.style.top = Math.max(6, y < 6 ? Math.max(ya, yb) + 16 : y) + "px";
+    if (Math.max(ya, yb) + 60 > h && y < 6) barra.style.top = "6px";
+  }
+  function armarBarra() {
+    const dw = dibs[sel]; if (!dw) return;
+    barra.innerHTML = `<button type="button" data-a="x" aria-pressed="${!!dw.x}" title="Extender la línea hacia adelante">⟶ Extender</button>` +
+      ctx.colores.map((c) => `<button type="button" class="gcapa-c" data-c="${c}" style="--c:${c}" aria-label="Color" aria-pressed="${c === dw.c}"></button>`).join("") +
+      `<button type="button" data-a="del" title="Borrar la línea" aria-label="Borrar la línea">🗑</button>`;
+    barra.querySelector('[data-a="x"]').onclick = () => { dw.x = !dw.x; guardar(); armarBarra(); pintar(); };
+    barra.querySelector('[data-a="del"]').onclick = () => { dibs.splice(sel, 1); sel = -1; guardar(); pintar(); ctx.terminar("Línea borrada."); };
+    barra.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { dw.c = b.dataset.c; guardar(); armarBarra(); pintar(); }));
+  }
+  const guardar = () => { ctx.setDib(dibs); ctx.alCambiar && ctx.alCambiar(dibs); };
+  function elegir(j) { sel = j; if (j >= 0) armarBarra(); pintar(); }
+
+  // ---------- puntero ----------
+  const bloquear = (si) => chart.applyOptions({ handleScroll: !si, handleScale: !si });
+  svg.addEventListener("pointerdown", (ev) => {
+    const tg = ev.target;
+    if (ctx.dibujando()) {
+      const q = punto(ev); if (!q) return;
+      ev.preventDefault(); svg.setPointerCapture(ev.pointerId); bloquear(true);
+      if (!nuevo) nuevo = { a: aDato(q), b: null, x0: q.x, y0: q.y, paso: 1 };
+      else { nuevo.b = aDato(q); nuevo.paso = 2; }
+      arr = { tipo: "nuevo" }; pintar(); return;
+    }
+    const j = tg.dataset && tg.dataset.j !== undefined && tg.dataset.j !== "" ? +tg.dataset.j : -1;
+    if (j < 0 || !dibs[j]) return;
+    ev.preventDefault(); ev.stopPropagation(); svg.setPointerCapture(ev.pointerId); bloquear(true);
+    const q = punto(ev); if (!q) return;
+    const dw = dibs[j];
+    if (sel !== j) { sel = j; armarBarra(); }
+    if (tg.dataset.k) arr = { tipo: "punta", j, k: tg.dataset.k };
+    else arr = { tipo: "toda", j, q0: q, a0: { ...dw.a }, b0: { ...dw.b }, La: t2i(dw.a.t), Lb: t2i(dw.b.t) };
+    barra.hidden = true; pintar();
+  });
+  svg.addEventListener("pointermove", (ev) => {
+    if (ctx.dibujando() && nuevo) { const q = punto(ev); if (q && (arr || nuevo.paso === 1)) { nuevo.b = aDato(q); pintar(); } return; }
+    if (!arr) return;
+    const q = punto(ev); if (!q) return;
+    const dw = dibs[arr.j];
+    if (arr.tipo === "punta") dw[arr.k] = aDato(q);
+    else if (arr.tipo === "toda") {
+      const dL = q.L - arr.q0.L, pr = serie.coordinateToPrice(q.y), p0 = serie.coordinateToPrice(arr.q0.y), dp = pr - p0;
+      const La = Math.max(0, Math.min(all.length - 1, arr.La + dL)), Lb = Math.max(0, Math.min(all.length - 1, arr.Lb + dL));
+      dw.a = { t: all[La], p: arr.a0.p + dp }; dw.b = { t: all[Lb], p: arr.b0.p + dp };
+    }
+    pintar();
+  });
+  const soltar = (ev) => {
+    if (ev && svg.hasPointerCapture && svg.hasPointerCapture(ev.pointerId)) svg.releasePointerCapture(ev.pointerId);
+    bloquear(false);
+    if (arr && arr.tipo === "nuevo" && nuevo) {
+      const q = ev ? punto(ev) : null;
+      const movio = q && Math.hypot(q.x - nuevo.x0, q.y - nuevo.y0) > 12;
+      if (q && (nuevo.paso === 2 || movio)) {
+        nuevo.b = aDato(q);
+        if (t2i(nuevo.b.t) !== t2i(nuevo.a.t) || Math.abs(nuevo.b.p - nuevo.a.p) > 0) {
+          dibs.push({ k: "t", a: nuevo.a, b: nuevo.b, c: ctx.color() }); sel = dibs.length - 1; guardar(); armarBarra();
+          nuevo = null; arr = null; ctx.terminar("Línea de tendencia agregada. Arrastrá las puntas para ajustarla o la línea para moverla."); pintar(); return;
+        }
+      }
+      arr = null; ctx.mensaje && ctx.mensaje("Ahora marcá el segundo punto: la línea te sigue hasta que lo toques."); pintar(); return;
+    }
+    if (arr) { arr = null; guardar(); pintar(); }
+  };
+  svg.addEventListener("pointerup", soltar);
+  svg.addEventListener("pointercancel", soltar);
+  // tocar el gráfico fuera de una línea la deselecciona
+  const fuera = () => { if (sel >= 0 && !arr) elegir(-1); };
+  chart.subscribeClick(fuera);
+  const tecla = (e) => {
+    if (sel >= 0 && (e.key === "Delete" || e.key === "Backspace") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) { e.preventDefault(); dibs.splice(sel, 1); sel = -1; guardar(); pintar(); }
+    if (e.key === "Escape") { if (nuevo) { nuevo = null; arr = null; ctx.terminar(""); } elegir(-1); }
+  };
+  document.addEventListener("keydown", tecla);
+
+  raf = requestAnimationFrame(bucle);
+  return {
+    recargar() { dibs = ctx.getDib(); if (sel >= dibs.length) sel = -1; firma = ""; },
+    cancelar() { nuevo = null; arr = null; firma = ""; },
+    refrescar() { firma = ""; },
+    quitar() { vivo = false; cancelAnimationFrame(raf); document.removeEventListener("keydown", tecla); try { chart.unsubscribeClick(fuera); } catch (e) { /* gráfico ya borrado */ } svg.remove(); barra.remove(); },
+  };
+}
