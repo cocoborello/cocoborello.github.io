@@ -96,13 +96,13 @@ gana ganan ganancia ganancias crece crecen crecimiento supera superó superan me
 beneficio beneficios positivo positiva fuerte sólido solido aprueba aprobó acuerdo dividendo recompra expansión expande lanza lanzamiento
 adquisición recomendación sobreponderar alcista boom eleva elevó elevan duplica triplica histórico
 rises rise rose gains gain jumps jump surges surge soars soar rally rallies record beats beat upgrade upgraded outperform bullish strong growth
-profit profits raises raise boosts boost approval approves deal wins win expands buyback higher tops""".split()
+profit profits raises raise boosts boost approval approves deal wins win expands buyback higher tops inflows entradas""".split()
 NEG = """cae caen cayó cayeron caída caidas caídas baja bajan bajó bajaron desploma desplome derrumbe hunde hunden pierde pierden pérdida pérdidas
 retrocede retroceso recorta recorte recortes despidos crisis riesgo temor temores miedo incertidumbre negativo negativa débil debil peor
 advierte alerta investigación multa multas sanción sanciones aranceles guerra quiebra default inflación recesión rebaja
 bajista liquidación decepciona decepción frena freno
 falls fall fell drops drop plunges plunge slumps slump tumbles tumble sinks sink loses loss losses miss misses downgrade downgraded
-bearish weak warns warning lawsuit probe fine fines tariffs recession inflation cuts cut layoffs crash selloff sell-off lower""".split()
+bearish weak warns warning lawsuit probe fine fines tariffs recession inflation cuts cut layoffs crash selloff sell-off lower outflows salidas fuga""".split()
 # frases que invierten el sentido de las palabras sueltas (pesan más)
 FRASES_POS = ["baja de tasas", "recorte de tasas", "baja las tasas", "supera las expectativas", "superar las expectativas", "beats estimates", "rate cut", "record high", "máximo histórico",
               "riesgo país baja", "riesgo pais baja", "baja el riesgo país", "cae el riesgo país", "perfora", "baja la inflación", "cae la inflación", "inflación baja", "desacelera la inflación", "inflación se desacelera"]
@@ -136,7 +136,9 @@ def unicos(L, n):
     return out
 
 
-BASURA = re.compile(r"class action|investor alert|law firm|shareholder alert|lawsuit filed|rosen law|pomerantz|levi & korsinsky|bragar|glancy|investigation on behalf|patrocinado|publirreportaje", re.I)
+# solo notas de economía y mercados en las secciones generales
+FINANZAS = re.compile(r"d[oó]lar|bonos?|acciones|mercado|bolsa|inflaci[oó]n|tasas?|riesgo pa[ií]s|merval|adrs?|bcra|fmi|econom|pbi|empleo|desempleo|wall street|s&p|nasdaq|dow|fed\b|reserva federal|aranceles?|petr[oó]leo|crudo|oro|bitcoin|cripto|inversi|invers|exportac|importac|reservas|deuda|d[eé]ficit|super[aá]vit|recaudaci|impuesto|bancos?|banco central|cepo|licitaci|caputo|milei|powell|tesoro|treasury|stocks?|markets?|econom|rates?|inflation|tariffs?|earnings|oil|yields?|banks?|crypto|resultados|ganancias|cotizaci|salari|canasta|consumo|ventas|industria|campo|agro|cosecha", re.I)
+BASURA = re.compile(r"cotizaci[oó]n e historial|precio de las acciones, noticias|stock price today|cotizaci[oó]n hoy|quote & history|class action|investor alert|law firm|shareholder alert|lawsuit filed|rosen law|pomerantz|levi & korsinsky|bragar|glancy|investigation on behalf|patrocinado|publirreportaje", re.I)
 
 
 def main():
@@ -152,11 +154,11 @@ def main():
     tickers = list(dict.fromkeys(coco + list(demanda) + base))[:70]
 
     print("Mercado de EE. UU.")
-    mercado = feed("https://www.cnbc.com/id/100003114/device/rss/rss.html", 10, "CNBC") + feed("https://feeds.marketwatch.com/marketwatch/topstories/", 8, "MarketWatch") \
-        + feed("https://finance.yahoo.com/news/rssindex", 8, "Yahoo Finance") + gnews("Wall Street acciones S&P 500", 10) + gnews("Nasdaq mercados bolsa Nueva York", 6)
+    mercado = gnews("Wall Street acciones S&P 500", 12) + gnews("Nasdaq bolsa Nueva York cierre", 8) + gnews("acciones tecnológicas resultados empresas", 6) \
+        + feed("https://feeds.marketwatch.com/marketwatch/marketpulse/", 4, "MarketWatch") + feed("https://www.cnbc.com/id/20409666/device/rss/rss.html", 4, "CNBC")
     print("Economía y política")
     macro = gnews("Reserva Federal tasas inflación", 8) + gnews("aranceles Trump mercados economía", 8) + gnews("economía Estados Unidos empleo PBI", 6) \
-        + feed("https://www.cnbc.com/id/20910258/device/rss/rss.html", 8, "CNBC Economía") + feed("https://www.cnbc.com/id/10000113/device/rss/rss.html", 6, "CNBC Política")
+        + gnews("petróleo OPEP precio mercados", 4) + feed("https://www.cnbc.com/id/20910258/device/rss/rss.html", 4, "CNBC Economía")
     print("Argentina")
     argentina = feed("https://www.ambito.com/rss/pages/economia.xml", 8, "Ámbito") + feed("https://www.cronista.com/files/rss/finanzas-mercados.xml", 8, "El Cronista") \
         + feed("https://www.infobae.com/arc/outboundfeeds/rss/category/economia/", 8, "Infobae") + gnews("dólar riesgo país Merval ADRs", 10) + gnews("Milei economía Caputo mercados", 6)
@@ -166,7 +168,9 @@ def main():
     previo = leer("noticias.json", {})
     out = {"actualizado": HOY.isoformat(), "mercado": [], "macro": [], "argentina": [], "cripto": [], "tickers": {}}
     for k, L, n in (("mercado", mercado, 14), ("macro", macro, 12), ("argentina", argentina, 12), ("cripto", cripto, 8)):
-        out[k] = con_tono(unicos([x for x in L if not BASURA.search(x["ti"])], n)) or previo.get(k, [])
+        ok = [x for x in L if not BASURA.search(x["ti"]) and FINANZAS.search(x["ti"] + " " + x.get("r", ""))]
+        es = [x for x in ok if not re.search(r"\b(the|and|of|to|as|in|for|stocks?)\b", x["ti"])]  # primero en español
+        out[k] = con_tono(unicos(es + [x for x in ok if x not in es], n) if len(es) < n else unicos(es, n)) or previo.get(k, [])
         print(f"  {k}: {len(out[k])} notas")
 
     print(f"Activos ({len(tickers)})")
