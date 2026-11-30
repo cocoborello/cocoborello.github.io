@@ -1,8 +1,8 @@
 """Junta las noticias del día de los mejores medios (feeds RSS públicos, sin claves) y las deja en data/noticias.json.
 
 - Mercado de EE. UU., economía y política que mueve al mercado, Argentina y cripto: medios grandes y Google Noticias en español.
-- Cada activo de la app (Cartera Coco, carteras de los usuarios y base principal): Google Noticias en español
-  (cientos de sitios) y, si no alcanza, Yahoo Finance.
+- Cada activo de la app (Cartera Coco, carteras de los usuarios y base principal): Google Noticias en español (cientos de sitios).
+- Todo en español: las notas en inglés se descartan.
 - Cada nota lleva un tono: "pos" (positiva para el activo o el mercado), "neg" o "neu", calculado con un léxico financiero.
 
 Formato (compatible con la app y los emails):
@@ -138,6 +138,11 @@ def unicos(L, n):
 
 # solo notas de economía y mercados en las secciones generales
 FINANZAS = re.compile(r"d[oó]lar|bonos?|acciones|mercado|bolsa|inflaci[oó]n|tasas?|riesgo pa[ií]s|merval|adrs?|bcra|fmi|econom|pbi|empleo|desempleo|wall street|s&p|nasdaq|dow|fed\b|reserva federal|aranceles?|petr[oó]leo|crudo|oro|bitcoin|cripto|inversi|invers|exportac|importac|reservas|deuda|d[eé]ficit|super[aá]vit|recaudaci|impuesto|bancos?|banco central|cepo|licitaci|caputo|milei|powell|tesoro|treasury|stocks?|markets?|econom|rates?|inflation|tariffs?|earnings|oil|yields?|banks?|crypto|resultados|ganancias|cotizaci|salari|canasta|consumo|ventas|industria|campo|agro|cosecha", re.I)
+INGLES = re.compile(r"\b(the|and|of|to|for|with|from|after|amid|stocks?|shares?|says?|will|its|is|are|on|at|as|by|new|week|report|earnings|market)\b", re.I)
+ESPANOL = re.compile(r"\b(el|la|los|las|de|del|en|y|que|por|con|para|se|un|una|su|sus|al|tras|como|más|es|son|ante|sobre|hoy|qué|cómo|por qué|sube|suben|cae|caen|baja|récord|acciones|dólar|está|están|también|años?|millones)\b|¿|¡", re.I)
+def en_espanol(n):
+    t = n["ti"]
+    return bool(ESPANOL.search(t)) and len(INGLES.findall(t)) < 2 and not re.search(r"\b(the|and|stocks|shares)\b", t, re.I)
 BASURA = re.compile(r"cotizaci[oó]n e historial|precio de las acciones, noticias|stock price today|cotizaci[oó]n hoy|quote & history|class action|investor alert|law firm|shareholder alert|lawsuit filed|rosen law|pomerantz|levi & korsinsky|bragar|glancy|investigation on behalf|patrocinado|publirreportaje", re.I)
 
 
@@ -155,22 +160,21 @@ def main():
 
     print("Mercado de EE. UU.")
     mercado = gnews("Wall Street acciones S&P 500", 12) + gnews("Nasdaq bolsa Nueva York cierre", 8) + gnews("acciones tecnológicas resultados empresas", 6) \
-        + feed("https://feeds.marketwatch.com/marketwatch/marketpulse/", 4, "MarketWatch") + feed("https://www.cnbc.com/id/20409666/device/rss/rss.html", 4, "CNBC")
+        + feed("https://es.investing.com/rss/news_25.rss", 6, "Investing.com") + feed("https://e00-expansion.uecdn.es/rss/mercados.xml", 6, "Expansión")
     print("Economía y política")
     macro = gnews("Reserva Federal tasas inflación", 8) + gnews("aranceles Trump mercados economía", 8) + gnews("economía Estados Unidos empleo PBI", 6) \
-        + gnews("petróleo OPEP precio mercados", 4) + feed("https://www.cnbc.com/id/20910258/device/rss/rss.html", 4, "CNBC Economía")
+        + gnews("petróleo OPEP precio mercados", 4) + gnews("Bloomberg Línea economía Estados Unidos", 4) + feed("https://es.investing.com/rss/news_14.rss", 6, "Investing.com")
     print("Argentina")
     argentina = feed("https://www.ambito.com/rss/pages/economia.xml", 8, "Ámbito") + feed("https://www.cronista.com/files/rss/finanzas-mercados.xml", 8, "El Cronista") \
         + feed("https://www.infobae.com/arc/outboundfeeds/rss/category/economia/", 8, "Infobae") + gnews("dólar riesgo país Merval ADRs", 10) + gnews("Milei economía Caputo mercados", 6)
     print("Cripto")
-    cripto = gnews("bitcoin criptomonedas", 10) + feed("https://www.coindesk.com/arc/outboundfeeds/rss/", 6, "CoinDesk")
+    cripto = gnews("bitcoin criptomonedas", 10) + feed("https://www.criptonoticias.com/feed/", 6, "CriptoNoticias")
 
     previo = leer("noticias.json", {})
     out = {"actualizado": HOY.isoformat(), "mercado": [], "macro": [], "argentina": [], "cripto": [], "tickers": {}}
     for k, L, n in (("mercado", mercado, 14), ("macro", macro, 12), ("argentina", argentina, 12), ("cripto", cripto, 8)):
-        ok = [x for x in L if not BASURA.search(x["ti"]) and FINANZAS.search(x["ti"] + " " + x.get("r", ""))]
-        es = [x for x in ok if not re.search(r"\b(the|and|of|to|as|in|for|stocks?)\b", x["ti"])]  # primero en español
-        out[k] = con_tono(unicos(es + [x for x in ok if x not in es], n) if len(es) < n else unicos(es, n)) or previo.get(k, [])
+        ok = [x for x in L if not BASURA.search(x["ti"]) and FINANZAS.search(x["ti"] + " " + x.get("r", "")) and en_espanol(x)]
+        out[k] = con_tono(unicos(ok, n)) or [x for x in previo.get(k, []) if en_espanol(x)]
         print(f"  {k}: {len(out[k])} notas")
 
     print(f"Activos ({len(tickers)})")
@@ -178,12 +182,12 @@ def main():
         nom = (nombres.get(t) or t).split(" (")[0]
         L = gnews(f'"{nom}" acciones' if nom != t else f"{t} acciones", 6)
         if len(L) < 2:
-            L += feed(f"https://feeds.finance.yahoo.com/rss/2.0/headline?s={urllib.parse.quote(t.replace('.', '-'))}&region=US&lang=en-US", 4, "Yahoo Finance")
-        L = unicos([x for x in L if not BASURA.search(x["ti"])], 4)
+            L += gnews(f"{t} acción bolsa", 4)
+        L = unicos([x for x in L if not BASURA.search(x["ti"]) and en_espanol(x)], 4)
         if L:
             out["tickers"][t] = con_tono(L)
         elif previo.get("tickers", {}).get(t):
-            out["tickers"][t] = [x for x in previo["tickers"][t] if (HOY - dt.date.fromisoformat(x["f"])).days <= 14]
+            out["tickers"][t] = [x for x in previo["tickers"][t] if (HOY - dt.date.fromisoformat(x["f"])).days <= 14 and en_espanol(x)]
         time.sleep(0.6)
     total = sum(len(out[k]) for k in ("mercado", "macro", "argentina", "cripto")) + sum(len(v) for v in out["tickers"].values())
     if total < 10:
