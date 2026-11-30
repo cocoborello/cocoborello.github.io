@@ -21,3 +21,10 @@ Componentes tomados de [Claude Code Templates](https://aitmpl.com) (github.com/d
   o contraseña. Los falsos positivos revisados a mano se marcan en la línea con `secret-scanner: ok`.
 
 Salvo el detector de claves (un script local de Python), son instrucciones de texto: no ejecutan programas ni se conectan a servicios externos.
+
+## Memoria del proyecto y calidad
+- `../CLAUDE.md` y `../docs/ARQUITECTURA.md`: cómo está armada la app (lo lee Claude al empezar cada sesión).
+- `commands/create-architecture-documentation.md` y `commands/generate-tests.md` (aitmpl.com): para actualizar
+  la documentación y sumar pruebas.
+- `hooks/revisar-sintaxis.py` (adaptado de "Lint On Save" de aitmpl.com, activado en `settings.json`): después de
+  cada edición revisa la sintaxis de los .js (`node --check`) y .py, y frena si hay un error.
