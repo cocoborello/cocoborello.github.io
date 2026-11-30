@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301341";
-import { renderFundamental } from "./fundamental.js?v=202611301341";
-import { montarCapa } from "./capa.js?v=202611301341";
+import * as I from "./indicadores.js?v=202611301344";
+import { renderFundamental } from "./fundamental.js?v=202611301344";
+import { montarCapa } from "./capa.js?v=202611301344";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -45,7 +45,7 @@ const fdt = (x) => { if (typeof x !== "number") return fd(x); const z = new Date
 
 const st = {
   t: LS.get("graf.t") || "", tf: LS.get("graf.tf") || "D", rango: LS.get("graf.rango") || "1A",
-  ind: new Set(JSON.parse(LS.get("graf.ind") || '["macd","ursi"]')),
+  ind: new Set(JSON.parse(LS.get("graf.ind") || '["macd","ursi","vp"]')),
   prom: LS.get("graf.prom") !== "0", ops: LS.get("graf.ops") !== "0", fib: LS.get("graf.fib") === "1", ell: LS.get("graf.ell") === "1", vol: LS.get("graf.vol") !== "0",
   sub: LS.get("graf.sub") || "tec", tv: false,
   tipoG: LS.get("graf.tipoG") || "velas", log: LS.get("graf.log") === "1", sr: LS.get("graf.sr") === "1", cmp: LS.get("graf.cmp") || "",
@@ -59,6 +59,12 @@ if (!Array.isArray(MAS)) { // se pasan las medias fijas que tenía elegidas ante
   for (const k of [...st.ind]) { const m = /^(sma|ema)(\d+)$/.exec(k); if (m) { MAS.push({ id: Math.random().toString(36).slice(2, 8), k: m[1], n: +m[2], c: MA_COL[k] || MA_PALETA[MAS.length % MA_PALETA.length] }); st.ind.delete(k); } }
 }
 for (const k of [...st.ind]) if (/^(sma|ema)\d+$/.test(k)) st.ind.delete(k);
+// una sola vez: el perfil de volumen y la EMA 200 pasan a estar por defecto
+if (LS.get("graf.def3") !== "1") {
+  st.ind.add("vp");
+  if (!MAS.some((m) => m.k === "ema" && m.n === 200)) MAS.push({ id: Math.random().toString(36).slice(2, 8), k: "ema", n: 200, c: "#e879f9", w: 2 });
+  LS.set("graf.def3", "1"); LS.set("graf.ind", JSON.stringify([...st.ind])); LS.set("graf.mas", JSON.stringify(MAS));
+}
 const nInd = () => st.ind.size + MAS.length;
 // una sola vez: MACD y Ultimate RSI pasan a estar por defecto (el Ultimate RSI reemplaza al RSI común)
 if (LS.get("graf.def2") !== "1") { st.ind.add("macd"); if (st.ind.has("rsi")) st.ind.delete("rsi"); st.ind.add("ursi"); LS.set("graf.def2", "1"); LS.set("graf.ind", JSON.stringify([...st.ind])); }
