@@ -177,7 +177,7 @@ function pasos(d) {
   const hechos = P.filter((x) => x[0]).length;
   if (hechos === P.length) return "";
   return `<section class="card pasos"><div class="card-h"><h2>Primeros pasos</h2><span class="sub">${hechos} de ${P.length}</span><button type="button" class="x" id="pasosX" aria-label="Ocultar primeros pasos">×</button></div>
-    <div class="pasos-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${hechos}"><i style="width:${(hechos / P.length) * 100}%"></i></div>
+    <div class="pasos-bar" role="progressbar" aria-label="Primeros pasos completados" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${hechos}"><i style="width:${(hechos / P.length) * 100}%"></i></div>
     <ul>${P.map(([ok, l, k]) => `<li class="${ok ? "ok" : ""}"><span class="pasos-c" aria-hidden="true">${ok ? "✓" : ""}</span>${ok ? `<span>${l}</span>` : `<button type="button" class="btn link" data-paso="${k}">${l}</button>`}</li>`).join("")}</ul></section>`;
 }
 

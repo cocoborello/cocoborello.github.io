@@ -7,7 +7,7 @@ const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 for (const tema of ["dark", "light"]) {
   test(`todas las solapas sin errores ni problemas de accesibilidad (${tema})`, async ({ page }) => {
     const errores = await abrir(page, { ls: { "cc.tema": tema } });
-    for (const t of ["coco", "mia", "graf", "news"]) {
+    for (const t of ["inicio", "coco", "mia", "graf", "arg", "news"]) {
       await solapa(page, t); await page.waitForTimeout(t === "graf" ? 2500 : 700);
       await page.addScriptTag({ content: AXE });
       const r = await page.evaluate(() => window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));

@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301405";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301700";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1207,13 +1207,14 @@ window.__track = (n) => track(n);
 window.__coco = () => (D && D.entradas) || [];
 
 // ---------- solapas ----------
-const TABS = ["inicio", "coco", "mia", "graf", "news"];
+const TABS = ["inicio", "coco", "mia", "graf", "arg", "news"];
 const reIni = () => { if (window.__inicio && !$("p-inicio").hidden) window.__inicio(); };
 function show(tab) {
   TABS.forEach((k) => { $("p-" + k).hidden = k !== tab; $("t-" + k).setAttribute("aria-selected", String(k === tab)); });
   LS.set("cocoCartera.tab", tab); track("solapa-" + tab);
   document.querySelectorAll("[data-bnav]").forEach((b) => b.setAttribute("aria-current", b.dataset.bnav === tab ? "page" : "false"));
   if (tab === "inicio" && window.__inicio) window.__inicio();
+  if (tab === "arg" && window.__argentina) window.__argentina();
   if (tab === "coco") renderCoco(); if (tab === "mia") renderMia(); if (tab === "news") renderNews();
   if (tab === "graf" && window.__graf) window.__graf.abrir();
   window.scrollTo(0, 0);

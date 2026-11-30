@@ -49,7 +49,7 @@ test("buscador global: ticker y funciones", async ({ page }) => {
 test("la barra de abajo navega en el celular", async ({ page }, info) => {
   test.skip(info.project.name !== "celular", "solo en el celular");
   await abrir(page);
-  for (const k of ["mia", "graf", "news", "coco", "inicio"]) { await solapa(page, k); await expect(page.locator("#p-" + k)).toBeVisible(); await expect(page.locator(`.bnav [data-bnav="${k}"]`)).toHaveAttribute("aria-current", "page"); }
+  for (const k of ["mia", "graf", "arg", "news", "inicio"]) { await solapa(page, k); await expect(page.locator("#p-" + k)).toBeVisible(); await expect(page.locator(`.bnav [data-bnav="${k}"]`)).toHaveAttribute("aria-current", "page"); }
 });
 
 test.describe("animación de apertura", () => {
@@ -62,4 +62,17 @@ test.describe("animación de apertura", () => {
     await page.reload();
     await expect(page.locator("#splash")).toHaveCount(0);
   });
+});
+
+test("solapa Argentina: dólares, panel líder, bonos y gráficos", async ({ page }) => {
+  const errores = await abrir(page);
+  await solapa(page, "arg");
+  await expect(page.locator("#ag-dolares")).toContainText("Oficial");
+  await expect(page.locator(".ag-hm-t").first()).toBeVisible();
+  await expect(page.locator("#agGRp svg")).toBeVisible();
+  await page.click('[data-bt="Bonares"]');
+  await expect(page.locator("#ag-bonos")).toContainText("AL30D");
+  await page.locator(".ag-hm-t").first().click();
+  await expect(page.locator("#agDet svg")).toBeVisible();
+  expect(errores).toEqual([]);
 });

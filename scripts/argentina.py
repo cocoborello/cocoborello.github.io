@@ -187,6 +187,36 @@ def yahoo(tickers, dias=730):
     return out
 
 
+def merval_solo(dias=730):
+    """el Merval pedido por separado (en la descarga en grupo Yahoo a veces lo devuelve cortado)"""
+    try:
+        import yfinance as yf
+        h = yf.Ticker("^MERV").history(period="2y", interval="1d", auto_adjust=False)
+        s = [[d.strftime("%Y-%m-%d"), round(float(v), 2)] for d, v in h["Close"].dropna().items()]
+        return s if len(s) > 50 else None
+    except Exception as e:
+        print("Merval aparte falló:", e)
+        return None
+
+
+def indice_panel(Y):
+    """respaldo: índice propio del panel líder (promedio de las variaciones diarias, base 100)"""
+    series = {t: dict(s) for t, s in Y.items() if t.endswith(".BA") and len(s) > 50}
+    if len(series) < 8:
+        return None
+    fechas = sorted(set().union(*[set(m) for m in series.values()]))
+    v, out, prev = 100.0, [], {}
+    for f in fechas:
+        rs = [m[f] / prev[t] - 1 for t, m in series.items() if f in m and t in prev and prev[t]]
+        if rs:
+            v *= 1 + sum(rs) / len(rs)
+        for t, m in series.items():
+            if f in m:
+                prev[t] = m[f]
+        out.append([f, round(v, 2)])
+    return out
+
+
 def var_serie(s, k=1):
     return s[-1][1] / s[-1 - k][1] - 1 if s and len(s) > k and s[-1 - k][1] else None
 
@@ -232,13 +262,24 @@ def main():
         escribir(os.path.join(ARG, t.replace("^", "").replace(".BA", "") + ".json"), s)
 
     mv = Y.get("^MERV")
+    out["mervalFuente"] = "merval"
+    if not mv or len(mv) < 50:
+        mv = merval_solo()
+        if mv:
+            escribir(os.path.join(ARG, "MERV.json"), mv)
+        else:
+            mv = indice_panel(Y)
+            if mv:
+                escribir(os.path.join(ARG, "MERV.json"), mv)
+                out["mervalFuente"] = "panel"
+    print(f"Merval: {len(mv or [])} datos ({out['mervalFuente']})")
     ccl = None
     for d in out["dolares"]:
         if d["casa"] in ("contadoconliqui", "ccl"):
             ccl = d["v"]
     if mv:
         out["merval"] = {"v": mv[-1][1], "f": mv[-1][0], "ch": var_serie(mv), "m": var_serie(mv, 21), "a": var_serie(mv, 252),
-                         "usd": mv[-1][1] / ccl if ccl else None}
+                         "usd": mv[-1][1] / ccl if ccl and out["mervalFuente"] == "merval" else None}
     else:
         out["merval"] = previo.get("merval")
 

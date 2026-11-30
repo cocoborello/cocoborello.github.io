@@ -29,7 +29,10 @@ async function sesion(page) {
 // Cambia de solapa como lo haría la persona: barra de abajo en el celular, solapas de arriba en la compu.
 async function solapa(page, k) {
   const abajo = page.locator(`.bnav [data-bnav="${k}"]`);
-  if (await abajo.isVisible()) await abajo.click(); else await page.click("#t-" + k);
+  const arriba = page.locator("#t-" + k);
+  if (await abajo.isVisible()) await abajo.click();
+  else if (await arriba.isVisible()) await arriba.click();
+  else await page.evaluate((x) => window.__show(x), k); // en el celular, Coco se abre desde Inicio
 }
 
 // Sube un archivo en "Cargar" y toca Agregar (o Reemplazar).
