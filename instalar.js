@@ -83,7 +83,7 @@
   window.__vib = vib;
   // pulso de bienvenida en el primer toque de la sesión
   let primero = true; try { primero = !sessionStorage.getItem("cc.vib"); } catch (e) { /* sin almacenamiento */ }
-  if (primero) document.addEventListener("pointerdown", function bienvenida() { document.removeEventListener("pointerdown", bienvenida, true); try { sessionStorage.setItem("cc.vib", "1"); } catch (e) { /* nada */ } vib([14, 60, 22]); }, true);
+  if (primero) document.addEventListener("pointerdown", function bienvenida() { document.removeEventListener("pointerdown", bienvenida, true); try { sessionStorage.setItem("cc.vib", "1"); } catch (e) { /* nada */ } vib([30, 70, 30, 70, 70]); }, true); // "pisotones" del toro
   // toque cortito al cambiar de solapa o usar un acceso rápido
   document.addEventListener("click", (e) => { if (e.target.closest(".bnav button, .tab, .ini-acc button, [data-fav], #segAdd button, .subnav button")) vib(8); }, true);
 })();

@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301403";
-import { renderFundamental } from "./fundamental.js?v=202611301403";
-import { montarCapa } from "./capa.js?v=202611301403";
+import * as I from "./indicadores.js?v=202611301405";
+import { renderFundamental } from "./fundamental.js?v=202611301405";
+import { montarCapa } from "./capa.js?v=202611301405";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

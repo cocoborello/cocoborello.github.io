@@ -33,18 +33,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Extra+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611301403">
-<script src="prefs.js?v=202611301403"></script>
+<link rel="stylesheet" href="estilos.css?v=202611301405">
+<script src="prefs.js?v=202611301405"></script>
 </head>
 <body>
 <!-- Animación de apertura: una vez por sesión, ~1,3 s; se saltea con "reducir movimiento" o al tocar -->
 <div id="splash" class="splash" aria-hidden="true"><div class="sp-in">
   <svg class="sp-chart" viewBox="0 0 320 120"><path class="sp-area" d="M0 104 L28 96 L52 100 L80 84 L104 88 L132 66 L160 72 L188 50 L214 56 L242 34 L270 40 L298 18 L320 12 L320 120 L0 120Z"/><path class="sp-line" d="M0 104 L28 96 L52 100 L80 84 L104 88 L132 66 L160 72 L188 50 L214 56 L242 34 L270 40 L298 18 L320 12"/></svg>
-  <img src="logo-192.webp" alt="" width="104" height="104" class="sp-logo">
+  <div class="sp-bull"><i class="sp-ring r1"></i><i class="sp-ring r2"></i><span class="sp-dust"><i></i><i></i><i></i><i></i><i></i><i></i></span><div class="sp-logo"><img src="logo-192.webp" alt="" width="168" height="168"><i class="sp-glint"></i></div></div>
   <b class="sp-t">Coco Borello</b><span class="sp-s">Tu cartera, clara y en dólares</span>
 </div></div>
 <script>(function(){var s=document.getElementById("splash");try{if(sessionStorage.getItem("cc.splash")||matchMedia("(prefers-reduced-motion: reduce)").matches){s.remove();return;}sessionStorage.setItem("cc.splash","1");}catch(e){}
-var fin=function(){if(!s.isConnected)return;s.classList.add("sp-out");setTimeout(function(){s.remove();},380);};setTimeout(fin,1350);s.addEventListener("pointerdown",fin);})();</script>
+var fin=function(){if(!s.isConnected)return;s.classList.add("sp-out");setTimeout(function(){s.remove();},380);};setTimeout(fin,2050);
+/* tocar la pantalla durante la apertura: pisotón del toro (vibración en Android) y entra a la app */
+s.addEventListener("pointerdown",function(){try{navigator.vibrate&&navigator.vibrate([30,70,30,70,70]);}catch(e){}setTimeout(fin,180);});})();</script>
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <noscript><p style="padding:16px">Cartera Coco Borello: seguí la cartera de Coco contra el S&amp;P 500 y armá la tuya con métricas profesionales, gráficos y noticias del mercado en español. Para usar la app, activá JavaScript en tu navegador.</p></noscript>
 
@@ -483,14 +485,14 @@ var fin=function(){if(!s.isConnected)return;s.classList.add("sp-out");setTimeout
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611301403"></script>
-<script type="module" src="auth.js?v=202611301403"></script>
-<script type="module" src="importar.js?v=202611301403"></script>
-<script type="module" src="soporte.js?v=202611301403"></script>
-<script src="instalar.js?v=202611301403"></script>
-<script type="module" src="asistente.js?v=202611301403"></script>
-<script type="module" src="inicio.js?v=202611301403"></script>
-<script type="module" src="graficos.js?v=202611301403"></script>
+<script type="module" src="app.js?v=202611301405"></script>
+<script type="module" src="auth.js?v=202611301405"></script>
+<script type="module" src="importar.js?v=202611301405"></script>
+<script type="module" src="soporte.js?v=202611301405"></script>
+<script src="instalar.js?v=202611301405"></script>
+<script type="module" src="asistente.js?v=202611301405"></script>
+<script type="module" src="inicio.js?v=202611301405"></script>
+<script type="module" src="graficos.js?v=202611301405"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
