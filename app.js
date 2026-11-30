@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301349";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301403";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1207,28 +1207,34 @@ window.__track = (n) => track(n);
 window.__coco = () => (D && D.entradas) || [];
 
 // ---------- solapas ----------
-const TABS = ["coco", "mia", "graf", "news"];
+const TABS = ["inicio", "coco", "mia", "graf", "news"];
+const reIni = () => { if (window.__inicio && !$("p-inicio").hidden) window.__inicio(); };
 function show(tab) {
   TABS.forEach((k) => { $("p-" + k).hidden = k !== tab; $("t-" + k).setAttribute("aria-selected", String(k === tab)); });
   LS.set("cocoCartera.tab", tab); track("solapa-" + tab);
+  document.querySelectorAll("[data-bnav]").forEach((b) => b.setAttribute("aria-current", b.dataset.bnav === tab ? "page" : "false"));
+  if (tab === "inicio" && window.__inicio) window.__inicio();
   if (tab === "coco") renderCoco(); if (tab === "mia") renderMia(); if (tab === "news") renderNews();
   if (tab === "graf" && window.__graf) window.__graf.abrir();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => show(b.dataset.tab)));
 // tocar un ticker (alertas, posiciones, análisis) abre su análisis fundamental
+window.__show = (t) => show(t);
 window.__irA = (t, k = "fund") => { if (!t || !window.__graf || !window.__graf.ir) return; window.__graf.ir(t, k); show("graf"); };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-fund],[data-graf]"); if (!b || b.closest("#gChips")) return; e.preventDefault(); window.__irA(b.dataset.fund || b.dataset.graf, b.dataset.fund ? "fund" : "tec"); });
 document.addEventListener("palert", () => renderMia());
 // datos para el asistente
 window.__datos = () => {
   const plata = (A) => { if (!A || !A.pond) return null; let val = 0, cost = 0, real = 0; A.E.forEach((x) => { const e = x.e; if (x.c.fin) real += e.q * (e.pv - e.px); else { cost += e.q * e.px; val += e.q * (x.c.v ?? e.px); } }); return { val, cost, real }; };
-  return { logged: !!(window.__auth && window.__auth.uid), mia: LAST.mia, coco: LAST.coco, hoy: hoyMia(), cal: CAL, today: today(),
+  if (!LAST.mia && MIA.length && PR) LAST.mia = analyze(MIA.map((m) => ({ ...m, n: nombre(m.t) })), allSeries(), hoyMia());
+  if (!LAST.coco && D && PR) LAST.coco = analyze(D.entradas || [], allSeries(), hoyMia());
+  return { logged: !!(window.__auth && window.__auth.uid), listo: !!PR, mia: LAST.mia, coco: LAST.coco, mepH: MEPH, cclH: CCLH, series: allSeries(), cocoInicio: D && D.inicio, hoy: hoyMia(), cal: CAL, today: today(),
     pr: LAST.mia ? plataReal(LAST.mia) : null, mov: MIA, cocoMov: D ? D.entradas || [] : [], uid: window.__auth && window.__auth.uid, res: RES, news: NEWS, sect: SECT, divon: DIVON,
     grupos: (A) => (A ? groupLots(A.ab, false).sort((a, b) => b.w - a.w) : []), alertas: (A) => (A ? priceAlerts(A, allSeries()) : []), plata, newsFor, nombre, serie: (t) => allSeries()[t] || null, nOps: MIA.length };
 };
 // el logo lleva al inicio (Cartera Coco)
-$("brandHome").addEventListener("click", (e) => { e.preventDefault(); const d = document.querySelector("dialog[open]"); if (d) d.close(); show("coco"); if (location.hash) history.replaceState(null, "", location.pathname); });
+$("brandHome").addEventListener("click", (e) => { e.preventDefault(); const d = document.querySelector("dialog[open]"); if (d) d.close(); show("inicio"); if (location.hash) history.replaceState(null, "", location.pathname); });
 document.querySelector(".tabs").addEventListener("keydown", (e) => {
   const t = [...document.querySelectorAll(".tab")], i = t.indexOf(document.activeElement); if (i < 0) return;
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const j = (i + (e.key === "ArrowRight" ? 1 : -1) + t.length) % t.length; t[j].focus(); show(t[j].dataset.tab); }
@@ -1253,7 +1259,7 @@ function load(btn) {
       for (const t in PR.cierres) { const a = PR.cierres[t], s = []; for (let i = 0; i < F.length; i++) if (a[i] != null) s.push([F[i], a[i]]); PRS[t] = s; }
     }
     if (n.status === "fulfilled") NEWS = n.value;
-    fillDatalist(); renderCoco(); renderMia(); renderNews();
+    fillDatalist(); renderCoco(); renderMia(); renderNews(); reIni();
     if (btn) $("refMsg").textContent = hoyMia() !== prev ? `Listo: precios al cierre del ${fd(hoyMia())}.` : `Ya tenés lo último: precios al cierre del ${fd(hoyMia())}.`;
   }).finally(() => { if (btn) btn.disabled = false; });
 }
@@ -1265,6 +1271,8 @@ document.addEventListener("prefs", (e) => {
   $("cocoEye").textContent = PREF.enPesos() ? "Cartera modelo · En pesos (dólar MEP)" : "Cartera modelo · En dólares";
   if (D) { renderCoco(); renderMia(); }
 });
-const h = (location.hash || "").slice(1), saved = LS.get("cocoCartera.tab");
-show(TABS.includes(h) ? h : TABS.includes(saved) ? saved : "coco");
+// la app abre en Inicio; desde ahí se recuerda la última solapa (la primera vez con la versión nueva, Inicio)
+const h = (location.hash || "").slice(1), saved = LS.get("cc.ini1") ? LS.get("cocoCartera.tab") : "inicio"; LS.set("cc.ini1", "1");
+show(TABS.includes(h) ? h : TABS.includes(saved) ? saved : "inicio");
+{ const sm = window.__setMia; window.__setMia = (d) => { sm(d); reIni(); }; }
 load();

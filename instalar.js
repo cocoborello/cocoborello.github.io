@@ -75,3 +75,15 @@
   window.__chkVer = () => { ultimo = 0; return buscarVersion(); };
   window.addEventListener("load", () => { red(); ultimo = Date.now(); });
 })();
+
+// Vibración (háptica) en el celular. Android solo deja vibrar después de que la persona toca la pantalla,
+// y el iPhone no lo permite desde una web: ahí simplemente no pasa nada.
+(function () {
+  const vib = (p) => { try { if (navigator.vibrate && !matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate(p); } catch (e) { /* no soportado */ } };
+  window.__vib = vib;
+  // pulso de bienvenida en el primer toque de la sesión
+  let primero = true; try { primero = !sessionStorage.getItem("cc.vib"); } catch (e) { /* sin almacenamiento */ }
+  if (primero) document.addEventListener("pointerdown", function bienvenida() { document.removeEventListener("pointerdown", bienvenida, true); try { sessionStorage.setItem("cc.vib", "1"); } catch (e) { /* nada */ } vib([14, 60, 22]); }, true);
+  // toque cortito al cambiar de solapa o usar un acceso rápido
+  document.addEventListener("click", (e) => { if (e.target.closest(".bnav button, .tab, .ini-acc button, [data-fav], #segAdd button, .subnav button")) vib(8); }, true);
+})();

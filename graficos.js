@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301349";
-import { renderFundamental } from "./fundamental.js?v=202611301349";
-import { montarCapa } from "./capa.js?v=202611301349";
+import * as I from "./indicadores.js?v=202611301403";
+import { renderFundamental } from "./fundamental.js?v=202611301403";
+import { montarCapa } from "./capa.js?v=202611301403";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -792,6 +792,7 @@ function tickers() {
   return Object.keys(S).sort();
 }
 function chips() {
+  try { FAVS = JSON.parse(LS.get("graf.favs") || "[]"); } catch (e) { /* lista vacía */ } // la lista también se edita desde Inicio
   const mias = [...new Set((window.__mia ? window.__mia.list() : []).filter((m) => m.pv == null).map((m) => m.t))];
   const coco = [...new Set((window.__coco ? window.__coco() : []).filter((e) => e.pv == null).map((e) => e.t))];
   const S = window.__mia ? window.__mia.series() : {};

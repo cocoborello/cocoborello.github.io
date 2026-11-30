@@ -1,0 +1,65 @@
+// Inicio: portada para quien no tiene cuenta, mercado de hoy, lista de seguimiento, buscador y animación de apertura.
+const { test, expect } = require("@playwright/test");
+const { abrir, sesion, solapa } = require("./ayuda");
+
+test("la app abre en Inicio con la portada y el mercado de hoy", async ({ page }) => {
+  const errores = await abrir(page);
+  await expect(page.locator("#p-inicio")).toBeVisible();
+  await expect(page.locator(".portada h1")).toContainText("CEDEARs");
+  await expect(page.locator(".mk").first()).toContainText("S&P 500");
+  await page.click('.portada .port-f [data-ir="graf"]');
+  await expect(page.locator("#p-graf")).toBeVisible();
+  expect(errores).toEqual([]);
+});
+
+test("con sesión y cartera: saldo, activos del día, accesos rápidos", async ({ page }) => {
+  await abrir(page); await sesion(page);
+  await page.evaluate(() => { window.__setMia([{ id: "a", data: { t: "NVDA", f: "2025-06-02", px: 120, q: 3 } }, { id: "b", data: { t: "MELI", f: "2025-06-02", px: 1900, q: 1 } }]); window.__show("inicio"); });
+  await expect(page.locator(".ini-saldo")).toContainText("US$");
+  await expect(page.locator(".portada")).toHaveCount(0);
+  await expect(page.locator(".lst").first()).toContainText("NVDA");
+  await page.click('[data-acc="importar"]');
+  await expect(page.locator("#impSec")).toBeVisible();
+});
+
+test("lista de seguimiento: agregar y quitar", async ({ page }) => {
+  await abrir(page);
+  await page.fill("#segIn", "aapl"); await page.click("#segAdd button");
+  await expect(page.locator('[data-unfav="AAPL"]')).toHaveCount(1);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("graf.favs")))).toContain("AAPL");
+  await page.click('[data-unfav="AAPL"]');
+  await expect(page.locator('[data-unfav="AAPL"]')).toHaveCount(0);
+});
+
+test("buscador global: ticker y funciones", async ({ page }) => {
+  await abrir(page);
+  await page.click("#buscaBtn");
+  await page.fill("#buscaIn", "meli");
+  await expect(page.locator("#buscaR")).toContainText("MELI");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#p-graf")).toBeVisible();
+  // sin cuenta, "importar" lleva a entrar; con sesión, directo al importador
+  await page.click("#buscaBtn"); await page.fill("#buscaIn", "importar"); await page.keyboard.press("Enter");
+  await expect(page.locator("#p-mia")).toBeVisible();
+  await sesion(page);
+  await page.click("#buscaBtn"); await page.fill("#buscaIn", "importar"); await page.keyboard.press("Enter");
+  await expect(page.locator("#impSec")).toBeVisible();
+});
+
+test("la barra de abajo navega en el celular", async ({ page }, info) => {
+  test.skip(info.project.name !== "celular", "solo en el celular");
+  await abrir(page);
+  for (const k of ["mia", "graf", "news", "coco", "inicio"]) { await solapa(page, k); await expect(page.locator("#p-" + k)).toBeVisible(); await expect(page.locator(`.bnav [data-bnav="${k}"]`)).toHaveAttribute("aria-current", "page"); }
+});
+
+test.describe("animación de apertura", () => {
+  test.use({ reducedMotion: "no-preference" });
+  test("aparece una vez por sesión y se va sola", async ({ page }) => {
+    await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
+    await page.goto("/index.html");
+    await expect(page.locator("#splash")).toBeVisible();
+    await expect(page.locator("#splash")).toHaveCount(0, { timeout: 4000 });
+    await page.reload();
+    await expect(page.locator("#splash")).toHaveCount(0);
+  });
+});

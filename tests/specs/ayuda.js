@@ -26,9 +26,15 @@ async function sesion(page) {
   });
 }
 
+// Cambia de solapa como lo haría la persona: barra de abajo en el celular, solapas de arriba en la compu.
+async function solapa(page, k) {
+  const abajo = page.locator(`.bnav [data-bnav="${k}"]`);
+  if (await abajo.isVisible()) await abajo.click(); else await page.click("#t-" + k);
+}
+
 // Sube un archivo en "Cargar" y toca Agregar (o Reemplazar).
 async function importar(page, archivo, modo = "agregar") {
-  await page.click("#t-mia");
+  await solapa(page, "mia");
   await page.click('#dMia [data-st="more"]').catch(() => {});
   await page.setInputFiles("#impFile", FIXT(archivo));
   await page.waitForFunction(() => !document.getElementById("impAdd").disabled, null, { timeout: 20_000 });
@@ -45,4 +51,4 @@ const resumen = (page) => page.evaluate(() => {
   return o;
 });
 
-module.exports = { abrir, sesion, importar, resumen, FIXT };
+module.exports = { abrir, sesion, importar, resumen, solapa, FIXT };

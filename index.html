@@ -33,10 +33,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Extra+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611301349">
-<script src="prefs.js?v=202611301349"></script>
+<link rel="stylesheet" href="estilos.css?v=202611301403">
+<script src="prefs.js?v=202611301403"></script>
 </head>
 <body>
+<!-- Animación de apertura: una vez por sesión, ~1,3 s; se saltea con "reducir movimiento" o al tocar -->
+<div id="splash" class="splash" aria-hidden="true"><div class="sp-in">
+  <svg class="sp-chart" viewBox="0 0 320 120"><path class="sp-area" d="M0 104 L28 96 L52 100 L80 84 L104 88 L132 66 L160 72 L188 50 L214 56 L242 34 L270 40 L298 18 L320 12 L320 120 L0 120Z"/><path class="sp-line" d="M0 104 L28 96 L52 100 L80 84 L104 88 L132 66 L160 72 L188 50 L214 56 L242 34 L270 40 L298 18 L320 12"/></svg>
+  <img src="logo-192.webp" alt="" width="104" height="104" class="sp-logo">
+  <b class="sp-t">Coco Borello</b><span class="sp-s">Tu cartera, clara y en dólares</span>
+</div></div>
+<script>(function(){var s=document.getElementById("splash");try{if(sessionStorage.getItem("cc.splash")||matchMedia("(prefers-reduced-motion: reduce)").matches){s.remove();return;}sessionStorage.setItem("cc.splash","1");}catch(e){}
+var fin=function(){if(!s.isConnected)return;s.classList.add("sp-out");setTimeout(function(){s.remove();},380);};setTimeout(fin,1350);s.addEventListener("pointerdown",fin);})();</script>
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <noscript><p style="padding:16px">Cartera Coco Borello: seguí la cartera de Coco contra el S&amp;P 500 y armá la tuya con métricas profesionales, gráficos y noticias del mercado en español. Para usar la app, activá JavaScript en tu navegador.</p></noscript>
 
@@ -48,6 +56,7 @@
     </a>
     <div class="top-act">
     <button class="mon-tg" id="monTg" type="button" role="switch" aria-checked="true" aria-label="Ver en dólares (apagado: pesos al dólar MEP)" title="Cambiar entre pesos y dólares"><span class="mt-a">ARS</span><i aria-hidden="true"></i><span class="mt-u" id="monTgU">MEP</span></button>
+    <button class="icon-btn" id="buscaBtn" type="button" aria-haspopup="dialog" aria-label="Buscar una acción, cripto o función" title="Buscar (tecla /)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <button class="icon-btn" id="eyeBtn" type="button" aria-pressed="false" aria-label="Ocultar saldos" title="Ocultar saldos"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
     <div class="pref-w"><button class="pref-btn" id="prefBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="prefPop" title="Moneda, tema y saldos"><span class="pref-mon">US$</span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <div class="pref-pop" id="prefPop" hidden role="group" aria-label="Preferencias">
@@ -66,7 +75,8 @@
   </div>
   <div class="wrap">
     <nav class="tabs" role="tablist" aria-label="Secciones">
-      <button class="tab" role="tab" id="t-coco" aria-controls="p-coco" aria-selected="true" data-tab="coco" type="button"><span class="tl-x">Cartera </span>Coco</button>
+      <button class="tab" role="tab" id="t-inicio" aria-controls="p-inicio" aria-selected="true" data-tab="inicio" type="button">Inicio</button>
+      <button class="tab" role="tab" id="t-coco" aria-controls="p-coco" aria-selected="false" data-tab="coco" type="button"><span class="tl-x">Cartera </span>Coco</button>
       <button class="tab" role="tab" id="t-mia" aria-controls="p-mia" aria-selected="false" data-tab="mia" type="button">Mi cartera</button>
       <button class="tab" role="tab" id="t-graf" aria-controls="p-graf" aria-selected="false" data-tab="graf" type="button"><span class="tab2">Gráficos <small>y fundamentales</small></span></button>
       <button class="tab" role="tab" id="t-news" aria-controls="p-news" aria-selected="false" data-tab="news" type="button">Noticias</button>
@@ -92,7 +102,11 @@
 
 <div id="contenido">
 <!-- ================= CARTERA COCO ================= -->
-<main id="p-coco" class="panel" role="tabpanel" aria-labelledby="t-coco">
+<!-- ================= INICIO ================= -->
+<main id="p-inicio" class="panel" role="tabpanel" aria-labelledby="t-inicio">
+  <div class="wrap ini" id="ini"><p class="sub">Cargando…</p></div>
+</main>
+<main id="p-coco" class="panel" role="tabpanel" aria-labelledby="t-coco" hidden>
   <div class="wrap">
     <div class="page-head">
       <div>
@@ -454,6 +468,11 @@
   <form class="as-f" id="asForm" autocomplete="off"><input id="asIn" placeholder="Preguntá algo o escribí un ticker…" aria-label="Tu pregunta" maxlength="200"><button type="button" class="as-mic" id="asMic" hidden aria-label="Preguntar hablando"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></button><button type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 20.5l18-8.5L3 3.5v6.6l12 1.9-12 1.9z"/></svg></button></form>
   <p class="as-foot">Calcula todo en tu celular con los datos de la app. No es recomendación de inversión.</p>
 </section>
+<nav class="bnav" aria-label="Secciones"><button type="button" data-bnav="inicio" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Inicio</span></button><button type="button" data-bnav="mia" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10.5h17M8 6.5V5a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 1 16 5v1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Mi cartera</span></button><button type="button" data-bnav="graf" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 15V9M12 15V5M17 15v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Gráficos</span></button><button type="button" data-bnav="news" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11v14H6.5A1.5 1.5 0 0 1 5 17.5zM16 9h3v8.5a1.5 1.5 0 0 1-3 0M8 9h5M8 12.5h5M8 16h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Noticias</span></button><button type="button" data-bnav="coco" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 9 11l4 3 7-7M15 7h5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Coco</span></button></nav>
+<dialog id="busca" class="busca" aria-label="Buscar">
+  <div class="busca-in"><div class="busca-q"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="buscaIn" type="search" autocomplete="off" spellcheck="false" placeholder="Acción, cripto o qué querés hacer…" aria-label="Buscar" aria-controls="buscaR"><button type="button" class="busca-x" aria-label="Cerrar">Esc</button></div>
+  <ul id="buscaR" class="busca-r" role="listbox" aria-label="Resultados"></ul></div>
+</dialog>
 <footer class="foot"><div class="wrap">
   <p>Es el registro de las operaciones de Coco para compartir con amigos, no una recomendación de compra o venta. Rendimientos pasados no garantizan resultados futuros. <a href="privacidad.html">Privacidad</a> · <a href="#" id="helpFoot">Ayuda y soporte</a>.</p>
   <details class="foot-more"><summary>Cómo se calcula y cuándo se actualiza</summary>
@@ -464,13 +483,14 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611301349"></script>
-<script type="module" src="auth.js?v=202611301349"></script>
-<script type="module" src="importar.js?v=202611301349"></script>
-<script type="module" src="soporte.js?v=202611301349"></script>
-<script src="instalar.js?v=202611301349"></script>
-<script type="module" src="asistente.js?v=202611301349"></script>
-<script type="module" src="graficos.js?v=202611301349"></script>
+<script type="module" src="app.js?v=202611301403"></script>
+<script type="module" src="auth.js?v=202611301403"></script>
+<script type="module" src="importar.js?v=202611301403"></script>
+<script type="module" src="soporte.js?v=202611301403"></script>
+<script src="instalar.js?v=202611301403"></script>
+<script type="module" src="asistente.js?v=202611301403"></script>
+<script type="module" src="inicio.js?v=202611301403"></script>
+<script type="module" src="graficos.js?v=202611301403"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

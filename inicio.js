@@ -1,0 +1,302 @@
+// Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
+// Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
+// semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
+// También maneja la barra de navegación de abajo (celular) y el buscador global (botón 🔍 o tecla "/").
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* opcional */ } } };
+const nf = (x, d = 2) => (x == null || !isFinite(x) ? "—" : nfAR(Number(x), d, d));
+const pc = (x, d = 2) => (x == null || !isFinite(x) ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + nfAR(Math.abs(x * 100), d, d) + "%");
+const cls = (x) => (x > 0 ? "pos" : x < 0 ? "neg" : "");
+const fd = (d) => String(d || "").slice(0, 10).split("-").reverse().slice(0, 2).join("/");
+const CRIPTO = new Set(["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "AVAX", "DOT", "LINK", "LTC", "TRX"]);
+const favs = () => { try { return JSON.parse(LS.get("graf.favs") || "[]"); } catch (e) { return []; } };
+const setFavs = (a) => LS.set("graf.favs", JSON.stringify(a.slice(0, 30)));
+
+// ---------- datos auxiliares ----------
+const varDia = (s) => (s && s.length > 1 ? s[s.length - 1][1] / s[s.length - 2][1] - 1 : null);
+const ult = (s) => (s && s.length ? s[s.length - 1][1] : null);
+function spark(s, n = 22) {
+  if (!s || s.length < 3) return "";
+  const v = s.slice(-n).map((x) => x[1]), mn = Math.min(...v), mx = Math.max(...v), W = 72, H = 24;
+  const pts = v.map((y, i) => `${((i / (v.length - 1)) * W).toFixed(1)},${(H - 2 - ((y - mn) / (mx - mn || 1)) * (H - 4)).toFixed(1)}`).join(" ");
+  return `<svg class="spk ${v[v.length - 1] >= v[0] ? "up" : "dn"}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+// precios de criptos en vivo (Binance, sin clave), con caché de 1 minuto
+const CR = {}; let crT = 0;
+async function criptos(ts) {
+  const faltan = ts.filter((t) => CRIPTO.has(t));
+  if (!faltan.length || Date.now() - crT < 60e3) return;
+  crT = Date.now();
+  try {
+    const q = encodeURIComponent(JSON.stringify(faltan.map((t) => t + "USDT")));
+    const r = await fetch(`https://data-api.binance.vision/api/v3/ticker/24hr?symbols=${q}`);
+    if (!r.ok) return;
+    (await r.json()).forEach((x) => { CR[x.symbol.replace("USDT", "")] = { p: +x.lastPrice, ch: +x.priceChangePercent / 100 }; });
+    render();
+  } catch (e) { /* sin conexión */ }
+}
+// series que no están en la base principal (lista de seguimiento): se piden a la base ampliada
+const pedidas = new Set();
+function pedir(ts, S) {
+  const M = window.__mia; if (!M || !M.cargarSeries) return;
+  const f = ts.filter((t) => !S[t] && !CRIPTO.has(t) && !pedidas.has(t)); if (!f.length) return;
+  f.forEach((t) => pedidas.add(t));
+  M.cargarSeries(f).then(() => render()).catch(() => {});
+}
+
+// ---------- saludo y estado del mercado ----------
+function mercadoAbierto() {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date());
+  const g = (t) => (p.find((x) => x.type === t) || {}).value;
+  const dia = g("weekday"), min = +g("hour") * 60 + +g("minute");
+  return !["Sat", "Sun"].includes(dia) && min >= 570 && min < 960;
+}
+function saludo() {
+  const h = new Date().getHours();
+  return h < 6 ? "Buenas noches" : h < 13 ? "Buen día" : h < 20 ? "Buenas tardes" : "Buenas noches";
+}
+
+// ---------- navegación ----------
+function ir(tab, sel, sub) {
+  window.__show && window.__show(tab);
+  setTimeout(() => {
+    const raiz = tab === "mia" ? $("dMia") : null;
+    if (raiz && sub) { const b = raiz.querySelector(`[data-st="${sub}"]`); if (b) b.click(); }
+    const el = sel && document.querySelector(sel);
+    if (el) { const sp = el.closest("[data-sp]"); if (sp && sp.hidden && raiz) { const b = raiz.querySelector(`[data-st="${sp.dataset.sp}"]`); if (b) b.click(); } el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  }, 120);
+}
+
+// ---------- tarjetas ----------
+function mercado(d) {
+  const S = d.series, items = [["SPY", "S&P 500"], ["QQQ", "Nasdaq"], ["DIA", "Dow Jones"]].map(([t, n]) => ({ t, n, v: ult(S[t]), ch: varDia(S[t]), s: S[t], usd: true }));
+  // el dólar repite el valor del viernes los fines de semana: se compara contra el día hábil anterior
+  const habil = (h) => (h || []).filter(([f]) => { const w = new Date(f + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6; });
+  const dol = (h0, n) => { const h = habil(h0); return h.length > 1 ? { n, v: h[h.length - 1][1], ch: h[h.length - 1][1] / h[h.length - 2][1] - 1, s: h, ars: true } : null; };
+  items.push(dol(d.mepH, "Dólar MEP"), dol(d.cclH, "Dólar CCL"));
+  if (CR.BTC) items.push({ t: "BTC", n: "Bitcoin", v: CR.BTC.p, ch: CR.BTC.ch, usd: true });
+  const tile = (x) => `<${x.t ? `button type="button" data-graf="${x.t}"` : "div"} class="mk">
+      <span class="mk-n">${esc(x.n)}</span><b class="mk-v">${x.ars ? "$ " + nf(x.v, 0) : nf(x.v, x.v > 1000 ? 0 : 2)}</b>
+      <span class="mk-c ${cls(x.ch)}">${pc(x.ch)}</span>${spark(x.s)}</${x.t ? "button" : "div"}>`;
+  const abierto = mercadoAbierto();
+  return `<section class="ini-sec"><div class="ini-h"><h2>El mercado hoy</h2><span class="sub"><i class="dot ${abierto ? "on" : ""}"></i>${abierto ? "Wall Street abierto" : "Wall Street cerrado"} · cierre del ${fd(d.hoy)}</span></div>
+    <div class="mk-row">${items.filter((x) => x && x.v != null).map(tile).join("")}</div></section>`;
+}
+
+function tuPlata(d) {
+  if (!d.logged) {
+    return `<section class="card ini-cta"><h2>Seguí tu cartera contra el S&amp;P 500</h2>
+      <p>Cargá tus CEDEAR y acciones (o importá el archivo de tu broker) y mirá tu resultado real en dólares, día a día. Gratis.</p>
+      <div class="row-btns"><button type="button" class="btn primary" data-ir="mia">Crear mi cuenta gratis</button><button type="button" class="btn ghost" data-ir="mia">Ya tengo cuenta</button></div></section>`;
+  }
+  if (!d.nOps) {
+    return `<section class="card ini-cta"><h2>Cargá tu cartera en un minuto</h2>
+      <p>Bajá el archivo de movimientos de Balanz, Cocos, IOL o Bull Market e importalo: la app arma tu cartera sola, con tu saldo como en el broker.</p>
+      <div class="row-btns"><button type="button" class="btn primary" data-acc="importar">Importar de mi broker</button><button type="button" class="btn ghost" data-acc="cargar">Cargar una compra a mano</button></div></section>`;
+  }
+  const pr = d.pr; if (!pr) return "";
+  const hoy = pr.valorAyer != null ? pr.valorHoy - pr.valorAyer : null, hoyP = pr.valorAyer ? hoy / pr.valorAyer : null;
+  const vs = pr.r != null && pr.b != null ? pr.r - pr.b : null;
+  return `<section class="card ini-plata"><button type="button" class="ini-plata-in" data-ir="mia" aria-label="Ver Mi cartera">
+      <span class="sub">Tu cartera</span>
+      <b class="ini-saldo">${window.money(pr.valorHoy)}</b>
+      <span class="ini-l"><span class="${cls(hoy)}">${hoy == null ? "" : window.money(hoy, 2, { signo: true }) + " hoy"} ${hoyP == null ? "" : `(${pc(hoyP)})`}</span></span>
+      <span class="ini-l">Resultado total <b class="${cls(pr.r)}">${pc(pr.r, 1)}</b>${vs == null ? "" : ` · <span class="${cls(vs)}">${vs >= 0 ? "le ganás" : "perdés"} al S&amp;P por ${nf(Math.abs(vs) * 100, 1)} pts</span>`}</span>
+      <span class="ini-ver">Ver mi cartera ›</span></button></section>`;
+}
+
+function movidas(d) {
+  if (!d.mia || !d.mia.ab || !d.mia.ab.length) return "";
+  const S = d.series, G = d.grupos(d.mia).map((g) => ({ ...g, ch: varDia(S[g.t]), px: ult(S[g.t]) })).filter((g) => g.ch != null).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch)).slice(0, 5);
+  if (!G.length) return "";
+  return `<section class="card"><div class="card-h"><h2>Tus activos hoy</h2><span class="sub">los que más se movieron</span></div>
+    <ul class="lst">${G.map((g) => `<li><button type="button" data-graf="${esc(g.t)}"><span class="lst-t"><b>${esc(g.t)}</b><small>${esc(g.n || "")}</small></span>${spark(S[g.t])}<span class="lst-v"><b>US$ ${nf(g.px)}</b><small class="${cls(g.ch)}">${pc(g.ch)}</small></span></button></li>`).join("")}</ul></section>`;
+}
+
+function seguimiento(d) {
+  const F = favs(), S = d.series;
+  pedir(F, S); criptos(F.concat(["BTC"]));
+  const fila = (t) => {
+    const c = CRIPTO.has(t) ? CR[t] : null, s = S[t], px = c ? c.p : ult(s), ch = c ? c.ch : varDia(s);
+    return `<li><button type="button" data-graf="${esc(t)}"><span class="lst-t"><b>${esc(t)}</b><small>${esc((d.nombre && d.nombre(t)) || (CRIPTO.has(t) ? "Cripto" : ""))}</small></span>${spark(s)}<span class="lst-v"><b>${px == null ? "…" : "US$ " + nf(px, px < 1 ? 4 : 2)}</b><small class="${cls(ch)}">${pc(ch)}</small></span></button><button type="button" class="lst-x" data-unfav="${esc(t)}" aria-label="Sacar ${esc(t)} de la lista">×</button></li>`;
+  };
+  const sug = ["SPY", "NVDA", "MELI", "BTC", "AAPL", "GGAL"].filter((t) => !F.includes(t));
+  return `<section class="card"><div class="card-h"><h2>Tu lista de seguimiento</h2><span class="sub">${F.length ? `${F.length} ${F.length === 1 ? "activo" : "activos"}` : "lo que querés mirar de cerca"}</span></div>
+    ${F.length ? `<ul class="lst">${F.map(fila).join("")}</ul>` : `<p class="sub">Sumá las acciones o criptos que querés seguir: ves su precio y cómo vienen sin buscarlas cada vez.</p>`}
+    <form class="seg-add" id="segAdd"><input id="segIn" list="tickList" autocomplete="off" spellcheck="false" placeholder="Agregar: AAPL, BTC…" aria-label="Agregar a tu lista"><button class="btn sm" type="submit">Agregar</button></form>
+    ${sug.length ? `<div class="seg-sug"><span class="sub">Sugeridos:</span>${sug.slice(0, 5).map((t) => `<button type="button" class="chip" data-fav="${t}">+ ${t}</button>`).join("")}</div>` : ""}</section>`;
+}
+
+function agenda(d) {
+  const ev = d.cal && d.cal.ev; if (!ev) return "";
+  const mias = d.mia ? d.grupos(d.mia).map((g) => g.t) : [], coco = (d.cocoMov || []).filter((e) => !e.fv).map((e) => e.t), F = favs();
+  const quien = (t) => (mias.includes(t) ? "tuyo" : coco.includes(t) ? "de Coco" : F.includes(t) ? "en seguimiento" : "");
+  const hoy = d.today, lim = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10), L = [];
+  [...new Set(mias.concat(coco, F))].forEach((t) => {
+    const e = ev[t]; if (!e) return;
+    if (e.r && e.r >= hoy && e.r <= lim) L.push({ f: e.r, t, txt: "presenta resultados" });
+    if (e.ex && e.ex >= hoy && e.ex <= lim) L.push({ f: e.ex, t, txt: `último día para cobrar el dividendo${e.div ? ` (US$ ${nf(e.div, 2)} por acción)` : ""}` });
+    if (e.pago && e.pago >= hoy && e.pago <= lim && mias.includes(t)) L.push({ f: e.pago, t, txt: "paga el dividendo" });
+  });
+  if (!L.length) return "";
+  L.sort((a, b) => (a.f < b.f ? -1 : 1));
+  const dia = (f) => new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(f + "T12:00:00Z"));
+  return `<section class="card"><div class="card-h"><h2>Agenda de las próximas semanas</h2><span class="sub">de tus activos, los de Coco y tu lista</span></div>
+    <ul class="agd">${L.slice(0, 6).map((x) => `<li><span class="agd-f">${esc(dia(x.f))}</span><span><button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> ${esc(x.txt)}${quien(x.t) ? ` <small class="sub">· ${quien(x.t)}</small>` : ""}</span></li>`).join("")}</ul></section>`;
+}
+
+function coco(d) {
+  const M = (d.cocoMov || []).flatMap((e) => [{ f: e.f, t: e.t, txt: "compró", px: e.px }].concat(e.fv ? [{ f: e.fv, t: e.t, txt: "vendió", px: e.pv }] : [])).sort((a, b) => (a.f < b.f ? 1 : -1)).slice(0, 3);
+  const ini = d.cocoInicio || "2026-12-01";
+  return `<section class="card"><div class="card-h"><h2>Lo último de Coco</h2><button type="button" class="btn link" data-ir="coco">Ver la cartera ›</button></div>
+    ${M.length ? `<ul class="agd">${M.map((x) => `<li><span class="agd-f">${fd(x.f)}</span><span>Coco <b class="${x.txt === "compró" ? "pos" : "neg"}">${x.txt}</b> <button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> a US$ ${nf(x.px)}</span></li>`).join("")}</ul>`
+      : `<p class="sub">La Cartera Coco arranca el ${fd(ini)}. Cada compra y venta aparece acá y te llega en el resumen diario por email.</p>`}</section>`;
+}
+
+function noticias(d) {
+  const mias = d.mia ? d.grupos(d.mia).map((g) => g.t) : [];
+  let L = d.newsFor ? d.newsFor(mias.concat(favs())).slice(0, 3) : [], tit = "Noticias de tus activos";
+  if (!L.length && d.news && d.news.mercado) { L = d.news.mercado.slice(0, 3); tit = "Lo más importante del mercado"; }
+  if (!L.length) return "";
+  const ic = (s) => (s === "pos" ? ["▲", "pos", "Positiva"] : s === "neg" ? ["▼", "neg", "Negativa"] : ["●", "", "Neutral"]);
+  return `<section class="card"><div class="card-h"><h2>${tit}</h2><button type="button" class="btn link" data-ir="news">Todas ›</button></div>
+    <ul class="nwl">${L.map((n) => { const [a, c, t] = ic(n.s); const u = /^https:\/\//.test(n.u || "") ? n.u : null; return `<li><span class="nwl-s ${c}" title="${t}" aria-label="${t}">${a}</span><span>${n.t ? `<b>${esc(n.t)}</b> · ` : ""}${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>` : esc(n.ti)}<small class="sub"> ${esc(n.fu || "")}</small></span></li>`; }).join("")}</ul></section>`;
+}
+
+function accesos(d) {
+  const A = [["cargar", "Cargar una compra", "M12 5v14M5 12h14"], ["importar", "Importar de mi broker", "M12 4v11m0 0-4-4m4 4 4-4M5 20h14"], ["calc", "¿Cuánto comprar?", "M7 4h10v16H7zM9.5 8h5M9.5 12h.01M12 12h.01M14.5 12h.01M9.5 15.5h.01M12 15.5h.01M14.5 15.5h.01"], ["alerta", "Crear una alerta de precio", "M12 4a5 5 0 0 1 5 5v3l1.5 3h-13L7 12V9a5 5 0 0 1 5-5zM10 18a2 2 0 0 0 4 0"]];
+  return `<section class="ini-acc" aria-label="Accesos rápidos">${A.map(([k, l, p]) => `<button type="button" data-acc="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${l}</span></button>`).join("")}</section>`;
+}
+
+function pasos(d) {
+  if (LS.get("cc.pasosX") === "1") return "";
+  const inst = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || LS.get("cc.instOk") === "1";
+  const P = [[d.logged, "Creá tu cuenta gratis", "mia"], [d.nOps > 0, "Cargá o importá tu cartera", "importar"], [favs().length >= 3, "Sumá 3 activos a tu lista de seguimiento", "seg"], [inst, "Instalá la app en tu celular", "instalar"]];
+  const hechos = P.filter((x) => x[0]).length;
+  if (hechos === P.length) return "";
+  return `<section class="card pasos"><div class="card-h"><h2>Primeros pasos</h2><span class="sub">${hechos} de ${P.length}</span><button type="button" class="x" id="pasosX" aria-label="Ocultar primeros pasos">×</button></div>
+    <div class="pasos-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.length}" aria-valuenow="${hechos}"><i style="width:${(hechos / P.length) * 100}%"></i></div>
+    <ul>${P.map(([ok, l, k]) => `<li class="${ok ? "ok" : ""}"><span class="pasos-c" aria-hidden="true">${ok ? "✓" : ""}</span>${ok ? `<span>${l}</span>` : `<button type="button" class="btn link" data-paso="${k}">${l}</button>`}</li>`).join("")}</ul></section>`;
+}
+
+// ---------- portada: lo primero que ve quien todavía no tiene cuenta ----------
+function portada() {
+  const F = [
+    ["mia", "Tu cartera contra el S&P 500", "Saldo real como en tu broker y si le ganás al mercado.", "M4 16 9 11l4 3 7-7M15 7h5v5"],
+    ["graf", "Gráficos y fundamentales", "Velas, indicadores, dibujos y los números de cada empresa.", "M4 19h16M7 15V9M12 15V5M17 15v-4"],
+    ["news", "Noticias en español", "Lo que mueve al mercado, marcado positivo o negativo.", "M5 5h11v14H6.5A1.5 1.5 0 0 1 5 17.5zM16 9h3v8.5a1.5 1.5 0 0 1-3 0M8 9h5M8 12.5h5"],
+    ["coco", "La cartera de Coco", "Cada compra y venta, en vivo, con su resultado.", "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"],
+  ];
+  return `<section class="portada">
+    <svg class="port-art" viewBox="0 0 380 150" aria-hidden="true"><path class="pa" d="M0 132 L34 120 L64 126 L98 104 L126 110 L160 82 L192 90 L226 62 L256 70 L290 42 L322 50 L356 22 L380 16 L380 150 L0 150Z"/><path class="pl" d="M0 132 L34 120 L64 126 L98 104 L126 110 L160 82 L192 90 L226 62 L256 70 L290 42 L322 50 L356 22 L380 16"/></svg>
+    <h1>Tu plata en CEDEARs, clara y en dólares</h1>
+    <p>Seguí tu cartera contra el S&amp;P 500 con tu saldo real (dólar MEP, CCL o pesos), gráficos como en TradingView, noticias en español y la cartera de Coco. Gratis.</p>
+    <div class="row-btns"><button type="button" class="btn primary" data-ir="mia">Empezar gratis</button><button type="button" class="btn ghost" id="verSin">Mirar sin cuenta</button></div>
+    <div class="port-f">${F.map(([k, t, d, ic]) => `<button type="button" data-ir="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${t}</b><span>${d}</span></button>`).join("")}</div>
+  </section>`;
+}
+
+// ---------- armado ----------
+let armado = false;
+function render() {
+  const box = $("ini"); if (!box || $("p-inicio").hidden) return;
+  const d = window.__datos ? window.__datos() : null;
+  if (!d || !d.listo) { box.innerHTML = `<p class="sub">Cargando el mercado…</p>`; return; }
+  const fecha = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  box.innerHTML = (d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada())
+    + `<div id="mkSec">${mercado(d)}</div>
+    <div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${movidas(d)}${seguimiento(d)}</div>
+    <div class="ini-col">${accesos(d)}${pasos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
+  cablear(box);
+  armado = true;
+}
+function accion(k) {
+  if (k === "cargar") ir("mia", "#addCard", "more");
+  else if (k === "importar") ir("mia", "#impSec", "more");
+  else if (k === "calc") ir("graf", "#gCalc");
+  else if (k === "alerta") ir("mia", '#dMia [data-k="palert"]');
+  else if (k === "instalar") { const b = $("instMenu") || $("instGo"); if (b) b.click(); }
+  else if (k === "seg") { const i = $("segIn"); if (i) { i.focus(); i.scrollIntoView({ block: "center" }); } }
+  else if (k === "mia") ir("mia");
+}
+function cablear(box) {
+  box.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => ir(b.dataset.ir)));
+  box.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => accion(b.dataset.acc)));
+  box.querySelectorAll("[data-paso]").forEach((b) => (b.onclick = () => accion(b.dataset.paso)));
+  box.querySelectorAll("[data-fav]").forEach((b) => (b.onclick = () => { setFavs([b.dataset.fav].concat(favs().filter((x) => x !== b.dataset.fav))); render(); }));
+  box.querySelectorAll("[data-unfav]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setFavs(favs().filter((x) => x !== b.dataset.unfav)); render(); }));
+  const vs = $("verSin"); if (vs) vs.onclick = () => $("mkSec").scrollIntoView({ behavior: "smooth", block: "start" });
+  const x = $("pasosX"); if (x) x.onclick = () => { LS.set("cc.pasosX", "1"); render(); };
+  const f = $("segAdd");
+  if (f) f.onsubmit = (e) => {
+    e.preventDefault();
+    const t = String($("segIn").value || "").toUpperCase().trim().replace(/USDT?$/, "");
+    if (!/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(t)) { $("segIn").setCustomValidity("Escribí un ticker, por ejemplo AAPL o BTC."); $("segIn").reportValidity(); return; }
+    $("segIn").setCustomValidity("");
+    setFavs([t].concat(favs().filter((x) => x !== t))); render();
+  };
+}
+window.__inicio = render;
+window.addEventListener("appinstalled", () => LS.set("cc.instOk", "1"));
+document.addEventListener("prefs", () => { if (armado) render(); });
+
+// ---------- barra de navegación de abajo ----------
+document.querySelectorAll("[data-bnav]").forEach((b) => (b.onclick = () => window.__show && window.__show(b.dataset.bnav)));
+
+// ---------- buscador global ----------
+const ACCIONES = [
+  ["Cargar una compra", "cargar compra agregar operación manual", () => accion("cargar")],
+  ["Importar los movimientos de mi broker", "importar balanz cocos iol bull market excel csv archivo", () => accion("importar")],
+  ["Calculadora: cuánto comprar", "calculadora posición riesgo stop cuánto comprar", () => accion("calc")],
+  ["Crear una alerta de precio", "alerta aviso precio", () => accion("alerta")],
+  ["Ver Mi cartera", "mi cartera saldo resultado", () => ir("mia")],
+  ["Riesgo de mi cartera", "riesgo var beta volatilidad diversificación", () => ir("mia", '#dMia [data-k="riesgo"]')],
+  ["Noticias", "noticias diario resumen", () => ir("news")],
+  ["Cartera Coco", "coco cartera modelo", () => ir("coco")],
+  ["Ver en pesos / dólar MEP / CCL", "moneda pesos dólar mep ccl ajustes", () => { $("prefBtn").click(); }],
+  ["Modo día o noche", "tema claro oscuro día noche", () => { $("prefBtn").click(); }],
+  ["Instalar la app", "instalar app celular", () => accion("instalar")],
+  ["Ayuda y soporte", "ayuda soporte contacto problema", () => $("helpOpen").click()],
+];
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+function indice() {
+  const vistos = new Map();
+  ["tickList", "gList"].forEach((id) => { const dl = $(id); if (dl) dl.querySelectorAll("option").forEach((o) => { if (!vistos.has(o.value)) vistos.set(o.value, o.textContent || o.label || ""); }); });
+  ["BTC", "ETH", "SOL", "XRP", "DOGE"].forEach((t) => vistos.has(t) || vistos.set(t, "Cripto"));
+  return [...vistos.entries()];
+}
+let SEL = 0, RES = [];
+function buscar(q) {
+  const n = norm(q).trim(), ul = $("buscaR");
+  const T = indice(), up = q.toUpperCase().trim();
+  const tk = !n ? favs().map((t) => [t, "En tu lista"]) : T.filter(([t, nm]) => t.startsWith(up) || norm(nm).includes(n)).sort((a, b) => (a[0] === up ? -1 : b[0] === up ? 1 : a[0].length - b[0].length)).slice(0, 7);
+  const ac = !n ? ACCIONES.slice(0, 4) : ACCIONES.filter(([l, k]) => norm(l + " " + k).includes(n)).slice(0, 4);
+  RES = tk.map(([t, nm]) => ({ l: t, s: nm, f: () => window.__irA && window.__irA(t, "tec") })).concat(ac.map(([l, , f]) => ({ l, s: "", f, a: true })));
+  if (up && !tk.length && !ac.length && /^[A-Z0-9.\-]{1,10}$/.test(up)) RES.push({ l: up, s: "Ver el gráfico", f: () => window.__irA && window.__irA(up, "tec") });
+  SEL = 0;
+  ul.innerHTML = RES.length ? RES.map((r, i) => `<li role="option" id="br${i}" aria-selected="${i === SEL}" data-i="${i}" class="${r.a ? "acc" : ""}"><b>${esc(r.l)}</b>${r.s ? `<span>${esc(r.s)}</span>` : ""}</li>`).join("") : `<li class="vacio">No encontré nada con "${esc(q)}". Probá con el ticker (por ejemplo AAPL).</li>`;
+  ul.querySelectorAll("[data-i]").forEach((li) => (li.onclick = () => elegir(+li.dataset.i)));
+}
+function elegir(i) { const r = RES[i]; if (!r) return; $("busca").close(); r.f(); }
+function abrirBusca() {
+  const dlg = $("busca"); if (!dlg || dlg.open) return;
+  dlg.showModal(); const i = $("buscaIn"); i.value = ""; buscar(""); i.focus();
+}
+(function () {
+  const dlg = $("busca"), i = $("buscaIn"); if (!dlg) return;
+  $("buscaBtn").onclick = abrirBusca;
+  dlg.querySelector(".busca-x").onclick = () => dlg.close();
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  i.oninput = () => buscar(i.value);
+  i.onkeydown = (e) => {
+    const lis = [...$("buscaR").querySelectorAll("[data-i]")];
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); SEL = (SEL + (e.key === "ArrowDown" ? 1 : -1) + lis.length) % Math.max(1, lis.length); lis.forEach((li, k) => li.setAttribute("aria-selected", String(k === SEL))); if (lis[SEL]) { i.setAttribute("aria-activedescendant", lis[SEL].id); lis[SEL].scrollIntoView({ block: "nearest" }); } }
+    else if (e.key === "Enter") { e.preventDefault(); elegir(SEL); }
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "") && !document.querySelector("dialog[open]")) { e.preventDefault(); abrirBusca(); }
+  });
+})();
+if (!$("p-inicio").hidden) render();
