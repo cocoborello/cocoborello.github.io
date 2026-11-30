@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202611301720";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202611301743";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -13,7 +13,11 @@ const $ = (id) => document.getElementById(id);
 const msg = (t) => { $("aMsg2").textContent = t || ""; };
 
 const ready = FB_CONFIG && FB_CONFIG.apiKey && !/PEGAR/.test(FB_CONFIG.apiKey);
-if (!ready) {
+// Modo demo (?demo en el link): una cartera de ejemplo inventada, para mostrar la app en un stream o un video
+// sin entrar a ninguna cuenta. No se conecta a Firebase ni guarda nada en la nube.
+const DEMO = new URLSearchParams(location.search).has("demo");
+if (DEMO) demo();
+else if (!ready) {
   $("authOff").hidden = false;
   $("authBox").hidden = true;
 } else {
@@ -226,3 +230,27 @@ async function start() {
   $("lockOut").onclick = () => { localSafe.del(bioKey()); sessionStorageSafe.del("cc.unlocked"); hideLock(); salir(); };
 }
 
+
+function demo() {
+  const ops = [
+    ["AAPL", "2025-02-10", 228.5, 6], ["MSFT", "2025-03-14", 388.2, 4], ["NVDA", "2025-04-22", 98.4, 25], ["GOOGL", "2025-05-12", 158.9, 10],
+    ["MELI", "2025-06-18", 2410, 1], ["KO", "2025-07-08", 70.1, 20], ["SPY", "2025-08-05", 627.4, 4], ["AMZN", "2025-09-15", 228.1, 8],
+    ["VIST", "2025-10-20", 41.3, 30], ["GGAL", "2026-01-12", 52.6, 25], ["AVGO", "2026-03-03", 318.4, 5], ["META", "2026-06-09", 690.2, 3],
+  ];
+  const lista = ops.map(([t, f, px, q], i) => ({ id: "demo" + i, data: { t, f, px, q, ...(i % 3 === 2 ? { c: "Cocos" } : {}) } }));
+  lista.push({ id: "demoV", data: { t: "TSLA", f: "2025-04-07", px: 233.3, q: 5, fv: "2025-12-15", pv: 468.1 } }); // una venta con ganancia
+  const go = () => {
+    if (!window.__setMia) return setTimeout(go, 50);
+    try { localStorage.setItem("cc.tour.demo", "1"); } catch (e) { /* nada */ }
+    window.__auth = { uid: "demo", demo: true, put: async () => {}, del: async () => {}, putDiv: async () => {}, delDiv: async () => {}, saveSub: async () => {} };
+    window.__userEmail = null;
+    $("miaAuth").hidden = true; $("miaApp").hidden = false;
+    const w = $("whoName"); if (w) w.textContent = "cartera de ejemplo";
+    const out = $("outBtn"); if (out) out.onclick = () => { location.href = location.pathname; };
+    window.__setMia(lista);
+    const b = document.createElement("div"); b.className = "demo-bar"; b.setAttribute("role", "status");
+    b.innerHTML = 'Modo demo: cartera de ejemplo, no es real <a href="' + location.pathname + '">Salir</a>';
+    document.body.appendChild(b);
+  };
+  go();
+}

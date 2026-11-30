@@ -1162,3 +1162,7 @@ div.mk { cursor: default; }
 .av-sw i { display: inline-block; flex: none; }
 .av-ops { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .av-ops .chk { font-size: 14.5px; }
+
+/* ---------- modo demo (?demo) ---------- */
+.demo-bar { position: fixed; z-index: 80; left: 50%; transform: translateX(-50%); top: 8px; padding: 6px 14px; border-radius: 999px; background: #f2b13a; color: #1b1300; font: 700 13px var(--f); box-shadow: 0 6px 20px rgba(0,0,0,.3); white-space: nowrap; }
+.demo-bar a { color: inherit; margin-left: 8px; }
