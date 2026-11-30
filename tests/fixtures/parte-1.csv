@@ -1,0 +1,4 @@
+fecha;ticker;operacion;cantidad;precio;moneda
+05/01/2026;AAPL;Compra;40;16500,50;Pesos
+12/02/2026;NVDA;Compra;3;140,25;Dólares
+20/03/2026;AAPL;Venta;20;17800;Pesos

@@ -1,0 +1,80 @@
+// Gráficos: líneas de tendencia editables, medias a medida, perfil de volumen y calculadora.
+const { test, expect } = require("@playwright/test");
+const { abrir } = require("./ayuda");
+
+test.beforeEach(async ({ page }, info) => { test.skip(info.project.name !== "compu", "se prueba con mouse en la compu"); });
+
+async function abrirGrafico(page, ls = {}) {
+  const errores = await abrir(page, { ls: { "graf.t": "SPY", "graf.rango": "6M", "graf.iman": "0", ...ls } });
+  await page.click("#t-graf");
+  await page.waitForSelector(".gcapa", { timeout: 20_000 });
+  return errores;
+}
+const caja = async (page) => { await page.$eval("#gchartBox", (e) => e.scrollIntoView({ block: "center" })); await page.waitForTimeout(200); return page.locator("#tvChart").boundingBox(); };
+const dibujos = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("graf.dib.SPY") || "[]"));
+
+test("la línea de tendencia se estira, se ajusta y se mueve", async ({ page }) => {
+  const errores = await abrirGrafico(page);
+  await page.click("#gDT");
+  const b = await caja(page);
+  const a = { x: b.x + b.width * 0.25, y: b.y + b.height * 0.45 }, z = { x: b.x + b.width * 0.55, y: b.y + b.height * 0.25 };
+  await page.mouse.move(a.x, a.y); await page.mouse.down();
+  await page.mouse.move((a.x + z.x) / 2, (a.y + z.y) / 2, { steps: 5 });
+  await expect(page.locator(".gcapa > g:nth-of-type(3) line")).toHaveCount(1); // vista previa mientras se estira
+  await page.mouse.move(z.x, z.y, { steps: 5 }); await page.mouse.up();
+  let d = await dibujos(page);
+  expect(d).toHaveLength(1); expect(d[0].k).toBe("t");
+  await expect(page.locator(".gcapa-bar")).toBeVisible();
+  // mover la punta b
+  const sv = await page.locator(".gcapa").boundingBox();
+  const hb = await page.$$eval(".gcapa-hh", (c) => c.map((x) => ({ x: +x.getAttribute("cx"), y: +x.getAttribute("cy"), k: x.dataset.k })));
+  const B = hb.find((h) => h.k === "b");
+  await page.mouse.move(sv.x + B.x, sv.y + B.y); await page.mouse.down(); await page.mouse.move(sv.x + B.x + 80, sv.y + B.y + 60, { steps: 6 }); await page.mouse.up();
+  const d2 = await dibujos(page);
+  expect(d2[0].a).toEqual(d[0].a); expect(d2[0].b).not.toEqual(d[0].b);
+  // mover la línea entera
+  const ln = (await page.$$eval(".gcapa-hit", (l) => l.map((x) => [+x.getAttribute("x1"), +x.getAttribute("y1"), +x.getAttribute("x2"), +x.getAttribute("y2")])))[0];
+  const mx = sv.x + (ln[0] + ln[2]) / 2, my = sv.y + (ln[1] + ln[3]) / 2;
+  await page.mouse.move(mx, my); await page.mouse.down(); await page.mouse.move(mx - 60, my + 40, { steps: 6 }); await page.mouse.up();
+  const d3 = await dibujos(page);
+  expect(d3[0].a).not.toEqual(d2[0].a); expect(d3[0].b).not.toEqual(d2[0].b);
+  // extender y color
+  await page.click('.gcapa-bar [data-a="x"]'); await page.click('.gcapa-bar [data-c="#f5b942"]');
+  const d4 = await dibujos(page);
+  expect(d4[0].x).toBe(true); expect(d4[0].c).toBe("#f5b942");
+  expect(errores).toEqual([]);
+});
+
+test("las otras herramientas de dibujo siguen andando", async ({ page }) => {
+  await abrirGrafico(page);
+  for (const id of ["#gDH", "#gDR", "#gDV"]) {
+    await page.click(id); const b = await caja(page); await page.waitForTimeout(300);
+    await page.mouse.click(b.x + b.width * 0.4, b.y + b.height * 0.3); await page.waitForTimeout(1200);
+  }
+  expect((await dibujos(page)).map((x) => x.k)).toEqual(["h", "r", "v"]);
+  await page.click("#gDU"); await page.waitForTimeout(800);
+  expect((await dibujos(page)).map((x) => x.k)).toEqual(["h", "r"]);
+});
+
+test("medias móviles a medida y perfil de volumen", async ({ page }) => {
+  await abrirGrafico(page, { "graf.ind": '["vp"]' });
+  await page.click("#gIndBtn");
+  await page.click('[data-ma-add="ema"]');
+  const ins = page.locator(".ma-n input"); await ins.last().fill("34"); await ins.last().dispatchEvent("change");
+  await page.click("#gIndOk");
+  await expect(page.locator("#gIndC")).toContainText("EMA 34");
+  await expect(page.locator(".gcapa-t").first()).toContainText(/POC|VAH|VAL/);
+  expect(await page.$$eval(".gcapa > g:first-of-type rect", (r) => r.length)).toBeGreaterThan(10);
+});
+
+test("calculadora de posición", async ({ page }) => {
+  await abrirGrafico(page);
+  await page.fill("#cCap", "10000"); await page.fill("#cRie", "1"); await page.fill("#cEnt", "100"); await page.fill("#cStp", "95");
+  await page.dispatchEvent("#cStp", "input");
+  const t = (await page.textContent("#cOut")).replace(/\s+/g, " ");
+  expect(t).toContain("200,00"); // 100 US$ de riesgo / 5 US$ por acción = 20 acciones de SPY
+  expect(t).toContain("−US$ 100,00");
+  expect(t).toContain("2,0 a 1");
+  await page.fill("#cStp", "120"); await page.dispatchEvent("#cStp", "input");
+  await expect(page.locator("#cOut")).toContainText("debajo del precio de entrada");
+});

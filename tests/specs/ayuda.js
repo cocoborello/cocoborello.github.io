@@ -1,0 +1,48 @@
+// Ayudas comunes: abrir la app sin conexión a servicios externos y con una sesión simulada.
+const path = require("path");
+
+const FIXT = (f) => path.join(__dirname, "..", "fixtures", f);
+
+// Abre la app. Todo lo que no sea el servidor local se corta (Firebase, TradingView, fuentes, Binance…),
+// así las pruebas no dependen de internet ni tocan datos reales.
+async function abrir(page, { ls = {}, hash = "" } = {}) {
+  const errores = [];
+  page.on("pageerror", (e) => errores.push(e.message));
+  await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
+  await page.goto("/index.html" + hash);
+  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); }, ls);
+  await page.reload();
+  await page.waitForFunction(() => window.__mia && window.PREF);
+  return errores;
+}
+
+// Sesión simulada: lo que se "guarda en la nube" queda en memoria de la página.
+async function sesion(page) {
+  await page.evaluate(() => {
+    window.__nube = {};
+    window.__auth = { uid: "prueba", put: async (id, o) => { window.__nube[id] = o; }, del: async (id) => { delete window.__nube[id]; }, putDiv: async () => {}, delDiv: async () => {}, saveSub: async () => {} };
+    window.__setMia([]);
+    document.getElementById("miaApp").hidden = false; document.getElementById("miaAuth").hidden = true;
+  });
+}
+
+// Sube un archivo en "Cargar" y toca Agregar (o Reemplazar).
+async function importar(page, archivo, modo = "agregar") {
+  await page.click("#t-mia");
+  await page.click('#dMia [data-st="more"]').catch(() => {});
+  await page.setInputFiles("#impFile", FIXT(archivo));
+  await page.waitForFunction(() => !document.getElementById("impAdd").disabled, null, { timeout: 20_000 });
+  if (modo === "reemplazar") { page.once("dialog", (d) => d.accept()); await page.click("#impRep"); }
+  else await page.click("#impAdd");
+  await page.waitForFunction(() => /Guardado|guardad/i.test(document.getElementById("impDone").textContent || ""), null, { timeout: 15_000 }).catch(() => {});
+}
+
+// Resumen de lo cargado: por activo, cantidad abierta y vendida.
+const resumen = (page) => page.evaluate(() => {
+  const o = {};
+  for (const e of window.__mia.list()) { o[e.t] = o[e.t] || { abierta: 0, vendida: 0 }; if (e.pv == null) o[e.t].abierta += e.q || 0; else o[e.t].vendida += e.q || 0; }
+  for (const k in o) { o[k].abierta = +o[k].abierta.toFixed(4); o[k].vendida = +o[k].vendida.toFixed(4); }
+  return o;
+});
+
+module.exports = { abrir, sesion, importar, resumen, FIXT };

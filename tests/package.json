@@ -1,0 +1,10 @@
+{
+  "name": "cartera-coco-pruebas",
+  "private": true,
+  "description": "Pruebas automáticas de la app con Playwright (corren en GitHub Actions en cada cambio).",
+  "scripts": { "test": "playwright test" },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "axe-core": "4.10.2"
+  }
+}
