@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301327";
-import { renderFundamental } from "./fundamental.js?v=202611301327";
-import { montarCapa } from "./capa.js?v=202611301327";
+import * as I from "./indicadores.js?v=202611301328";
+import { renderFundamental } from "./fundamental.js?v=202611301328";
+import { montarCapa } from "./capa.js?v=202611301328";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -510,6 +510,78 @@ async function dibujar() {
     vp: { on: on("vp"), filas: VP.filas, va: VP.va }, fmt: (p) => nf(p, ddCapa),
   });
   analisis(d, raw);
+  calculadora(d, velasS);
+}
+
+// ---------- calculadora de posición: cuánto comprar según el riesgo que aceptás ----------
+// Método de "riesgo fijo por operación": arriesgás un % del capital; la distancia entre la entrada y el stop dice
+// cuántas acciones entran. Solo compras (largo). Es una ayuda para dimensionar, no una recomendación.
+let CALC = { cap: null, riesgo: 1, ver: false }; try { CALC = Object.assign(CALC, JSON.parse(LS.get("graf.calc") || "{}")); } catch (e) { /* por defecto */ }
+let calcT = null, calcLineas = [];
+function calculadora(d, serie) {
+  const box = $("gCalc"); if (!box) return;
+  const n = d.c.length, ult = d.c[n - 1], dec = ult < 1 ? 6 : ult < 10 ? 3 : 2;
+  const atrA = I.atr(d.h, d.l, d.c), atr = atrA[n - 1] || ult * 0.02;
+  const min20 = Math.min(...d.l.slice(-20));
+  if (calcT !== st.t + "|" + st.tf) { // activo nuevo: valores sugeridos
+    calcT = st.t + "|" + st.tf;
+    CALC.e = +ult.toFixed(dec); CALC.s = +(ult - 2 * atr).toFixed(dec); CALC.o = null;
+  }
+  if (CALC.cap == null) { try { const pr = window.__datos && window.__datos().pr; if (pr && pr.valorHoy > 0) CALC.cap = Math.round(pr.valorHoy); } catch (e) { /* sin cartera */ } }
+  const ratio = window.__ratioCedear ? window.__ratioCedear(st.t) : null, cripto = tipo(st.t) === "cripto";
+  const num = (v) => (v == null || v === "" ? "" : String(v));
+  box.innerHTML = `<div class="card-h"><h2>¿Cuánto comprar?</h2><span class="sub">calculadora de posición · ${esc(st.t)}</span></div>
+    <p class="sub">Elegí cuánto de tu capital aceptás perder si la operación sale mal y dónde pondrías el stop: te dice cuántas comprar.</p>
+    <div class="calc-f">
+      <label>Capital (US$)<input type="number" inputmode="decimal" min="0" step="any" id="cCap" value="${num(CALC.cap)}" placeholder="Ej.: 10000"></label>
+      <label>Riesgo por operación (%)<input type="number" inputmode="decimal" min="0.1" max="10" step="0.1" id="cRie" value="${num(CALC.riesgo)}"></label>
+      <label>Precio de entrada (US$)<input type="number" inputmode="decimal" min="0" step="any" id="cEnt" value="${num(CALC.e)}"></label>
+      <label>Stop (US$)<input type="number" inputmode="decimal" min="0" step="any" id="cStp" value="${num(CALC.s)}"><span class="calc-sug">Sugeridos: <button type="button" class="chip" data-cs="atr">2 ATR · ${nf(ult - 2 * atr, dec)}</button><button type="button" class="chip" data-cs="min">mínimo 20 velas · ${nf(min20, dec)}</button></span></label>
+      <label>Objetivo (US$, opcional)<input type="number" inputmode="decimal" min="0" step="any" id="cObj" value="${num(CALC.o)}" placeholder="2 veces el riesgo"></label>
+    </div>
+    <div id="cOut" aria-live="polite"></div>
+    <label class="chk calc-ver"><input type="checkbox" id="cVer" ${CALC.ver ? "checked" : ""}> Ver entrada, stop y objetivo en el gráfico</label>
+    <p class="note">Es una ayuda para dimensionar la compra, no una recomendación. El stop no se ejecuta solo: tenés que cargarlo en tu broker. Con huecos de precio (por ejemplo al abrir el mercado) la pérdida puede ser mayor.</p>`;
+  const leer = () => { const v = (id) => { const x = parseFloat(String($(id).value).replace(",", ".")); return isFinite(x) ? x : null; }; CALC.cap = v("cCap"); CALC.riesgo = v("cRie"); CALC.e = v("cEnt"); CALC.s = v("cStp"); CALC.o = v("cObj"); LS.set("graf.calc", JSON.stringify({ cap: CALC.cap, riesgo: CALC.riesgo, ver: CALC.ver })); };
+  const lineas = () => {
+    calcLineas.forEach((l) => { try { serie.removePriceLine(l); } catch (e) { /* gráfico nuevo */ } }); calcLineas = [];
+    if (!CALC.ver || !(CALC.e > 0)) return;
+    const obj = CALC.o > 0 ? CALC.o : CALC.s > 0 && CALC.s < CALC.e ? CALC.e + 2 * (CALC.e - CALC.s) : null;
+    [[CALC.e, "#4c8dff", "Entrada"], [CALC.s, "#ff6b81", "Stop"], [obj, "#2ee59d", "Objetivo"]].forEach(([p, c, t]) => { if (p > 0) calcLineas.push(serie.createPriceLine({ price: p, color: c, lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: t })); });
+  };
+  const calc = () => {
+    leer(); lineas();
+    const out = $("cOut"), { cap, riesgo, e, s } = CALC;
+    if (!(cap > 0) || !(riesgo > 0) || !(e > 0) || !(s > 0)) { out.innerHTML = `<p class="sub">Completá capital, riesgo, entrada y stop.</p>`; return; }
+    if (s >= e) { out.innerHTML = `<p class="msg err">El stop tiene que estar debajo del precio de entrada (la calculadora es para compras).</p>`; return; }
+    const porAcc = e - s, riesgoUSD = (cap * riesgo) / 100;
+    let q = riesgoUSD / porAcc, tope = false;
+    if (q * e > cap) { q = cap / e; tope = true; }
+    let ced = null;
+    if (ratio && !cripto) { ced = Math.floor(q * ratio); q = ced / ratio; }
+    else if (!cripto) q = Math.floor(q * 100) / 100;
+    const monto = q * e, perd = q * porAcc, o = CALC.o > 0 ? CALC.o : e + 2 * porAcc, rr = (o - e) / porAcc, gan = q * (o - e), acierto = 1 / (1 + rr);
+    const av = [];
+    if (porAcc < atr) av.push(`El stop está a menos de 1 ATR (${nf(atr, dec)}): el movimiento normal de un día puede sacarte.`);
+    if (monto / cap > 0.25) av.push(`La compra sería el ${pc(monto / cap).replace("+", "")} de tu capital: mucha concentración en un solo activo.`);
+    if (riesgo > 2) av.push("Arriesgar más de 2 % por operación es agresivo: unas pocas pérdidas seguidas pesan mucho.");
+    if (rr < 1.5) av.push(`La relación ganancia/riesgo es ${nf(rr, 1)} a 1: necesitás acertar más de ${nf(acierto * 100, 0)} % de las veces para no perder.`);
+    if (tope) av.push("Con ese stop, el tamaño supera tu capital: se limitó a todo el capital (arriesgás menos que el % elegido).");
+    if (ced === 0) av.push(`No alcanza para 1 CEDEAR (ratio ${ratio}:1): subí el riesgo o el capital, o alejá el stop.`);
+    const kp = (l, v, h, c = "") => `<div class="kpi"><small>${l}</small><b class="${c}">${v}</b><i>${h}</i></div>`;
+    out.innerHTML = `<div class="kpis k6 calc-k">
+      ${kp(ced != null ? "CEDEAR a comprar" : cripto ? "Unidades" : "Acciones", ced != null ? nfAR(ced, 0, 0) : nf(q, cripto ? 6 : 2), ced != null ? `= ${nf(q, 2)} acciones (ratio ${ratio}:1)` : "en EE. UU.")}
+      ${kp("Monto a invertir", "US$ " + nf(monto, 2), pc(monto / cap).replace("+", "") + " de tu capital")}
+      ${kp("Si toca el stop", "−US$ " + nf(perd, 2), "−" + nf((perd / cap) * 100, 2) + " % del capital", "neg")}
+      ${kp("Si llega al objetivo", "+US$ " + nf(gan, 2), "en " + nf(o, dec) + (CALC.o > 0 ? "" : " (2 × riesgo)"), "pos")}
+      ${kp("Ganancia / riesgo", nf(rr, 1) + " a 1", "")}
+      ${kp("Aciertos para empatar", nf(acierto * 100, 0) + " %", "de las operaciones")}
+    </div>${av.length ? `<ul class="rk-av">${av.map((a) => `<li>${a}</li>`).join("")}</ul>` : ""}`;
+  };
+  box.querySelectorAll("input[type=number]").forEach((i) => (i.oninput = calc));
+  box.querySelectorAll("[data-cs]").forEach((b) => (b.onclick = (ev) => { ev.preventDefault(); $("cStp").value = (b.dataset.cs === "atr" ? ult - 2 * atr : min20).toFixed(dec); calc(); }));
+  $("cVer").onchange = (ev) => { CALC.ver = ev.target.checked; calc(); };
+  calc();
 }
 
 // ---------- precio en vivo (criptos, por WebSocket de Binance, sin clave) ----------
@@ -620,7 +692,7 @@ function modo(k) {
   const tv = k === "tv" || st.tv;
   ["gRg", "gIndBtn", "gProm", "gOps", "gFibB", "gEllB", "gVol", "gSR", "gLog", "gCmpB", "gDraw", "gTipoL"].forEach((id) => { $(id).hidden = tv; });
   if (tv) { $("gCmpBox").hidden = true; $("gSRi").hidden = true; $("gDrawMsg").textContent = ""; }
-  $("gAnal").hidden = tv || st.sub !== "tec";
+  $("gAnal").hidden = tv || st.sub !== "tec"; $("gCalc").hidden = tv || st.sub !== "tec";
   segTf(); $("gRg").hidden = tv || esIntra(st.tf);
   $("gTvB").hidden = k === "tv"; $("gTvB").setAttribute("aria-pressed", String(!!st.tv));
   $("gProm").hidden = $("gOps").hidden = tv || k !== "local";
@@ -758,7 +830,7 @@ function cargarLib() {
 function sub(k) {
   st.sub = k; save();
   document.querySelectorAll("#gSub [data-gs]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gs === k)));
-  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund"; $("gAnal").hidden = k !== "tec"; if (k !== "tec") $("gQuote").hidden = true;
+  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund"; $("gAnal").hidden = k !== "tec"; $("gCalc").hidden = k !== "tec"; if (k !== "tec") $("gQuote").hidden = true;
   if (k === "tec") dibujar(); else fundamental();
 }
 function fundamental() {

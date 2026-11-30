@@ -366,6 +366,8 @@ async function run() {
 
 // ratios de CEDEAR que ya usó este usuario (se guardan en el dispositivo al confirmar una importación)
 const RKEY = () => "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");
+// ratio de CEDEAR conocido (tabla o aprendido de tus importaciones), para la calculadora de Gráficos
+window.__ratioCedear = (t) => { const a = ratiosGuardados(); return a[t] || CEDEAR[t] || null; };
 function ratiosGuardados() { try { return JSON.parse(localStorage.getItem(RKEY()) || "{}"); } catch (e) { return {}; } }
 function guardarRatios() { try { const R = ratiosGuardados(); for (const t in RINFO_G) if (RINFO_G[t].r) R[t] = RINFO_G[t].r; localStorage.setItem(RKEY(), JSON.stringify(R)); } catch (e) { /* sin almacenamiento */ } }
 
