@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301344";
-import { renderFundamental } from "./fundamental.js?v=202611301344";
-import { montarCapa } from "./capa.js?v=202611301344";
+import * as I from "./indicadores.js?v=202611301349";
+import { renderFundamental } from "./fundamental.js?v=202611301349";
+import { montarCapa } from "./capa.js?v=202611301349";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -99,6 +99,8 @@ try { const v = JSON.parse(LS.get("graf.vpcfg") || "null"); if (v && !PARAMS.vp)
 const P = (k) => { const o = {}; (CFG[k] ? CFG[k].f : []).forEach(([id, , , def]) => (o[id] = def)); return Object.assign(o, PARAMS[k] || {}); };
 const hexA = (hex, a) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return hex; const v = parseInt(m[1], 16); return `rgba(${v >> 16},${(v >> 8) & 255},${v & 255},${a})`; };
 let OCULTOS = new Set(); try { OCULTOS = new Set(JSON.parse(LS.get("graf.ocultos") || "[]")); } catch (e) { OCULTOS = new Set(); }
+// una sola vez: el perfil de volumen y la EMA 200 (ahora por defecto) se vuelven a mostrar si estaban ocultos
+if (LS.get("graf.def4") !== "1") { OCULTOS.delete("vp"); MAS.filter((m) => m.k === "ema" && m.n === 200).forEach((m) => OCULTOS.delete("ma:" + m.id)); LS.set("graf.ocultos", JSON.stringify([...OCULTOS])); LS.set("graf.def4", "1"); }
 const COLORES_DIB = ["#4c8dff", "#2ee59d", "#ff6b81", "#f5b942", "#c084fc", "#e6edf7"];
 let FAVS = []; try { FAVS = JSON.parse(LS.get("graf.favs") || "[]"); } catch (e) { FAVS = []; }
 const save = () => { LS.set("graf.t", st.t); LS.set("graf.tf", st.tf); LS.set("graf.rango", st.rango); LS.set("graf.ind", JSON.stringify([...st.ind])); ["prom", "ops", "fib", "ell"].forEach((k) => LS.set("graf." + k, st[k] ? "1" : "0")); LS.set("graf.vol", st.vol ? "1" : "0"); LS.set("graf.sub", st.sub); LS.set("graf.tipoG", st.tipoG); LS.set("graf.log", st.log ? "1" : "0"); LS.set("graf.sr", st.sr ? "1" : "0"); LS.set("graf.cmp", st.cmp); LS.set("graf.mas", JSON.stringify(MAS)); LS.set("graf.cfg", JSON.stringify(PARAMS)); };

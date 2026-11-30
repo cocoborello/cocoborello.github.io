@@ -56,6 +56,19 @@
 }
 
 * { box-sizing: border-box; min-width: 0; }
+/* Fondo: curvas de nivel (scripts/fondo.py), muy tenues en el color de la marca y desvanecidas hacia abajo */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--accent); opacity: .11;
+  -webkit-mask: url(fondo-curvas.svg) center top / cover no-repeat, linear-gradient(#000 0%, rgba(0,0,0,.55) 45%, transparent 92%);
+  -webkit-mask-composite: source-in; mask: url(fondo-curvas.svg) center top / cover no-repeat, linear-gradient(#000 0%, rgba(0,0,0,.55) 45%, transparent 92%);
+  mask-composite: intersect; }
+:root[data-theme="light"] body::before { opacity: .07; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) body::before { opacity: .07; } }
+/* Pautas de interfaz: sin retardo de doble toque, títulos balanceados, desplegables con colores propios */
+button, a, input, select, label, summary { touch-action: manipulation; }
+h1, h2, h3 { text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+select { background-color: var(--surface-2); color: var(--ink); }
+dialog { overscroll-behavior: contain; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
@@ -567,8 +580,12 @@ body.noscroll { overflow: hidden; }
 .gquote { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .gquote-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
 .gquote-h .live { margin-right: 0; }
-#gQuoteW { min-height: 70px; }
+#gQuoteW { min-height: 70px; margin-top: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); overflow: hidden; }
 #gQuoteW .tradingview-widget-container { width: 100%; }
+/* Los widgets de TradingView vienen de otro sitio: si su color-scheme no coincide con el de la app (modo noche),
+   el navegador les pinta un fondo blanco opaco y el texto claro del tema oscuro no se lee. Con esto quedan
+   transparentes sobre el fondo de la app en los dos modos. */
+.tradingview-widget-container iframe { color-scheme: light; background: transparent; }
 #gTf button { min-width: 34px; }
 .wa { margin-top: 10px; background: linear-gradient(135deg, rgba(37,211,102,.13), transparent 60%), var(--surface); }
 .wa-ic { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #25d366; color: #fff; }

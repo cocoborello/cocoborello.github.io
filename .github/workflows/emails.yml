@@ -58,5 +58,10 @@ jobs:
           git add data/tickers-demanda.json data/email-enviado.json 2>/dev/null || true
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Resumen por email $(date -u +%Y-%m-%d)"
-          git pull --rebase --autostash "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" main
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
+          # si otro flujo subió algo justo antes, se vuelve a sincronizar y se reintenta (hasta 4 veces)
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          ok=0; for i in 1 2 3 4; do
+            if git pull -q --rebase --autostash "$URL" main && git push -q "$URL" HEAD:main; then ok=1; break; fi
+            echo "La subida chocó con otro cambio (intento $i): reintento"; sleep $((i * 15))
+          done
+          [ "$ok" = 1 ] || exit 1

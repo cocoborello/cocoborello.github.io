@@ -13,6 +13,8 @@ Componentes tomados de [Claude Code Templates](https://aitmpl.com) (github.com/d
 - `skills/frontend-design` y `skills/ui-ux-pro-max`: guías de diseño visual (la segunda trae datos y un buscador local en Python, sin red).
 - `agents/trading-risk-manager.md`: tamaño de posición y riesgo por operación (calculadora de Gráficos).
 - `agents/playwright-tester.md`: pruebas automáticas (carpeta `tests/`).
+- `skills/web-design-guidelines`: revisión de interfaz con las pautas de Vercel (las baja de GitHub al usarla).
+- `skills/algorithmic-art`: arte generativo; de ahí sale el fondo de curvas de nivel (`scripts/fondo.py`).
 - `settings.json` → `env`: "dependency cooldown": npm, pnpm y uv ignoran versiones publicadas hace menos de 7 días
   (en npm necesita la versión 11.10 o más nueva; con una más vieja no hace nada).
 - `hooks/secret-scanner.py` (activado en `settings.json`): antes de cada commit revisa que no se suba una clave
