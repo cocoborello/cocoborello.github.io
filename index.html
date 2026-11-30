@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611300215">
-<script src="prefs.js?v=202611300215"></script>
+<link rel="stylesheet" href="estilos.css?v=202611300217">
+<script src="prefs.js?v=202611300217"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -53,7 +53,7 @@
     <nav class="tabs" role="tablist" aria-label="Secciones">
       <button class="tab" role="tab" id="t-coco" aria-controls="p-coco" aria-selected="true" data-tab="coco" type="button"><span class="tl-x">Cartera </span>Coco</button>
       <button class="tab" role="tab" id="t-mia" aria-controls="p-mia" aria-selected="false" data-tab="mia" type="button">Mi cartera</button>
-      <button class="tab" role="tab" id="t-graf" aria-controls="p-graf" aria-selected="false" data-tab="graf" type="button">Gráficos</button>
+      <button class="tab" role="tab" id="t-graf" aria-controls="p-graf" aria-selected="false" data-tab="graf" type="button"><span class="tab2">Gráficos <small>y fundamentales</small></span></button>
       <button class="tab" role="tab" id="t-news" aria-controls="p-news" aria-selected="false" data-tab="news" type="button">Noticias</button>
     </nav>
   </div>
@@ -92,6 +92,10 @@
     <div class="dash" id="dCoco"></div>
 
     <template id="cocoExtra">
+      <section class="card broker">
+        <img src="lb-finanzas.png" alt="LB Finanzas" width="56" height="56" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'broker-ph',textContent:'LB'}))">
+        <div><div class="lbl">Broker utilizado</div><b>LB Finanzas</b><p class="sub">Todas las compras y ventas de la Cartera Coco se hacen en LB Finanzas.</p></div>
+      </section>
       <section class="card">
         <div class="card-h"><h2>Posiciones disponibles</h2><span class="chip" id="slotChip"></span></div>
         <div class="slots" id="slots"></div>
@@ -269,7 +273,7 @@
 <!-- ================= GRÁFICOS ================= -->
 <main id="p-graf" class="panel" role="tabpanel" aria-labelledby="t-graf" hidden>
   <div class="wrap">
-    <div class="page-head"><div><p class="eyebrow">Análisis técnico y fundamental</p><h1>Gráficos</h1></div></div>
+    <div class="page-head"><div><p class="eyebrow">Análisis técnico y fundamental</p><h1>Gráficos y fundamentales</h1></div></div>
     <div class="gpick">
       <div class="gsearch"><input id="gTick" list="gList" placeholder="Cualquier acción de EE. UU. o cripto: TSLA, BTC…" autocapitalize="characters" autocomplete="off" aria-label="Buscar activo"><button class="btn primary sm" id="gGo" type="button">Ver</button></div>
       <datalist id="gList"></datalist>
@@ -418,13 +422,13 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611300215"></script>
-<script type="module" src="auth.js?v=202611300215"></script>
-<script type="module" src="importar.js?v=202611300215"></script>
-<script type="module" src="soporte.js?v=202611300215"></script>
-<script src="instalar.js?v=202611300215"></script>
-<script type="module" src="asistente.js?v=202611300215"></script>
-<script type="module" src="graficos.js?v=202611300215"></script>
+<script type="module" src="app.js?v=202611300217"></script>
+<script type="module" src="auth.js?v=202611300217"></script>
+<script type="module" src="importar.js?v=202611300217"></script>
+<script type="module" src="soporte.js?v=202611300217"></script>
+<script src="instalar.js?v=202611300217"></script>
+<script type="module" src="asistente.js?v=202611300217"></script>
+<script type="module" src="graficos.js?v=202611300217"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
