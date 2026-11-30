@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611300257">
-<script src="prefs.js?v=202611300257"></script>
+<link rel="stylesheet" href="estilos.css?v=202611300301">
+<script src="prefs.js?v=202611300301"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -315,6 +315,9 @@
         <span class="sub gdl">Dibujar:</span>
         <button class="tgl" id="gDH" type="button" aria-pressed="false" title="Línea horizontal">― Horizontal</button>
         <button class="tgl" id="gDT" type="button" aria-pressed="false" title="Línea de tendencia">╱ Tendencia</button>
+        <button class="tgl" id="gDF" type="button" aria-pressed="false" title="Retroceso de Fibonacci: tocá un mínimo y un máximo">⌗ Fibonacci</button>
+        <button class="tgl" id="gMag" type="button" aria-pressed="false" title="Imán: los puntos se pegan al máximo, mínimo, apertura o cierre de la vela">🧲 Imán</button>
+        <button class="tgl" id="gDU" type="button" title="Deshacer el último dibujo">↶ Deshacer</button>
         <button class="tgl" id="gDX" type="button" title="Borrar mis dibujos de este activo">✕ Borrar dibujos</button>
       </div>
       </div>
@@ -325,7 +328,7 @@
         <button class="btn link" id="gCmpX" type="button">Quitar</button>
       </div>
       <div class="msg" id="gDrawMsg" aria-live="polite"></div>
-      <div class="gchart" id="gchartBox"><div class="gleg" id="gLeg"></div><button class="gfs-x" id="gFsX" type="button" aria-label="Pantalla completa" title="Pantalla completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div id="tvChart"></div></div>
+      <div class="gchart" id="gchartBox"><div class="gtopl"><div class="gleg" id="gLeg"></div><div class="gind-c" id="gIndC"></div></div><button class="gfs-x" id="gFsX" type="button" aria-label="Pantalla completa" title="Pantalla completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><div id="tvChart"></div></div>
       <div class="info gnote" id="gFib" hidden></div>
       <div class="info gnote" id="gEll" hidden></div>
       <div class="info gnote" id="gSRi" hidden></div>
@@ -442,13 +445,13 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611300257"></script>
-<script type="module" src="auth.js?v=202611300257"></script>
-<script type="module" src="importar.js?v=202611300257"></script>
-<script type="module" src="soporte.js?v=202611300257"></script>
-<script src="instalar.js?v=202611300257"></script>
-<script type="module" src="asistente.js?v=202611300257"></script>
-<script type="module" src="graficos.js?v=202611300257"></script>
+<script type="module" src="app.js?v=202611300301"></script>
+<script type="module" src="auth.js?v=202611300301"></script>
+<script type="module" src="importar.js?v=202611300301"></script>
+<script type="module" src="soporte.js?v=202611300301"></script>
+<script src="instalar.js?v=202611300301"></script>
+<script type="module" src="asistente.js?v=202611300301"></script>
+<script type="module" src="graficos.js?v=202611300301"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

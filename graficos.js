@@ -1,7 +1,7 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611300257";
-import { renderFundamental } from "./fundamental.js?v=202611300257";
+import * as I from "./indicadores.js?v=202611300301";
+import { renderFundamental } from "./fundamental.js?v=202611300301";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -53,7 +53,7 @@ const st = {
   prom: LS.get("graf.prom") !== "0", ops: LS.get("graf.ops") !== "0", fib: LS.get("graf.fib") === "1", ell: LS.get("graf.ell") === "1", vol: LS.get("graf.vol") !== "0",
   sub: LS.get("graf.sub") || "tec", tv: false,
   tipoG: LS.get("graf.tipoG") || "velas", log: LS.get("graf.log") === "1", sr: LS.get("graf.sr") === "1", cmp: LS.get("graf.cmp") || "",
-  dib: null, dibA: null,
+  dib: null, dibA: null, iman: LS.get("graf.iman") !== "0",
 };
 let FAVS = []; try { FAVS = JSON.parse(LS.get("graf.favs") || "[]"); } catch (e) { FAVS = []; }
 const save = () => { LS.set("graf.t", st.t); LS.set("graf.tf", st.tf); LS.set("graf.rango", st.rango); LS.set("graf.ind", JSON.stringify([...st.ind])); ["prom", "ops", "fib", "ell"].forEach((k) => LS.set("graf." + k, st[k] ? "1" : "0")); LS.set("graf.vol", st.vol ? "1" : "0"); LS.set("graf.sub", st.sub); LS.set("graf.tipoG", st.tipoG); LS.set("graf.log", st.log ? "1" : "0"); LS.set("graf.sr", st.sr ? "1" : "0"); LS.set("graf.cmp", st.cmp); };
@@ -248,7 +248,7 @@ async function dibujar() {
     grid: { vertLines: { color: T.grid }, horzLines: { color: T.grid } },
     rightPriceScale: { borderColor: T.line },
     timeScale: { borderColor: T.line, rightOffset: 8, timeVisible: !!d.iv, secondsVisible: false },
-    crosshair: { mode: 0 },
+    crosshair: { mode: st.iman ? ((LW.CrosshairMode && LW.CrosshairMode.MagnetOHLC) ?? 1) : 0 },
     localization: { locale: "es-AR", dateFormat: "dd/MM/yy" },
   });
   const time = d.t, pts = (arr, off = 0) => arr.map((v, i) => (v == null || i + off < 0 ? { time: time[i] } : { time: time[i], value: v })).filter((p) => p.time);
@@ -407,7 +407,13 @@ async function dibujar() {
   // dibujos del usuario
   const idxDe = (tt) => { const k = time.findIndex((x) => x >= tt); return k < 0 ? n - 1 : k; };
   const dibs = getDib();
+  const FIBN = [[0, "#8a97ad"], [0.236, "#ff6b81"], [0.382, "#f5b942"], [0.5, "#2ee59d"], [0.618, "#22d3ee"], [0.786, "#4c8dff"], [1, "#8a97ad"]];
   dibs.forEach((dw) => {
+    if (dw.k === "f") {
+      const all = time.concat(futuro(time[n - 1], 8, st.tf)), end = all.length - 1, ia = Math.min(idxDe(dw.a.t), idxDe(dw.b.t));
+      FIBN.forEach(([r, col]) => { const v = dw.b.p - (dw.b.p - dw.a.p) * r; const sf = chart.addSeries(LW.LineSeries, { color: col, lineWidth: r === 0.618 || r === 0.5 ? 2 : 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: `${(r * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%` }, 0); sf.setData([{ time: all[ia], value: v }, { time: all[end], value: v }]); });
+      return;
+    }
     if (dw.k === "h") velasS.createPriceLine({ price: dw.p, color: "#4c8dff", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "" });
     if (dw.k === "t") {
       let ia = idxDe(dw.a.t), ib = idxDe(dw.b.t), pa = dw.a.p, pb = dw.b.p;
@@ -418,20 +424,33 @@ async function dibujar() {
       sl.setData([{ time: all[ia], value: pa }, { time: all[end], value: pa + m * (end - ia) }]);
     }
   });
-  $("gDX").hidden = !dibs.length;
+  $("gDX").hidden = !dibs.length; $("gDU").hidden = !dibs.length;
   dibUI();
   chart.subscribeClick((p) => {
     if (!st.dib || !p || !p.point || p.time == null) return;
-    const price = velasS.coordinateToPrice(p.point.y); if (price == null) return;
+    let price = velasS.coordinateToPrice(p.point.y); if (price == null) return;
     const tt = fmtTime(p.time);
+    if (st.iman) { const i = time.indexOf(tt); if (i >= 0) { const cands = st.tipoG === "linea" || st.tipoG === "area" ? [d.c[i]] : [d.o[i], d.h[i], d.l[i], d.c[i]]; price = cands.reduce((b2, x) => (Math.abs(x - price) < Math.abs(b2 - price) ? x : b2), cands[0]); } }
     if (st.dib === "h") { const a = getDib(); a.push({ k: "h", p: price }); setDib(a); st.dib = null; $("gDrawMsg").textContent = "Línea agregada. Queda guardada para este activo."; dibujar(); }
-    else if (!st.dibA) { st.dibA = { t: tt, p: price }; $("gDrawMsg").textContent = "Ahora tocá el segundo punto de la línea."; }
-    else { const a = getDib(); a.push({ k: "t", a: st.dibA, b: { t: tt, p: price } }); setDib(a); st.dib = null; st.dibA = null; $("gDrawMsg").textContent = "Línea de tendencia agregada."; dibujar(); }
+    else if (!st.dibA) { st.dibA = { t: tt, p: price }; $("gDrawMsg").textContent = st.dib === "f" ? "Ahora tocá el otro extremo (máximo o mínimo)." : "Ahora tocá el segundo punto de la línea."; }
+    else { const a = getDib(); a.push({ k: st.dib === "f" ? "f" : "t", a: st.dibA, b: { t: tt, p: price } }); setDib(a); const fue = st.dib; st.dib = null; st.dibA = null; $("gDrawMsg").textContent = fue === "f" ? "Fibonacci agregado." : "Línea de tendencia agregada."; dibujar(); }
   });
 
   if (marks.length) LW.createSeriesMarkers(velasS, marks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)));
 
   if (bars) chart.timeScale().setVisibleLogicalRange({ from: desde, to: n + 6 }); else chart.timeScale().fitContent();
+
+  // indicadores activos, con × para quitarlos (como en TradingView)
+  const chipsI = [...st.ind].map((k) => { const x = IND.find((y) => y.k === k); return x ? { k, l: x.l } : null; }).filter(Boolean)
+    .concat(st.fib ? [{ k: "@fib", l: "Auto Fibonacci" }] : [], st.ell ? [{ k: "@ell", l: "Auto Elliott" }] : [], st.sr ? [{ k: "@sr", l: "Soportes y resistencias" }] : [], st.vol ? [{ k: "@vol", l: "Volumen" }] : []);
+  $("gIndC").innerHTML = chipsI.map((c) => `<span class="ichip"><button type="button" class="ichip-n" data-icfg title="Configurar indicadores">${esc(c.l)}</button><button type="button" class="ichip-x" data-iq="${esc(c.k)}" aria-label="Quitar ${esc(c.l)}" title="Quitar">×</button></span>`).join("");
+  $("gIndC").querySelectorAll("[data-iq]").forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation(); const k = b.dataset.iq;
+    if (k[0] === "@") { const m = { "@fib": "fib", "@ell": "ell", "@sr": "sr", "@vol": "vol" }[k]; st[m] = false; const btn = { fib: "gFibB", ell: "gEllB", sr: "gSR", vol: "gVol" }[m]; $(btn).setAttribute("aria-pressed", "false"); }
+    else st.ind.delete(k);
+    save(); $("gIndN").textContent = st.ind.size; dibujar();
+  }));
+  $("gIndC").querySelectorAll("[data-icfg]").forEach((b) => (b.onclick = () => $("gIndBtn").click()));
 
   // leyenda con los valores de la vela bajo la cruz
   const leg = $("gLeg");
@@ -580,9 +599,9 @@ function cabecera(raw) {
 }
 
 function dibUI() {
-  $("gDH").setAttribute("aria-pressed", String(st.dib === "h")); $("gDT").setAttribute("aria-pressed", String(st.dib === "t"));
+  $("gDH").setAttribute("aria-pressed", String(st.dib === "h")); $("gDT").setAttribute("aria-pressed", String(st.dib === "t")); $("gDF").setAttribute("aria-pressed", String(st.dib === "f")); $("gMag").setAttribute("aria-pressed", String(st.iman));
   $("gchartBox").classList.toggle("drawing", !!st.dib);
-  if (st.dib) $("gDrawMsg").textContent = st.dib === "h" ? "Tocá el gráfico en el precio donde querés la línea horizontal." : st.dibA ? "Ahora tocá el segundo punto de la línea." : "Tocá el primer punto de la línea de tendencia.";
+  if (st.dib) $("gDrawMsg").textContent = (st.dib === "h" ? "Tocá el gráfico en el precio donde querés la línea horizontal." : st.dib === "f" ? (st.dibA ? "Ahora tocá el otro extremo (máximo o mínimo)." : "Tocá el primer extremo del tramo (un mínimo o un máximo).") : st.dibA ? "Ahora tocá el segundo punto de la línea." : "Tocá el primer punto de la línea de tendencia.") + (st.iman ? " Imán activo: se pega a la vela." : "");
 }
 
 // ---------- favoritos ----------
@@ -642,6 +661,9 @@ function toolbar() {
   $("gCmpX").onclick = () => ponerCmp("");
   // dibujar
   $("gDH").onclick = () => { st.dib = st.dib === "h" ? null : "h"; st.dibA = null; if (!st.dib) $("gDrawMsg").textContent = ""; dibUI(); };
+  $("gDF").onclick = () => { st.dib = st.dib === "f" ? null : "f"; st.dibA = null; if (!st.dib) $("gDrawMsg").textContent = ""; dibUI(); };
+  $("gMag").onclick = () => { st.iman = !st.iman; LS.set("graf.iman", st.iman ? "1" : "0"); if (chart) chart.applyOptions({ crosshair: { mode: st.iman ? ((window.LightweightCharts.CrosshairMode && window.LightweightCharts.CrosshairMode.MagnetOHLC) ?? 1) : 0 } }); dibUI(); };
+  $("gDU").onclick = () => { const a = getDib(); if (!a.length) return; a.pop(); setDib(a); $("gDrawMsg").textContent = "Último dibujo borrado."; dibujar(); };
   $("gDT").onclick = () => { st.dib = st.dib === "t" ? null : "t"; st.dibA = null; if (!st.dib) $("gDrawMsg").textContent = ""; dibUI(); };
   $("gDX").onclick = () => { const b = $("gDX"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "¿Borrar todo? Tocá de nuevo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "✕ Borrar dibujos"; }, 4000); return; } b.dataset.armed = ""; b.textContent = "✕ Borrar dibujos"; setDib([]); $("gDrawMsg").textContent = "Dibujos borrados."; dibujar(); };
   $("gIndN").textContent = st.ind.size;
