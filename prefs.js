@@ -45,6 +45,10 @@
     return `${s}${pre}${fx(a, 0)}`;
   };
 
+  // opción única de moneda: dólar MEP (como el broker), dólar CCL (= precio en EE. UU.) o pesos
+  P.mon3 = () => (P.mon === "ars" ? "ars" : P.val === "usa" ? "ccl" : "mep");
+  P.setMon3 = (m) => { if (m === "ars") { P.set("mon", "ars"); return; } P.val = m === "ccl" ? "usa" : "broker"; put("cc.val", P.val); P.set("mon", "usd"); };
+  P.ultimoDolar = () => (P.val === "usa" ? "ccl" : "mep");
   P.set = function (k, v) {
     P[k] = v;
     put("cc." + k, k === "ocultar" ? (v ? "1" : "0") : v);
@@ -65,6 +69,10 @@
     if (!btn || !pop) return;
     const sync = () => {
       const tg = document.getElementById("monTg"); if (tg) tg.setAttribute("aria-checked", String(P.mon !== "ars"));
+      const tu = document.getElementById("monTgU"); if (tu) tu.textContent = P.val === "usa" ? "CCL" : "MEP";
+      document.querySelectorAll("[data-mon3]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mon3 === P.mon3())));
+      const h = document.getElementById("prefMonH");
+      if (h) h.textContent = { mep: "Como lo muestra tu broker: el valor de los CEDEAR en pesos dividido por el dólar MEP.", ccl: "Al precio de cada acción en EE. UU. (es el valor en pesos dividido por el CCL).", ars: "En pesos: los CEDEAR cotizan al dólar CCL." }[P.mon3()];
       document.querySelectorAll("#prefPop [data-pref]").forEach((b) => {
         const [k, v] = b.dataset.pref.split(":");
         const actual = k === "tema" ? (P.tema || (root.matches && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) : P[k];
@@ -72,7 +80,7 @@
       });
       const sw = document.getElementById("prefOcultar"); sw.checked = P.ocultar;
       const n = document.getElementById("prefMep");
-      n.textContent = P.mep ? `Dólar MEP $ ${fx(P.mep, 2)}${P.ccl ? ` · CCL $ ${fx(P.ccl, 2)}` : ""} (${P.mepF.split("-").reverse().join("/")}). En pesos se usa el CCL, que es el dólar al que cotizan los CEDEAR. "Como tu broker" muestra el valor en pesos dividido por el MEP, igual que Balanz, Cocos o IOL. Los rendimientos (%) se calculan siempre en dólares.` : "Cargando el dólar…";
+      n.textContent = P.mep ? `Dólar MEP $ ${fx(P.mep, 2)}${P.ccl ? ` · CCL $ ${fx(P.ccl, 2)}` : ""} (${P.mepF.split("-").reverse().join("/")}). Los rendimientos (%) se calculan siempre en dólares contra el S&P 500.` : "Cargando el dólar…";
       const eye = document.getElementById("eyeBtn");
       if (eye) { eye.setAttribute("aria-pressed", String(P.ocultar)); eye.title = eye.ariaLabel = P.ocultar ? "Mostrar saldos" : "Ocultar saldos"; eye.classList.toggle("on", P.ocultar); }
       btn.querySelector(".pref-mon").textContent = P.mon === "ars" ? "$" : "US$";
@@ -80,7 +88,8 @@
     btn.onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute("aria-expanded", String(!pop.hidden)); sync(); };
     document.addEventListener("click", (e) => { if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); } });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) { pop.hidden = true; btn.focus(); } });
-    const tg = document.getElementById("monTg"); if (tg) tg.onclick = () => P.set("mon", P.mon === "ars" ? "usd" : "ars");
+    const tg = document.getElementById("monTg"); if (tg) tg.onclick = () => P.setMon3(P.mon === "ars" ? P.ultimoDolar() : "ars");
+    document.querySelectorAll("[data-mon3]").forEach((b) => (b.onclick = () => P.setMon3(b.dataset.mon3)));
     document.querySelectorAll("#prefPop [data-pref]").forEach((b) => (b.onclick = () => { const [k, v] = b.dataset.pref.split(":"); P.set(k, v); }));
     document.getElementById("prefOcultar").onchange = (e) => P.set("ocultar", e.target.checked);
     const eye = document.getElementById("eyeBtn"); if (eye) eye.onclick = () => P.set("ocultar", !P.ocultar);
