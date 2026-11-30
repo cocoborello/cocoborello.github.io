@@ -106,7 +106,7 @@ bearish weak warns warning lawsuit probe fine fines tariffs recession inflation 
 # frases que invierten el sentido de las palabras sueltas (pesan más)
 FRASES_POS = ["baja de tasas", "recorte de tasas", "baja las tasas", "supera las expectativas", "superar las expectativas", "beats estimates", "rate cut", "record high", "máximo histórico",
               "riesgo país baja", "riesgo pais baja", "baja el riesgo país", "cae el riesgo país", "perfora", "baja la inflación", "cae la inflación", "inflación baja", "desacelera la inflación", "inflación se desacelera"]
-FRASES_NEG = ["suba de tasas", "sube la inflación", "venta masiva", "rate hike", "por debajo de lo esperado", "misses estimates", "riesgo país sube", "sube el riesgo país", "se acelera la inflación"]
+FRASES_NEG = ["quedó fuera", "queda fuera", "fuera de las", "no logra", "no alcanza", "más caro", "mas caro", "por debajo", "subida de tasas", "suba de tasas", "sube la inflación", "venta masiva", "rate hike", "por debajo de lo esperado", "misses estimates", "riesgo país sube", "sube el riesgo país", "se acelera la inflación"]
 
 
 def tono(texto):
