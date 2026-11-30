@@ -451,29 +451,33 @@ function show(list, html) {
   document.querySelectorAll("[data-ratio]").forEach((i) => (i.onchange = () => { const v = +String(i.value).replace(",", "."); if (v > 0) RATIO_OVR[i.dataset.ratio] = v; else delete RATIO_OVR[i.dataset.ratio]; run(); }));
 }
 
-$("impAdd").onclick = () => {
-  if (!RESULT || !MERGED) return;
-  const antes = new Set(M().list().map((e) => e.id));
-  const nuevas = MERGED.entries.filter((e) => !antes.has(e.id)).length;
-  const nd = M().applyDiv(DIVRES, false);
+// guardar y avisar con lo que confirmó la nube
+async function guardar(entries, divs, reemplazar) {
+  const btns = [$("impAdd"), $("impRep")]; btns.forEach((x) => (x.disabled = true));
+  $("impDone").className = "msg"; $("impDone").textContent = "Guardando en tu cuenta…";
   guardarRatios();
-  M().apply(MERGED.entries, true);
+  const nd = M().applyDiv(divs, reemplazar);
+  const r = await Promise.resolve(M().apply(entries, true));
   if (PEND.length) M().pedir(PEND);
-  $("impDone").textContent = `Listo: tu cartera quedó con ${MERGED.entries.length} ${MERGED.entries.length === 1 ? "posición" : "posiciones"} (${nuevas} ${nuevas === 1 ? "nueva o actualizada" : "nuevas o actualizadas"}, sin duplicados)${nd ? ` y sumé ${nd} cobro(s) de dividendos` : ""}.`;
+  const g = M().resumenGuardado ? M().resumenGuardado() : null;
+  if (r && r.ok === false) {
+    $("impDone").className = "msg err";
+    $("impDone").innerHTML = `<b>No se pudo guardar todo en tu cuenta</b> (${r.fallas} de ${r.total} cambios fallaron: ${esc(String(r.error))}). Revisá tu conexión y volvé a tocar el botón. Si sigue, avisanos desde Ayuda con esta captura.`;
+    btns.forEach((x) => (x.disabled = false));
+    return;
+  }
+  $("impDone").className = "msg ok";
+  $("impDone").innerHTML = `<b>✓ Guardado en tu cuenta:</b> ${g ? `${g.activos} activos en cartera (${esc(g.tickers.join(", "))}) y ${g.ops} operaciones` : "listo"}${nd ? ` · ${nd} cobro(s) de dividendos` : ""}.`;
   done();
-};
+}
+$("impAdd").onclick = () => { if (RESULT && MERGED) guardar(MERGED.entries, DIVRES, false); };
 $("impRep").onclick = () => {
-  const b = $("impRep");
-  if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "¿Seguro? Borra lo que tenías. Tocá de nuevo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Reemplazar mi cartera"; }, 5000); return; }
-  b.dataset.armed = ""; b.textContent = "Reemplazar mi cartera";
-  guardarRatios();
-  M().apply(RESULT, true);
-  M().applyDiv(DIVRES, true);
-  if (PEND.length) M().pedir(PEND);
-  $("impDone").textContent = `Listo: tu cartera ahora tiene ${RESULT.length} ${RESULT.length === 1 ? "operación" : "operaciones"} del archivo.`;
-  done();
+  if (!RESULT) return;
+  if (!confirm("¿Reemplazar tu cartera? Se borra lo que tenías cargado y queda solo lo de este archivo.")) return;
+  guardar(RESULT, DIVRES, true);
 };
 function done() {
   $("impAdd").disabled = true; $("impRep").disabled = true;
-  setTimeout(() => { if (window.__sub) window.__sub("dMia", "pos"); }, 300);
+  // mostrar lo que quedó guardado, para comparar con el broker
+  setTimeout(() => { const c = document.getElementById("revCard"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 600);
 }

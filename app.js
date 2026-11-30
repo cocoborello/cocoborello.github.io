@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300238";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300243";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -866,16 +866,20 @@ function saveMia() {
   const Au = window.__auth; if (!Au || !Au.uid) return false;
   const cur = {};
   MIA.forEach((m) => { const o = { t: m.t, f: m.f, px: m.px }; if (m.q > 0) o.q = m.q; if (m.pv != null) { o.fv = m.fv; o.pv = m.pv; } cur[m.id] = o; });
-  for (const id in cur) if (JSON.stringify(cur[id]) !== JSON.stringify(SNAP[id])) Au.put(id, cur[id]).catch((e) => { $("mMsg").textContent = "No se pudo guardar: " + (e.code || e.message); });
-  for (const id in SNAP) if (!cur[id]) Au.del(id).catch((e) => { $("mMsg").textContent = "No se pudo borrar: " + (e.code || e.message); });
+  const tareas = [];
+  for (const id in cur) if (JSON.stringify(cur[id]) !== JSON.stringify(SNAP[id])) tareas.push(Au.put(id, cur[id]));
+  for (const id in SNAP) if (!cur[id]) tareas.push(Au.del(id));
   SNAP = JSON.parse(JSON.stringify(cur));
-  return true;
+  // se devuelve una promesa que dice si la nube aceptó TODO (para avisar de verdad si algo falló)
+  const p = Promise.allSettled(tareas).then((r) => { const mal = r.filter((x) => x.status === "rejected"); if (mal.length) { const e = mal[0].reason || {}; $("mMsg").textContent = `No se pudieron guardar ${mal.length} de ${r.length} cambios: ${e.code || e.message || e}.`; } return { ok: !mal.length, total: r.length, fallas: mal.length, error: mal.length ? (mal[0].reason && (mal[0].reason.code || mal[0].reason.message)) || "error" : null }; });
+  return p;
 }
 window.__mia = {
   pedir(ts) { const p = new Set(pendientes()); ts.forEach((t) => p.add(t)); LS.set(PEND_K(), JSON.stringify([...p].slice(0, 20))); if (typeof syncSubTickers === "function") syncSubTickers(); return !!(SUB && SUB.mia !== false); },
   pendientes: () => pendientes(),
   series: () => allSeries(), cargarSeries: (ts) => cargarExtra(ts).then(() => allSeries()), list: () => MIA, hoy: () => hoyMia(), nombre: (t) => nombre(t), logged: () => !!(window.__auth && window.__auth.uid),
   apply(entries, replace) { if (replace) MIA = []; MIA.push(...entries); const ok = saveMia(); renderMia(); renderNews(); return ok; },
+  resumenGuardado: () => ({ ops: MIA.length, activos: new Set(MIA.filter((m) => !m.fv).map((m) => m.t)).size, tickers: [...new Set(MIA.filter((m) => !m.fv).map((m) => m.t))].sort() }),
   applyDiv(list, replace) {
     const Au = window.__auth; if (!Au || !Au.putDiv) return 0;
     if (replace) DIVM.forEach((d) => Au.delDiv(d.id).catch(() => {}));
