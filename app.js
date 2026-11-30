@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300027";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300213";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -433,11 +433,14 @@ function renderDash(root, A, o) {
   const M = A.m || {};
   if (o.extra) { const slot = q(o.extraIn === "ana" ? "extraAna" : "extra"); if (!slot.firstChild) slot.appendChild(o.extra); }
   const has = A.ok;
-  q("tot").textContent = has ? pc(M.total) : "—";
-  q("tot").className = "big " + (has ? cls(M.total) : "");
-  q("spy").textContent = has ? pc(M.totalB) : "—";
-  q("since").textContent = has ? `desde el ${fd(A.dates[1] || A.dates[0])}` : "";
-  const ex = has ? M.total - M.totalB : null;
+  const PR_ = o.money ? plataReal(A) : null; // Mi cartera: resultado de tu plata real
+  const totR = PR_ && PR_.r != null ? PR_.r : M.total, totB = PR_ && PR_.b != null ? PR_.b : M.totalB;
+  q("tot").textContent = has ? pc(totR) : "—";
+  q("tot").className = "big " + (has ? cls(totR) : "");
+  q("spy").textContent = has ? pc(totB) : "—";
+  q("since").textContent = has ? (PR_ ? `la misma plata, en las mismas fechas` : `desde el ${fd(A.dates[1] || A.dates[0])}`) : "";
+  const vsL = root.querySelector(".vs-box .lbl"); if (vsL) vsL.textContent = PR_ ? "Si la ponías en el S&P 500" : "S&P 500 mismas fechas";
+  const ex = has ? totR - totB : null;
   root.querySelector(".hero").classList.toggle("vacio", !has);
   q("dd").hidden = !has; if (q("dd").previousElementSibling) q("dd").previousElementSibling.hidden = !has;
   q("dif").innerHTML = !has ? `<div class="hero-empty"><b>${esc(o.label === "Cartera" ? "Todavía no hay operaciones" : "Tu cartera está vacía")}</b><span>${esc(o.emptyMsg || "")}</span></div>` : has ? `<span class="delta ${ex >= 0 ? "pos" : "neg"}">${ex >= 0 ? "▲" : "▼"} ${pts(ex)} ${ex >= 0 ? "por encima" : "por debajo"} del S&amp;P</span>` : "";
@@ -448,7 +451,7 @@ function renderDash(root, A, o) {
     const L = A.dates.length - 1, hoyF = A.dates[L];
     const desde = (ini) => { let i = -1; for (let k = 0; k <= L; k++) if (A.dates[k] < ini) i = k; return i; };
     const per = (i0, lab) => { const inicio = i0 < 0; const j = inicio ? 0 : i0; const r = A.P[L] / A.P[j] - 1, b = A.B[L] / A.B[j] - 1; return { lab, r, b, inicio }; };
-    const P = [per(L - 1, "Hoy"), per(desde(hoyF.slice(0, 7) + "-01"), "En el mes"), per(desde(hoyF.slice(0, 4) + "-01-01"), "En el año")];
+    const P = PR_ ? PR_.per : [per(L - 1, "Hoy"), per(desde(hoyF.slice(0, 7) + "-01"), "En el mes"), per(desde(hoyF.slice(0, 4) + "-01-01"), "En el año")];
     perEl.innerHTML = P.map((x) => `<div class="per-c"><span class="lbl">${esc(x.lab)}${x.inicio ? " <small>(desde el inicio)</small>" : ""}</span><b class="${cls(x.r)}">${pc(x.r)}</b><span class="per-s">S&amp;P <b class="${cls(x.b)}">${pc(x.b)}</b><span class="per-x"> · ${x.r - x.b >= 0 ? "le ganás" : "le perdés"} por ${nfmt(Math.abs((x.r - x.b) * 100))} pts</span></span></div>`).join("");
     perEl.hidden = false;
   } else { perEl.innerHTML = ""; perEl.hidden = true; }
@@ -457,6 +460,7 @@ function renderDash(root, A, o) {
   if (o.money && has && A.pond && A.ab.length) {
     const S0 = allSeries(); let val = 0, cost = 0, prev = 0;
     A.ab.forEach((x) => { const e = x.e, v = x.c.v ?? e.px, s2 = S0[e.t]; val += e.q * v; cost += e.q * e.px; const pv = s2 && s2.length > 1 && e.f < s2[s2.length - 1][0] ? s2[s2.length - 2][1] : v; prev += e.q * pv; });
+    if (PR_) { val = PR_.valorHoy; cost = PR_.costoAbierto; if (PR_.valorAyer != null) prev = PR_.valorAyer; }
     const dHoy = val - prev, g = val - cost;
     const como = PREF.enPesos() ? "en pesos (CEDEAR al dólar CCL), como tu broker" : PREF.brokerActivo() ? "en dólar MEP, como tu broker" : "en dólar CCL (precio en EE. UU.)";
     sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera</div><div class="saldo-v">${usd(val)}</div><div class="saldo-c">${como} · <button type="button" class="tkl" data-cambiar-val>cambiar</button></div></div>
@@ -477,7 +481,7 @@ function renderDash(root, A, o) {
     ["Beta", dec(M.beta), M.corr != null ? `correl. ${dec(M.corr)}` : has ? faltaTxt(20) : "", ""],
     ["Alfa anual", M.alpha != null ? pc(M.alpha) : "—", M.alpha != null ? "vs S&P, ajustado" : has ? faltaTxt(20) : "", cls(M.alpha)],
   ];
-  q("totL").textContent = "Rendimiento desde el inicio · " + (DIVON ? "con dividendos" : "solo precio");
+  q("totL").textContent = PR_ ? `Resultado de tu plata · ${{ mep: "en dólar MEP", ccl: "en dólar CCL", ars: "en pesos" }[PREF.mon3()]}` : "Rendimiento desde el inicio · " + (DIVON ? "con dividendos" : "solo precio");
   q("divtg").querySelectorAll("button").forEach((b) => {
     b.setAttribute("aria-pressed", String((b.dataset.dv === "1") === DIVON));
     b.onclick = () => { DIVON = b.dataset.dv === "1"; LS.set("cc.div", DIVON ? "1" : "0"); renderCoco(); renderMia(); track("dividendos-" + (DIVON ? "si" : "no")); };
@@ -542,7 +546,8 @@ function renderDash(root, A, o) {
   if (o.money && A.E.length) {
     if (A.pond) {
       let val = 0, cost = 0, real = 0, costC = 0;
-      A.E.forEach((x) => { const e = x.e; if (x.c.fin) { real += e.q * (e.pv - e.px); costC += e.q * e.px; } else { cost += e.q * e.px; val += e.q * (x.c.v ?? e.px); } });
+      const Kt0 = Kd(A.dates[A.dates.length - 1]), kk = (d) => Kd(d) / Kt0;
+      A.E.forEach((x) => { const e = x.e; if (x.c.fin) { real += e.q * (e.pv * kk(e.fv) - e.px * kk(e.f)); costC += e.q * e.px * kk(e.f); } else { cost += e.q * e.px * kk(e.f); val += e.q * (x.c.v ?? e.px); } });
       const brD = (o.broker || []).reduce((s2, d) => s2 + d.usd, 0);
       const estD = A.E.reduce((s2, x) => s2 + x.e.q * (x.c.dps || 0), 0);
       const divs = (o.broker || []).length ? brD : estD;
@@ -744,6 +749,55 @@ function cargarExtra(ts) {
     })).then(() => true);
   });
 }
+// ---------- tu plata real (como Rendi o tu broker) ----------
+// Cada compra y venta se convierte con el dólar de ese día; el valor de hoy, con el de hoy.
+// K(d): cuántas unidades de la moneda elegida vale 1 dólar "de EE. UU." el día d
+//   dólar CCL → 1 · dólar MEP → CCL/MEP (lo que hace el broker: pesos ÷ MEP) · pesos → CCL
+let MEPH = null, CCLH = null;
+const atH = (H, d) => { if (!H || !H.length || H[0][0] > d) return H && H.length ? H[0][1] : null; let lo = 0, hi = H.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (H[m][0] <= d) lo = m; else hi = m - 1; } return H[lo][1]; };
+function Kd(d) {
+  const v = PREF.mon3 ? PREF.mon3() : "ccl", c = atH(CCLH, d), m = atH(MEPH, d);
+  if (v === "ccl") return 1;
+  if (v === "mep") return c && m ? c / m : 1;
+  return c || (m ? m * 1.035 : PREF.tc() || 1);
+}
+const precioEn = (s, d) => { if (!s || !s.length) return null; let lo = 0, hi = s.length - 1; if (s[0][0] > d) return null; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m][0] <= d) lo = m; else hi = m - 1; } return s[lo][1]; };
+// Resultado de tu plata: lo que pusiste vs lo que vale hoy, y la misma plata (mismas fechas) en el S&P 500.
+function plataReal(A) {
+  if (!A.ok || !A.pond || !A.E.length) return null;
+  const S = allSeries(), spy = S.SPY, hoy = A.dates[A.dates.length - 1];
+  if (!spy) return null;
+  const E = A.E.map((x) => x.e).filter((e) => e.q > 0);
+  const flujos = [];
+  E.forEach((e) => { flujos.push({ f: e.f, v: e.q * e.px * Kd(e.f) }); if (e.fv) flujos.push({ f: e.fv, v: -e.q * e.pv * Kd(e.fv) }); });
+  flujos.sort((a, b) => (a.f < b.f ? -1 : 1));
+  const valor = (d) => E.reduce((s2, e) => { if (e.f > d || (e.fv && e.fv <= d)) return s2; const p = precioEn(S[e.t], d) ?? e.px; return s2 + e.q * p * Kd(d); }, 0);
+  const spyUnid = (d) => flujos.reduce((u, x) => (x.f <= d ? u + x.v / ((precioEn(spy, x.f) || 1) * Kd(x.f)) : u), 0);
+  const spyValor = (d) => spyUnid(d) * (precioEn(spy, d) || 0) * Kd(d);
+  const dias = (a, b) => (new Date(b) - new Date(a)) / 864e5;
+  // Dietz modificado entre a y b (flujos ponderados por el tiempo que estuvieron invertidos)
+  const dietz = (a, b, V) => {
+    const Va = V(a), Vb = V(b), F = flujos.filter((x) => x.f > a && x.f <= b), T = dias(a, b) || 1;
+    const neto = F.reduce((s2, x) => s2 + x.v, 0), base = Va + F.reduce((s2, x) => s2 + x.v * (dias(x.f, b) / T), 0);
+    return base > 0 ? (Vb - Va - neto) / base : null;
+  };
+  const neto = flujos.reduce((s2, x) => s2 + x.v, 0), comprado = flujos.filter((x) => x.v > 0).reduce((s2, x) => s2 + x.v, 0);
+  const Vh = valor(hoy), Sh = spyValor(hoy), Kt = Kd(hoy);
+  const ini = flujos[0].f, antes = (d) => { const i = A.dates.findIndex((x) => x >= d); return i > 0 ? A.dates[i - 1] : null; };
+  const periodo = (desde, lab) => { const a = antes(desde); if (!a || a < ini) return { lab, inicio: true, r: neto > 0 ? Vh / neto - 1 : null, b: neto > 0 ? Sh / neto - 1 : null }; return { lab, r: dietz(a, hoy, valor), b: dietz(a, hoy, spyValor) }; };
+  return {
+    Kt, hoy, ini, neto, comprado, Vh, Sh,
+    r: neto > 0 ? Vh / neto - 1 : null, b: neto > 0 ? Sh / neto - 1 : null,
+    per: [periodo(A.dates[A.dates.length - 1], "Hoy"), periodo(hoy.slice(0, 7) + "-01", "En el mes"), periodo(hoy.slice(0, 4) + "-01-01", "En el año")],
+    // montos expresados en "dólares de EE. UU. de hoy": money() les aplica el dólar elegido
+    usd: (x) => x / Kt,
+    costoAbierto: E.filter((e) => !e.fv).reduce((s2, e) => s2 + e.q * e.px * Kd(e.f), 0) / Kt,
+    realizado: E.filter((e) => e.fv).reduce((s2, e) => s2 + e.q * (e.pv * Kd(e.fv) - e.px * Kd(e.f)), 0) / Kt,
+    valorHoy: Vh / Kt,
+    valorAyer: (() => { const a = antes(hoy); return a ? (valor(a) + flujos.filter((x) => x.f === hoy).reduce((s2, x) => s2 + x.v, 0)) / Kt : null; })(),
+  };
+}
+
 function allSeries() { const s = Object.assign({}, EXTRA, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return s; }
 function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY && D.actualizado].filter(Boolean).sort().pop() || today(); }
 function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || (AMP && AMP.nombres && AMP.nombres[t]) || ""; }
@@ -1090,7 +1144,9 @@ const getJSON = (f) => fetch(f + "?v=" + Date.now(), { cache: "no-store" }).then
 function load(btn) {
   if (btn) { btn.disabled = true; $("refMsg").textContent = "Buscando los últimos precios…"; }
   const prev = hoyMia();
-  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json")]).then(([c, p, n, dv, rs, cal]) => {
+  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), getJSON("data/mep.json"), getJSON("data/ccl.json")]).then(([c, p, n, dv, rs, cal, mh, ch]) => {
+    const hist = (x) => (x.status === "fulfilled" && Array.isArray(x.value) ? x.value.filter((y) => y.venta > 0).map((y) => [String(y.fecha).slice(0, 10), +y.venta]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) : null);
+    MEPH = hist(mh) || MEPH; CCLH = hist(ch) || CCLH;
     if (cal.status === "fulfilled" && cal.value && cal.value.ev) CAL = cal.value;
     if (rs.status === "fulfilled") RES = rs.value;
     if (dv.status === "fulfilled" && dv.value && dv.value.div) setDivs(dv.value.div);

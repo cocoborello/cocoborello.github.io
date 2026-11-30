@@ -260,7 +260,8 @@ async function run() {
       : /dolar|usd|u\$s|us\$|mep|cable|exterior|ext\b|^d$/.test(monTxt) ? "USD"
       : /peso|ars|^\$$/.test(monTxt) ? "ARS"
       : tk.usd ? "USD" : null;
-    ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio });
+    const imp = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN; // con comisiones e impuestos
+    ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 ? imp : null });
   }
   if (!ops.length && !divRows.length) { show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return; }
 
@@ -273,6 +274,7 @@ async function run() {
     if (!m) { merged.set(k, { ...o }); continue; }
     const q = m.q + o.q;
     m.price = (m.price * m.q + o.price * o.q) / q; m.q = q;
+    m.imp = m.imp != null && o.imp != null ? m.imp + o.imp : null;
   }
   ops.length = 0; ops.push(...merged.values());
   const unidas = filas - ops.length;
@@ -318,7 +320,9 @@ async function run() {
       if (o.cur === "USD") { const r0 = u / o.price; o.ratio = r0 > 0.8 && r0 < 1.25 ? 1 : snap(r0); }
       else { const m = mep(o.f); o.ratio = m ? snap((u * m) / o.price) : null; }
     }
-    const conv = o.cur === "USD" ? (o.ratio ? o.price * o.ratio : null) : (o.ratio && mep(o.f) ? (o.price * o.ratio) / mep(o.f) : null);
+    const pagado = o.imp && o.q ? o.imp / o.q : o.price; // por CEDEAR, con comisiones (venta: lo que cobraste neto)
+    const cc = ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null);
+    const conv = !o.ratio ? null : o.cur === "USD" ? (mep(o.f) && cc ? (pagado * o.ratio * mep(o.f)) / cc : pagado * o.ratio) : cc ? (pagado * o.ratio) / cc : null;
     o.usd = mode === "mep" ? conv : u;
     if (mode === "mep" && conv == null) { o.usd = u; fallback++; }
     o.qU = o.ratio ? o.q / o.ratio : null; // acciones de EE. UU. equivalentes

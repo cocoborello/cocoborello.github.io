@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611300027">
-<script src="prefs.js?v=202611300027"></script>
+<link rel="stylesheet" href="estilos.css?v=202611300213">
+<script src="prefs.js?v=202611300213"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -232,8 +232,8 @@
           </div>
           <h3>Cómo pasar los CEDEARs a dólares</h3>
           <div class="opts" role="radiogroup" id="impMode">
-            <label class="opt"><input type="radio" name="mode" value="us" checked><span><b>Precio de la acción en EE. UU. ese día</b> <span class="tag">Recomendado</span><br><span class="sub">Tu precio de compra es el cierre en Wall Street del día que compraste. Mide cuánto rindió la empresa, igual que la cartera de Coco, sin que el dólar ni la brecha del CEDEAR muevan los números.</span></span></label>
-            <label class="opt"><input type="radio" name="mode" value="mep"><span><b>Lo que pagaste en dólares MEP</b><br><span class="sub">Precio en pesos × ratio del CEDEAR ÷ dólar MEP de ese día. Es tu ganancia real en dólares MEP. Hoy se valúa con el precio en EE. UU., así que puede diferir un 1–3 % del valor del CEDEAR.</span></span></label>
+            <label class="opt"><input type="radio" name="mode" value="mep" checked><span><b>Lo que pagaste de verdad</b> <span class="tag">Recomendado</span><br><span class="sub">Usa el importe de cada boleto, con comisiones. Tu saldo, lo invertido y la ganancia coinciden con tu broker (y con apps como Rendi).</span></span></label>
+            <label class="opt"><input type="radio" name="mode" value="us"><span><b>Precio de la acción en EE. UU. ese día</b><br><span class="sub">Tu precio de compra es el cierre en Wall Street del día que compraste. Mide solo cuánto rindió la empresa, sin comisiones ni dólar.</span></span></label>
           </div>
           <div class="msg" id="impMepMsg"></div>
           <h3>Vista previa</h3>
@@ -418,13 +418,13 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611300027"></script>
-<script type="module" src="auth.js?v=202611300027"></script>
-<script type="module" src="importar.js?v=202611300027"></script>
-<script type="module" src="soporte.js?v=202611300027"></script>
-<script src="instalar.js?v=202611300027"></script>
-<script type="module" src="asistente.js?v=202611300027"></script>
-<script type="module" src="graficos.js?v=202611300027"></script>
+<script type="module" src="app.js?v=202611300213"></script>
+<script type="module" src="auth.js?v=202611300213"></script>
+<script type="module" src="importar.js?v=202611300213"></script>
+<script type="module" src="soporte.js?v=202611300213"></script>
+<script src="instalar.js?v=202611300213"></script>
+<script type="module" src="asistente.js?v=202611300213"></script>
+<script type="module" src="graficos.js?v=202611300213"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
