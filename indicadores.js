@@ -289,3 +289,27 @@ export function resumenTecnico(h, l, c) {
   const pm = prom(medias), po = prom(osc);
   return { medias, osc, pm, po, total: (pm + po) / 2 };
 }
+
+// Ultimate RSI (algoritmo publicado por LuxAlgo, "Ultimate RSI [LuxAlgo]", licencia CC BY-NC-SA 4.0).
+// En vez de la variación de cada vela usa el rango (máximo − mínimo de `p` velas) cuando el precio marca un
+// máximo o un mínimo nuevo: así cruza la mitad (50) menos veces y da menos señales falsas.
+// Promedios posibles: "EMA", "SMA", "RMA" (la de Wilder, por defecto) o "TMA" (SMA de la SMA).
+export function maTipo(x, p, tipo) {
+  if (tipo === "EMA") return ema(x, p);
+  if (tipo === "SMA") return sma(x, p);
+  if (tipo === "TMA") { const a = sma(x, p); const f = a.findIndex((v) => v != null); if (f < 0) return a; const b = sma(a.slice(f), p); return a.map((_, i) => (i < f ? null : b[i - f])); }
+  return rma(x, p);
+}
+export function ultimateRsi(c, p = 14, tipo = "RMA", ps = 14, tipoS = "EMA") {
+  const n = c.length, hi = new Array(n).fill(null), lo = new Array(n).fill(null), diff = new Array(n).fill(null);
+  for (let i = p - 1; i < n; i++) { let a = -Infinity, b = Infinity; for (let j = i - p + 1; j <= i; j++) { if (c[j] > a) a = c[j]; if (c[j] < b) b = c[j]; } hi[i] = a; lo[i] = b; }
+  for (let i = p; i < n; i++) { const r = hi[i] - lo[i]; diff[i] = hi[i] > hi[i - 1] ? r : lo[i] < lo[i - 1] ? -r : c[i] - c[i - 1]; }
+  const f = diff.findIndex((v) => v != null);
+  const sub = (arr) => (f < 0 ? arr.map(() => null) : arr.slice(f));
+  const num = maTipo(sub(diff), p, tipo), den = maTipo(sub(diff).map((v) => Math.abs(v)), p, tipo);
+  const u = new Array(n).fill(null);
+  num.forEach((v, k) => { const d = den[k]; if (v != null && d) u[k + f] = (v / d) * 50 + 50; });
+  const g = u.findIndex((v) => v != null), sig = new Array(n).fill(null);
+  if (g >= 0) maTipo(u.slice(g), ps, tipoS).forEach((v, k) => (sig[k + g] = v));
+  return { ursi: u, signal: sig };
+}

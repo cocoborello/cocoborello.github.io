@@ -99,23 +99,28 @@ export function montarCapa(ctx) {
 
   function perfil() {
     gVP.replaceChildren();
-    if (!ctx.vp.on) return;
+    const o = ctx.vp; if (!o.on) return;
     const r = ts.getVisibleLogicalRange(); if (!r) return;
-    const P = perfilVolumen(d, Math.ceil(r.from), Math.floor(r.to), ctx.vp.filas, ctx.vp.va); if (!P) return;
-    const { w } = dim(), ancho = Math.min(w * 0.26, 240), mx = Math.max(...P.tot);
+    const P = perfilVolumen(d, Math.ceil(r.from), Math.floor(r.to), o.filas, o.va); if (!P) return;
+    const { w } = dim(), ancho = Math.min(w * (o.ancho || 26) / 100, 420), mx = Math.max(...P.tot), izq = o.lado === "izquierda";
+    const rgba = (hex, a) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return hex; const v = parseInt(m[1], 16); return `rgba(${v >> 16},${(v >> 8) & 255},${v & 255},${a})`; };
     for (let k = 0; k < P.filas; k++) {
       const y1 = Y(P.lo + (k + 1) * P.paso), y0 = Y(P.lo + k * P.paso); if (y1 == null || y0 == null) continue;
       const h = Math.max(1, y0 - y1 - 1), dentro = k >= P.dn && k <= P.up, op = dentro ? 0.42 : 0.18;
       const wc = (P.comp[k] / mx) * ancho, wv = (P.vend[k] / mx) * ancho;
-      gVP.append(el("rect", { x: w - wc - wv, y: y1, width: wc, height: h, fill: `rgba(46,229,157,${op})` }));
-      gVP.append(el("rect", { x: w - wv, y: y1, width: wv, height: h, fill: `rgba(255,107,129,${op})` }));
+      // comprador pegado al borde y vendedor a continuación (como el perfil de TradingView)
+      const xc = izq ? 0 : w - wc - wv, xv = izq ? wc : w - wv;
+      gVP.append(el("rect", { x: xc, y: y1, width: wc, height: h, fill: rgba(o.cc, op) }));
+      gVP.append(el("rect", { x: xv, y: y1, width: wv, height: h, fill: rgba(o.cv, op) }));
     }
     const yp = Y(P.pocP), yh = Y(P.vah), yl = Y(P.val);
-    if (yp != null) gVP.append(el("line", { x1: 0, x2: w, y1: yp, y2: yp, stroke: "#f5b942", "stroke-width": 1.6 }));
-    [[yh, "VAH"], [yl, "VAL"]].forEach(([y]) => { if (y != null) gVP.append(el("line", { x1: 0, x2: w, y1: y, y2: y, stroke: "rgba(76,141,255,.75)", "stroke-width": 1, "stroke-dasharray": "5 4" })); });
-    const tx = (y, s, col) => { if (y == null) return; const t = el("text", { x: 6, y: y - 4, fill: col, class: "gcapa-t" }); t.textContent = s; gVP.append(t); };
-    tx(yp, `POC ${ctx.fmt(P.pocP)}`, "#f5b942"); tx(yh, `VAH ${ctx.fmt(P.vah)}`, "#4c8dff"); tx(yl + 14, `VAL ${ctx.fmt(P.val)}`, "#4c8dff");
-    ctx.vpInfo && ctx.vpInfo(P);
+    if (o.poc && yp != null) gVP.append(el("line", { x1: 0, x2: w, y1: yp, y2: yp, stroke: o.cpoc, "stroke-width": 1.6 }));
+    if (o.vahl) [yh, yl].forEach((y) => { if (y != null) gVP.append(el("line", { x1: 0, x2: w, y1: y, y2: y, stroke: rgba(o.cva, 0.75), "stroke-width": 1, "stroke-dasharray": "5 4" })); });
+    if (o.lab) {
+      const tx = (y, txt, col) => { if (y == null) return; const t = el("text", { x: izq ? w - 6 : 6, y: y - 4, fill: col, class: "gcapa-t", "text-anchor": izq ? "end" : "start" }); t.textContent = txt; gVP.append(t); };
+      if (o.poc) tx(yp, `POC ${ctx.fmt(P.pocP)}`, o.cpoc);
+      if (o.vahl) { tx(yh, `VAH ${ctx.fmt(P.vah)}`, o.cva); tx(yl + 14, `VAL ${ctx.fmt(P.val)}`, o.cva); }
+    }
   }
 
   function pintar() {

@@ -882,3 +882,19 @@ body.as-open .inst-fab, body.noscroll .inst-fab { display: none; }
 .calc-sug .chip { cursor: pointer; }
 .calc-k .kpi b { white-space: normal; }
 .calc-ver { margin: 12px 0 4px; }
+
+/* ---------- configuración de un indicador ---------- */
+.ichip .ichip-g { border-left: 1px solid var(--line); color: var(--mut); padding: 0 7px; font-size: 13px; }
+.ichip .ichip-g:hover, .ichip .ichip-g:focus-visible { color: var(--accent); }
+.gcfg { width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); color: var(--ink); }
+.gcfg::backdrop { background: rgba(4, 8, 16, .45); }
+.gcfg-in { padding: 16px 18px 18px; }
+.gcfg-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.gcfg fieldset { border: 0; padding: 0; margin: 12px 0 0; }
+.gcfg legend { font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+.cfg-r { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.cfg-r input[type=number], .cfg-r select { width: 104px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 15px var(--f); }
+.cfg-r input[type=color] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+.cfg-b { justify-content: flex-start; cursor: pointer; }
+.cfg-b input { width: 18px; height: 18px; accent-color: var(--accent); }
+.gcfg .row-btns { margin-top: 16px; }

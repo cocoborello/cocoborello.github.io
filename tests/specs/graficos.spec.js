@@ -78,3 +78,24 @@ test("calculadora de posición", async ({ page }) => {
   await page.fill("#cStp", "120"); await page.dispatchEvent("#cStp", "input");
   await expect(page.locator("#cOut")).toContainText("debajo del precio de entrada");
 });
+
+test("por defecto: MACD y Ultimate RSI; cada indicador se configura con su engranaje", async ({ page }) => {
+  const errores = await abrir(page, { ls: { "graf.t": "SPY", "graf.rango": "6M" } });
+  await page.click("#t-graf"); await page.waitForSelector(".gcapa", { timeout: 20_000 });
+  await expect(page.locator("#gIndC")).toContainText("MACD");
+  await expect(page.locator("#gIndC")).toContainText("Ultimate RSI");
+  // agregar el perfil de volumen y quitarle el POC desde su configuración
+  await page.click("#gIndBtn"); await page.check('#gIndList input[value="vp"]'); await page.click("#gIndOk");
+  await expect(page.locator(".gcapa-t").first()).toContainText("POC");
+  await page.click('.ichip-g[data-icg="vp"]');
+  await page.uncheck("#cfg-poc");
+  await expect(page.locator(".gcapa-t", { hasText: "POC" })).toHaveCount(0);
+  await page.click("#gCfg .btn.primary");
+  // Ultimate RSI: tocar el nombre abre su configuración; Restablecer vuelve a los valores originales
+  await page.click('.ichip-n[data-icg="ursi"]');
+  await page.fill("#cfg-p", "21"); await page.dispatchEvent("#cfg-p", "input");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("graf.cfg")).ursi.p)).toBe(21);
+  await page.click("#cfgReset");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("graf.cfg")).ursi)).toBeUndefined();
+  expect(errores).toEqual([]);
+});

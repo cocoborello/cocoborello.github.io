@@ -224,7 +224,13 @@ async function run() {
   const miss = ["fecha", "ticker", "cant"].filter((k) => mp[k] == null);
   if (mp.precio == null && mp.importe == null) miss.push("precio o importe");
   if (miss.length) { show(null, `Falta elegir la columna de: ${miss.join(", ")}.`); return; }
-  if (!S.SPY) { show(null, "Los precios todavía se están cargando. Probá en un rato."); return; }
+  if (!S.SPY) { // los precios todavía no llegaron: se reintenta solo apenas estén (hasta ~1 minuto)
+    run.espera = (run.espera || 0) + 1;
+    show(null, run.espera < 75 ? "Cargando los precios… la vista previa aparece sola en unos segundos." : "No pude cargar los precios. Revisá tu conexión y volvé a elegir el archivo.");
+    if (run.espera < 75) { clearTimeout(run.t); run.t = setTimeout(() => ROWS && run(), 800); }
+    return;
+  }
+  run.espera = 0;
   const start = S.SPY[0][0], hoy = today();
   const data = ROWS.slice(DET.hi + 1);
   const style = numStyle(data, [mp.cant, mp.precio, mp.importe]);
