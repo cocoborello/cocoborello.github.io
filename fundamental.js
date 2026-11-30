@@ -2,7 +2,7 @@
 // Los umbrales son referencias generales para empresas no financieras; cada sector tiene sus particularidades.
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const nf = (x, d = 2) => (x == null || !isFinite(x) ? "—" : Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const nf = (x, d = 2) => (x == null || !isFinite(x) ? "—" : nfAR(Number(x), d, d));
 const pct = (x, d = 1) => (x == null || !isFinite(x) ? "—" : nf(x * 100, d) + "%");
 const pcs = (x, d = 1) => (x == null || !isFinite(x) ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(Math.abs(x * 100), d) + "%");
 const veces = (x) => (x == null || !isFinite(x) ? "—" : nf(x, 1) + "x");

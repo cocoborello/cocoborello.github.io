@@ -4,8 +4,8 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fd = (d) => String(d).slice(0, 10).split("-").reverse().join("/");
-const p2 = (x) => "US$ " + Number(x).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const nf = (x, m = 4) => Number(x).toLocaleString("es-AR", { maximumFractionDigits: m });
+const p2 = (x) => "US$ " + nfAR(Number(x), 2, 2);
+const nf = (x, m = 4) => nfAR(Number(x), 0, m);
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const M = () => window.__mia;
 

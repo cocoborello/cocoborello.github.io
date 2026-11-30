@@ -43,3 +43,35 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();
+
+// Aviso de versión nueva y de "sin conexión".
+(function () {
+  const ver = () => { const s = document.querySelector('script[src*="app.js?v="]'); return s ? s.getAttribute("src").split("v=")[1] : ""; };
+  function barra(id, html, clase) {
+    let b = document.getElementById(id);
+    if (!html) { if (b) b.remove(); return null; }
+    if (!b) { b = document.createElement("div"); b.id = id; b.className = "net-bar " + clase; b.setAttribute("role", "status"); document.body.appendChild(b); }
+    b.innerHTML = html; return b;
+  }
+  let ultimo = 0;
+  async function buscarVersion() {
+    if (Date.now() - ultimo < 5 * 60e3 || !navigator.onLine) return;
+    ultimo = Date.now();
+    try {
+      const html = await (await fetch("index.html?chk=" + Date.now(), { cache: "no-store" })).text();
+      const m = html.match(/app\.js\?v=(\d+)/), actual = ver();
+      if (m && actual && m[1] > actual) {
+        const b = barra("updBar", '<span>Hay una versión nueva de la app.</span><button type="button" class="btn sm primary">Actualizar</button><button type="button" class="nb-x" aria-label="Después">×</button>', "upd");
+        b.querySelector(".primary").onclick = () => location.reload();
+        b.querySelector(".nb-x").onclick = () => barra("updBar", "");
+      }
+    } catch (e) { /* sin conexión */ }
+  }
+  const red = () => barra("offBar", navigator.onLine ? "" : "<span>Sin conexión: estás viendo los últimos datos guardados.</span>", "off");
+  window.addEventListener("online", () => { red(); buscarVersion(); });
+  window.addEventListener("offline", red);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") buscarVersion(); });
+  setInterval(buscarVersion, 30 * 60e3);
+  window.__chkVer = () => { ultimo = 0; return buscarVersion(); };
+  window.addEventListener("load", () => { red(); ultimo = Date.now(); });
+})();

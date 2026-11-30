@@ -20,7 +20,7 @@ from email.utils import formataddr
 
 import requests
 
-API_KEY = "AIzaSyCqAOEGAAnDZZcT-ACyXNYUrJZHWbK4BdI"  # clave web pública de Firebase (no es secreta)
+API_KEY = "AIzaSyCqAOEGAAnDZZcT-ACyXNYUrJZHWbK4BdI"  # clave web pública de Firebase (no es secreta) · secret-scanner: ok
 PROYECTO = "cartera-coco"
 APP = "https://cocoborello.github.io/cartera-coco/"
 DATA = os.path.join(os.path.dirname(__file__), "..", "data")

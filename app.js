@@ -3,11 +3,11 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301214";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301309";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const nfmt = (x, d = 1) => Math.abs(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const nfmt = (x, d = 1) => nfAR(Math.abs(x), d, d);
 const sign = (x) => (x > 0 ? "+" : x < 0 ? "−" : "");
 const pc = (x, d = 1) => (x == null || !isFinite(x) ? "—" : sign(x) + nfmt(x * 100, d) + "%");
 const pcu = (x, d = 1) => (x == null || !isFinite(x) ? "—" : (x < 0 ? "−" : "") + nfmt(x * 100, d) + "%");
@@ -293,7 +293,7 @@ new ResizeObserver(setHdr).observe(document.querySelector(".top"));
 const ro = new ResizeObserver((es) => es.forEach((en) => drawChart(en.target)));
 
 // cantidades y saldos: respetan "Ocultar saldos" y la moneda elegida
-const nq = (x) => (window.PREF && PREF.ocultar ? "••" : Number(x).toLocaleString("es-AR", { maximumFractionDigits: 4 }));
+const nq = (x) => (window.PREF && PREF.ocultar ? "••" : nfAR(Number(x), 0, 4));
 const usd = (x) => window.money(x, 2);
 const usdS = (x) => window.money(x, 2, { signo: true });
 const rnd = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
@@ -939,7 +939,7 @@ function renderRevision() {
   MIA.forEach((m) => { const x = g[m.t] || (g[m.t] = { q: 0, n: 0, f0: m.f, sinQ: 0, ce: 0 }); x.n++; if (m.f < x.f0) x.f0 = m.f; if (m.fv) { x.ce++; return; } if (m.q > 0) x.q += m.q; else x.sinQ++; });
   const L = Object.entries(g).sort((a, b) => b[1].q - a[1].q);
   $("revN").textContent = `${MIA.length} ${MIA.length === 1 ? "operación" : "operaciones"} · ${L.filter(([, x]) => x.q > 0 || x.sinQ).length} activos abiertos`;
-  const nq2 = (x) => x.toLocaleString("es-AR", { maximumFractionDigits: 4 });
+  const nq2 = (x) => nfAR(x, 0, 4);
   box.innerHTML = L.length ? `<table class="mtab"><thead><tr><th>Activo</th><th class="n">Acciones EE. UU.</th><th class="n">CEDEAR</th><th class="n">Desde</th></tr></thead><tbody>${L.map(([t, x]) => `<tr><td><b>${esc(t)}</b>${x.ce ? `<span class="h">${x.ce} ${x.ce === 1 ? "venta" : "ventas"} cerradas</span>` : ""}</td><td class="n">${x.q > 0 ? nq2(x.q) : x.sinQ ? "sin cantidad" : "vendido"}</td><td class="n">${x.q > 0 && R[t] ? nq2(Math.round(x.q * R[t])) + `<span class="h">ratio ${R[t]}:1</span>` : "—"}</td><td class="n">${fds(x.f0)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No tenés nada cargado.</div>`;
   const b = $("revBorrar"); b.disabled = !MIA.length;
   b.onclick = () => {
@@ -1234,10 +1234,12 @@ document.querySelector(".tabs").addEventListener("keydown", (e) => {
 
 // ---------- carga ----------
 const getJSON = (f) => fetch(f + "?v=" + Date.now(), { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+// El dólar MEP y CCL ya los bajó prefs.js al abrir: se reusan (solo se vuelven a pedir al tocar Actualizar).
+const serieDolar = (k, btn) => (!btn && window.PREF && PREF.serieP && PREF.serieP[k]) || getJSON(`data/${k}.json`);
 function load(btn) {
   if (btn) { btn.disabled = true; $("refMsg").textContent = "Buscando los últimos precios…"; }
   const prev = hoyMia();
-  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), getJSON("data/mep.json"), getJSON("data/ccl.json")]).then(([c, p, n, dv, rs, cal, mh, ch]) => {
+  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), serieDolar("mep", btn), serieDolar("ccl", btn)]).then(([c, p, n, dv, rs, cal, mh, ch]) => {
     const hist = (x) => (x.status === "fulfilled" && Array.isArray(x.value) ? x.value.filter((y) => y.venta > 0).map((y) => [String(y.fecha).slice(0, 10), +y.venta]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) : null);
     MEPH = hist(mh) || MEPH; CCLH = hist(ch) || CCLH;
     if (cal.status === "fulfilled" && cal.value && cal.value.ev) CAL = cal.value;

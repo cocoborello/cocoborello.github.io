@@ -819,3 +819,19 @@ body.as-open .inst-fab, body.noscroll .inst-fab { display: none; }
 .tab2 small { color: inherit; opacity: 1; }
 :root[data-theme="light"] .term-e.neu { color: #a86b00; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .term-e.neu { color: #a86b00; } }
+
+/* ---------- avisos de versión nueva y sin conexión ---------- */
+.net-bar { position: fixed; z-index: 70; left: 12px; right: 84px; margin: 0 auto; width: fit-content; max-width: 520px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px; border-radius: 12px; font-size: .88rem; line-height: 1.3; box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: instIn .35s ease-out both; }
+.net-bar span { flex: 1; }
+.net-bar.upd { background: var(--bg); color: var(--ink); border: 1.5px solid var(--accent); }
+.net-bar.off { background: #5a3b00; color: #fff3d6; border: 1px solid #a86b00; }
+.net-bar .btn.sm { padding: 6px 12px; font-size: .84rem; white-space: nowrap; }
+.net-bar .nb-x { background: none; border: 0; color: inherit; font-size: 1.25rem; cursor: pointer; padding: 2px 6px; opacity: .8; }
+#updBar ~ #offBar, #offBar ~ #updBar { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 58px); }
+
+/* ---------- riesgo de la cartera ---------- */
+.rk-h { font-size: .95rem; margin: 18px 0 8px; }
+.rk-esc td, .rk-esc th { padding: 7px 10px; }
+.rk-usd { color: var(--mut); font-weight: 500; }
+.rk-av { margin: 14px 0 4px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.rk-av li { padding: 9px 12px; border-radius: 10px; background: var(--surface-2); border-left: 3px solid #e0a100; font-size: .9rem; line-height: 1.4; }

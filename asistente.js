@@ -1,11 +1,11 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202611301214";
-import { puntaje } from "./fundamental.js?v=202611301214";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202611301309";
+import { puntaje } from "./fundamental.js?v=202611301309";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const nf = (x, d = 1) => Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (x, d = 1) => nfAR(Number(x), d, d);
 const pc = (x, d = 1) => (x == null || !isFinite(x) ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(Math.abs(x * 100), d) + "%");
 const pu = (x, d = 1) => (x == null || !isFinite(x) ? "—" : nf(x * 100, d) + "%");
 const cl = (x) => (x == null ? "" : x >= 0 ? "pos" : "neg");

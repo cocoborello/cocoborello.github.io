@@ -3,7 +3,7 @@
 // Todo se calcula en el navegador; el objetivo y las alertas se guardan en este dispositivo.
 
 const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } } };
-const nf = (x, d = 1) => Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (x, d = 1) => nfAR(Number(x), d, d);
 const ultimo = (s) => (s && s.length ? s[s.length - 1] : null);
 const precioAl = (s, f) => { if (!s) return null; let p = null; for (const [d, v] of s) { if (d > f) break; p = v; } return p; };
 const varDia = (s) => (s && s.length > 1 ? s[s.length - 1][1] / s[s.length - 2][1] - 1 : null);
@@ -182,7 +182,8 @@ function riesgo(el, A, X) {
   const cor = (i, j) => cov[i][j] / Math.sqrt(cov[i][i] * cov[j][j]);
   const nG = Math.min(G.length, 10), mx = filas[0].ap || 1;
   const prom = (() => { let s = 0, c = 0; for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) { s += cor(i, j); c++; } return c ? s / c : null; })();
-  el.innerHTML = `<section class="card"><div class="card-h"><h2>Riesgo por activo</h2><span class="sub">último año · ${fechas.length} ruedas</span></div>
+  const extra = riesgoCartera(G, R, w, fechas, Math.sqrt(vp), X);
+  el.innerHTML = extra + `<section class="card"><div class="card-h"><h2>Riesgo por activo</h2><span class="sub">último año · ${fechas.length} ruedas</span></div>
     <p class="sub">Volatilidad estimada de la cartera: <b>${X.pcu(Math.sqrt(vp))}</b> anual. Correlación promedio entre tus activos: <b>${prom == null ? "—" : nf(prom, 2)}</b> ${prom == null ? "" : prom > 0.6 ? "(alta: se mueven muy parecido)" : prom > 0.3 ? "(moderada)" : "(baja: buena diversificación)"}.</p>
     <div class="tbl-wrap"><table class="mtab rk"><thead><tr><th>Activo</th><th class="n">Peso</th><th class="n">Volatilidad</th><th>Aporte al riesgo</th></tr></thead><tbody>
     ${filas.map((f) => `<tr><td><button type="button" class="tkl" data-fund="${X.esc(f.t)}">${X.esc(f.t)}</button></td><td class="n">${X.pcu(f.w)}</td><td class="n">${X.pcu(f.vol)}</td><td><div class="rk-b"><span>${X.pcu(f.ap)}</span><div class="rk-t"><i style="width:${Math.max(2, (f.ap / mx) * 100)}%" class="${f.ap > f.w * 1.25 ? "hi" : ""}"></i></div></div></td></tr>`).join("")}</tbody></table></div>
@@ -193,9 +194,70 @@ function riesgo(el, A, X) {
     <p class="note">1 = se mueven igual; 0 = no tienen relación; negativo = se mueven en sentido contrario. Cuanto más bajas, mejor diversificada está la cartera.</p></details></section>`;
 }
 
+// ---------- riesgo de la cartera: día malo (VaR), escenarios de caída y diversificación ----------
+// Método histórico (sin suponer una distribución): con los retornos reales del último año y los pesos de hoy.
+function riesgoCartera(G, R, w, fechas, volP, X) {
+  const n = R[0].length;
+  const simple = R.map((r) => r.map((x) => Math.exp(x) - 1));
+  const rp = []; for (let k = 0; k < n; k++) { let s2 = 0; for (let i = 0; i < w.length; i++) s2 += w[i] * simple[i][k]; rp.push(s2); }
+  const ord = rp.slice().sort((a, b) => a - b), corte = Math.max(1, Math.floor(n * 0.05));
+  const var95 = -ord[corte - 1], es = -ord.slice(0, corte).reduce((a, b) => a + b, 0) / corte;
+  const kMin = rp.indexOf(ord[0]), fPeor = fechas[kMin + 1];
+  // beta de cada activo contra el S&P 500 (SPY), mismas fechas
+  const spyM = X.S.SPY ? new Map(X.S.SPY) : null;
+  let betaP = null, spyPeor = null;
+  if (spyM && fechas.every((f) => spyM.has(f))) {
+    const b = []; for (let k = 1; k < fechas.length; k++) b.push(spyM.get(fechas[k]) / spyM.get(fechas[k - 1]) - 1);
+    const mb = b.reduce((a, c) => a + c, 0) / n, vb = b.reduce((a, c) => a + (c - mb) ** 2, 0);
+    if (vb > 0) {
+      const betas = simple.map((r) => { const m = r.reduce((a, c) => a + c, 0) / n; let cv = 0; for (let k = 0; k < n; k++) cv += (r[k] - m) * (b[k] - mb); return cv / vb; });
+      betaP = betas.reduce((a, bi, i) => a + bi * w[i], 0);
+    }
+    spyPeor = b[kMin];
+  }
+  // valor de la cartera (si se conocen las cantidades) para pasar los % a plata
+  const V = G.every((g) => g.qty > 0 && g.v > 0) ? G.reduce((a, g) => a + g.qty * g.v, 0) : null;
+  const plata = (pct) => (V ? ` <span class="rk-usd">(${window.money(-pct * V, 0)})</span>` : "");
+  const efect = 1 / w.reduce((a, x) => a + x * x, 0);
+  const volsP = G.map((_, i) => { const r = simple[i], m = r.reduce((a, c) => a + c, 0) / n; return Math.sqrt((r.reduce((a, c) => a + (c - m) ** 2, 0) / (n - 1)) * 252); });
+  const dr = volP > 0 ? volsP.reduce((a, v, i) => a + v * w[i], 0) / volP : null;
+  const mayor = G.reduce((m, g, i) => (w[i] > m.w ? { t: g.t, w: w[i] } : m), { t: "", w: 0 });
+  const top3 = w.slice().sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
+  const kpi = (l, v, h, c = "") => `<div class="kpi"><small>${l}</small><b class="${c}">${v}</b><i>${h}</i></div>`;
+  const avisos = [];
+  if (mayor.w > 0.25) avisos.push(`<b>${X.esc(mayor.t)}</b> pesa ${X.pcu(mayor.w)} de la cartera: si le va mal, arrastra a todo el resto.`);
+  if (top3 > 0.6 && G.length > 3) avisos.push(`Tus 3 activos más grandes suman ${X.pcu(top3)} del total.`);
+  if (betaP != null && betaP > 1.25) avisos.push(`Tu cartera se mueve más que el mercado (beta ${nf(betaP, 2)}): en las bajas del S&P tiende a caer más.`);
+  if (efect < G.length / 2 && G.length >= 4) avisos.push(`Tenés ${G.length} activos, pero por cómo están repartidos equivalen a <b>${nf(efect, 1)}</b> posiciones del mismo tamaño.`);
+  if (!avisos.length) avisos.push("No hay concentraciones fuertes: ningún activo domina la cartera.");
+  const ESC = [-0.05, -0.1, -0.2, -0.3];
+  return `<section class="card"><div class="card-h"><h2>Riesgo de tu cartera</h2><span class="sub">con los pesos de hoy · último año</span></div>
+    <div class="kpis k6">
+      ${kpi("Un día malo", "−" + X.pcu(var95), V ? window.money(-var95 * V, 0) : "1 de cada 20 ruedas", "neg")}
+      ${kpi("Días muy malos", "−" + X.pcu(es), "promedio del peor 5 %", "neg")}
+      ${kpi("Peor día del año", X.pc(ord[0]), fPeor ? X.fd(fPeor) + (spyPeor != null ? " · S&P " + X.pc(spyPeor) : "") : "", "neg")}
+      ${kpi("Beta de la cartera", betaP == null ? "—" : nf(betaP, 2), betaP == null ? "" : betaP > 1.1 ? "más movida que el S&P" : betaP < 0.9 ? "más tranquila que el S&P" : "parecida al S&P")}
+      ${kpi("Apuestas efectivas", nf(efect, 1), `de ${G.length} activos`)}
+      ${kpi("Diversificación", dr == null ? "—" : "×" + nf(dr, 2), dr == null ? "" : dr > 1.3 ? "buena" : dr > 1.1 ? "moderada" : "baja")}
+    </div>
+    ${betaP != null ? `<h3 class="rk-h">Si el S&amp;P 500 cae…</h3>
+    <div class="tbl-wrap"><table class="mtab rk-esc"><thead><tr><th>Caída del S&amp;P</th><th class="n">Tu cartera, estimado</th></tr></thead><tbody>
+      ${ESC.map((c) => `<tr><td>${X.pc(c)}</td><td class="n neg">${X.pc(betaP * c)}${plata(-betaP * c)}</td></tr>`).join("")}
+    </tbody></table></div>` : ""}
+    <ul class="rk-av">${avisos.map((a) => `<li>${a}</li>`).join("")}</ul>
+    <details class="fold"><summary><span>¿Cómo leer estos números?</span></summary>
+    <dl class="gl">
+      <dt>Un día malo (VaR 95 %)</dt><dd>En 19 de cada 20 ruedas la cartera no debería caer más que esto. Se calcula con lo que pasó realmente el último año, con tus pesos de hoy.</dd>
+      <dt>Días muy malos</dt><dd>Cuando sí pasa ese 1 día de cada 20, cuánto se cae en promedio (en la jerga, "expected shortfall").</dd>
+      <dt>Beta y escenarios</dt><dd>Beta 1,3 = si el S&amp;P baja 10 %, la cartera tiende a bajar 13 %. Es una estimación: en las crisis las acciones suelen moverse todavía más juntas.</dd>
+      <dt>Apuestas efectivas</dt><dd>Cuántas posiciones del mismo tamaño equivalen a tu reparto. 10 activos con uno que pesa 60 % se comportan como 2 o 3.</dd>
+      <dt>Diversificación</dt><dd>Cuánto baja el riesgo por combinar activos que no se mueven igual. ×1,0 = nada; arriba de ×1,3, buena.</dd>
+    </dl></details></section>`;
+}
+
 // ---------- valuación al 31/12 ----------
 let MEP = null;
-async function mepSerie() { if (MEP) return MEP; try { const r = await fetch("data/mep.json"); MEP = r.ok ? await r.json() : []; } catch (e) { MEP = []; } return MEP; }
+async function mepSerie() { if (MEP) return MEP; try { const pr = window.PREF && window.PREF.serieP && window.PREF.serieP.mep; if (pr) MEP = await pr; else { const r = await fetch("data/mep.json"); MEP = r.ok ? await r.json() : []; } } catch (e) { MEP = []; } return MEP; }
 function valuacion(el, A, X) {
   if (!el) return;
   if (!A.pond || !A.E.length) { el.innerHTML = ""; return; }
@@ -208,7 +270,7 @@ function valuacion(el, A, X) {
   A.E.forEach((x) => { const e = x.e; if (e.f <= F && (!e.fv || e.fv > F)) pos[e.t] = (pos[e.t] || 0) + (e.q || 0); });
   const filas = Object.entries(pos).filter(([, q]) => q > 0).map(([t, q]) => { const p = precioAl(X.S[t], F); return { t, q, p, v: p == null ? null : q * p }; }).sort((a, b) => (b.v || 0) - (a.v || 0));
   const tot = filas.reduce((s, f) => s + (f.v || 0), 0);
-  const fmtQ = (q) => (window.PREF && window.PREF.ocultar ? "••" : Number(q).toLocaleString("es-AR", { maximumFractionDigits: 4 }));
+  const fmtQ = (q) => (window.PREF && window.PREF.ocultar ? "••" : nfAR(Number(q), 0, 4));
   el.innerHTML = `<section class="card"><div class="card-h"><h2>Valuación al 31/12</h2>${anios.length > 1 ? `<div class="seg-p" role="group" aria-label="Año">${anios.slice(0, 4).map((a) => `<button type="button" data-va="${a}" aria-pressed="${a === y}">${a}</button>`).join("")}</div>` : `<span class="sub">${y}</span>`}</div>
     <div class="vs2"><div><div class="lbl">Total en dólares</div><div class="mid">${X.usd(tot)}</div></div><div><div class="lbl">En pesos al dólar MEP</div><div class="mid" id="v31ars">…</div><div class="sub" id="v31mep"></div></div></div>
     <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">Acciones</th><th class="n">Valor</th></tr></thead><tbody>

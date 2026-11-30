@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202611301214";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202611301309";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -30,7 +30,18 @@ async function start() {
   const app = initializeApp(FB_CONFIG);
   const auth = A.getAuth(app);
   auth.languageCode = "es";
-  const db = F.getFirestore(app);
+  // Con "Mantener la sesión abierta", la cartera queda guardada en este dispositivo: abre al instante y se ve
+  // aunque no haya internet. Sin esa opción (o en una compu compartida), no se guarda nada localmente.
+  const CACHE_K = "cc.fbcache";
+  let db, enDisco = false;
+  if (localSafe.get(CACHE_K) === "1" && F.persistentLocalCache) {
+    try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); enDisco = true; }
+    catch (e) { db = F.getFirestore(app); }
+  } else {
+    db = F.getFirestore(app);
+    // si antes se había guardado una copia y ahora no corresponde, se borra antes de usar la base
+    if (localSafe.get(CACHE_K) === "0") { try { await F.clearIndexedDbPersistence(db); } catch (e) { /* nada que borrar */ } localSafe.set(CACHE_K, ""); }
+  }
 
   // ---------- errores en castellano ----------
   const ERR = {
@@ -76,7 +87,7 @@ async function start() {
     reg = r;
     $("nameL").hidden = !r;
     $("eGo").textContent = r ? "Crear cuenta" : "Entrar";
-    $("ePass").autocomplete = r ? "new-password" : "current-password";
+    $("ePass").autocomplete = r ? "new-password" : "current-password"; // secret-scanner: ok (es el atributo autocomplete, no una contraseña)
     $("eMode").textContent = r ? "¿Ya tenés cuenta? Entrá" : "¿No tenés cuenta? Creala";
     $("eForgot").hidden = r;
     msg("");
@@ -108,7 +119,13 @@ async function start() {
     try { await A.sendPasswordResetEmail(auth, em); msg("Te mandamos un email para elegir una contraseña nueva (mirá también en spam)."); }
     catch (e) { say(e); }
   };
-  $("outBtn").onclick = () => { sessionStorageSafe.del("cc.unlocked"); A.signOut(auth); };
+  // Al salir se borra la copia local de la cartera (si la había).
+  const salir = async () => {
+    localSafe.set(CACHE_K, "0");
+    await A.signOut(auth);
+    if (enDisco) { try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { /* se limpia en la próxima apertura */ } location.reload(); }
+  };
+  $("outBtn").onclick = () => { sessionStorageSafe.del("cc.unlocked"); salir(); };
 
   // ---------- sesión ----------
   let unsub = null, unsubD = null, unsubS = null, current = null;
@@ -128,6 +145,7 @@ async function start() {
       hideLock();
       return;
     }
+    localSafe.set(CACHE_K, keep() ? "1" : "0");
     $("whoName").textContent = u.displayName || u.email || "vos";
     const col = F.collection(db, "users", u.uid, "posiciones");
     const colD = F.collection(db, "users", u.uid, "dividendos");
@@ -203,6 +221,6 @@ async function start() {
       hideLock();
     } catch (e) { $("lockTxt").textContent = "No se pudo desbloquear. Probá de nuevo o entrá con tu contraseña."; }
   };
-  $("lockOut").onclick = () => { localSafe.del(bioKey()); sessionStorageSafe.del("cc.unlocked"); hideLock(); A.signOut(auth); };
+  $("lockOut").onclick = () => { localSafe.del(bioKey()); sessionStorageSafe.del("cc.unlocked"); hideLock(); salir(); };
 }
 

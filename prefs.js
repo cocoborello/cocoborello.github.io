@@ -13,7 +13,10 @@
   }
   aplicarTema();
 
-  const fx = (v, d) => Number(v).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Formateadores de números en caché: toLocaleString arma uno nuevo en cada llamada y es lento en celulares.
+  const NFC = {};
+  window.nfAR = (v, min, max) => { const k = min + "," + max; return (NFC[k] || (NFC[k] = new Intl.NumberFormat("es-AR", { minimumFractionDigits: min, maximumFractionDigits: max }))).format(v); };
+  const fx = (v, d) => window.nfAR(Number(v), d, d);
   // Los CEDEAR cotizan en pesos al dólar CCL (cable). Por eso:
   //  · en pesos, los montos se pasan con el CCL (da lo mismo que muestra el broker en pesos);
   //  · en dólares "como tu broker", el saldo es el valor en pesos dividido por el MEP (lo que hace Balanz, Cocos, IOL…).
@@ -57,7 +60,9 @@
   };
 
   // dólar MEP y CCL del último día disponible
-  const ultimoDe = (f, k) => fetch(f, { cache: "no-cache" }).then((r) => r.json()).then((a) => {
+  // La serie completa queda en P.serieP para que el resto de la app la reuse sin volver a bajarla.
+  P.serieP = {};
+  const ultimoDe = (f, k) => (P.serieP[k] = fetch(f, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })).then((a) => {
     const u = a && a.length ? a[a.length - 1] : null;
     if (u && u.venta > 0) { P[k] = u.venta; P[k + "F"] = u.fecha; document.dispatchEvent(new CustomEvent("prefs", { detail: "mep" })); }
   }).catch(() => {});
