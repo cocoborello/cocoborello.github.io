@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611300010">
-<script src="prefs.js?v=202611300010"></script>
+<link rel="stylesheet" href="estilos.css?v=202611300022">
+<script src="prefs.js?v=202611300022"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -38,6 +38,7 @@
     <div class="pref-w"><button class="pref-btn" id="prefBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="prefPop" title="Moneda, tema y saldos"><span class="pref-mon">US$</span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <div class="pref-pop" id="prefPop" hidden role="group" aria-label="Preferencias">
         <div class="pref-r"><span>Moneda</span><div class="pref-seg"><button type="button" data-pref="mon:usd">US$ Dólares</button><button type="button" data-pref="mon:ars">$ Pesos</button></div></div>
+        <div class="pref-r"><span>Saldos en dólares</span><div class="pref-seg"><button type="button" data-pref="val:broker">Como tu broker</button><button type="button" data-pref="val:usa">Precio EE. UU.</button></div></div>
         <div class="pref-r"><span>Apariencia</span><div class="pref-seg"><button type="button" data-pref="tema:light">☀ Día</button><button type="button" data-pref="tema:dark">☾ Noche</button></div></div>
         <label class="pref-r pref-sw"><span>Ocultar saldos</span><input type="checkbox" id="prefOcultar" role="switch"><i aria-hidden="true"></i></label>
         <p class="pref-n" id="prefMep"></p>
@@ -399,12 +400,12 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611300010"></script>
-<script type="module" src="auth.js?v=202611300010"></script>
-<script type="module" src="importar.js?v=202611300010"></script>
-<script type="module" src="soporte.js?v=202611300010"></script>
-<script type="module" src="asistente.js?v=202611300010"></script>
-<script type="module" src="graficos.js?v=202611300010"></script>
+<script type="module" src="app.js?v=202611300022"></script>
+<script type="module" src="auth.js?v=202611300022"></script>
+<script type="module" src="importar.js?v=202611300022"></script>
+<script type="module" src="soporte.js?v=202611300022"></script>
+<script type="module" src="asistente.js?v=202611300022"></script>
+<script type="module" src="graficos.js?v=202611300022"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

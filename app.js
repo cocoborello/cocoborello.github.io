@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300010";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300022";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -458,9 +458,11 @@ function renderDash(root, A, o) {
     const S0 = allSeries(); let val = 0, cost = 0, prev = 0;
     A.ab.forEach((x) => { const e = x.e, v = x.c.v ?? e.px, s2 = S0[e.t]; val += e.q * v; cost += e.q * e.px; const pv = s2 && s2.length > 1 && e.f < s2[s2.length - 1][0] ? s2[s2.length - 2][1] : v; prev += e.q * pv; });
     const dHoy = val - prev, g = val - cost;
-    sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera</div><div class="saldo-v">${usd(val)}</div></div>
+    const como = PREF.enPesos() ? "en pesos al dólar CCL, como tu broker" : PREF.brokerActivo() ? "CEDEAR en pesos ÷ dólar MEP, como tu broker" : "a precio de la acción en EE. UU.";
+    sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera</div><div class="saldo-v">${usd(val)}</div><div class="saldo-c">${como} · <button type="button" class="tkl" data-cambiar-val>cambiar</button></div></div>
       <div class="saldo-d"><span>Hoy <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small></span><span>Invertido <b>${usd(cost)}</b></span></div>`;
     sal.hidden = false;
+    const cb = sal.querySelector("[data-cambiar-val]"); if (cb) cb.onclick = () => document.getElementById("prefBtn").click();
   } else if (o.money && has && !A.pond) {
     sal.innerHTML = `<div class="saldo-x">Para ver el <b>saldo de tu cartera</b>, cargá la cantidad de acciones en todas tus compras (o importá el archivo de tu broker).</div>`; sal.hidden = false;
   } else { sal.innerHTML = ""; sal.hidden = true; }
@@ -1106,7 +1108,7 @@ $("refresh").addEventListener("click", (e) => load(e.currentTarget));
 // moneda, tema u ocultar saldos: se vuelve a dibujar todo con la nueva preferencia
 document.addEventListener("prefs", (e) => {
   if (e.detail === "tema") { if (D) { renderCoco(); renderMia(); } return; }
-  if (e.detail === "mep" && PREF.mon !== "ars") return;
+  if (e.detail === "mep" && PREF.mon !== "ars" && PREF.val !== "broker") return;
   $("cocoEye").textContent = PREF.enPesos() ? "Cartera modelo · En pesos (dólar MEP)" : "Cartera modelo · En dólares";
   if (D) { renderCoco(); renderMia(); }
 });

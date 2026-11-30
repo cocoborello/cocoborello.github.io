@@ -114,7 +114,7 @@ function objetivo(el, A, X) {
       LS.set(key + ".ap", ap.value);
       let C = +String(ap.value).replace(",", "."); const box = el.querySelector("#objPlan");
       if (!(C > 0)) { box.innerHTML = rebalanceoTotal(G, obj, V, X, val); return; }
-      if (enPesos()) C = C / window.PREF.mep;
+      if (enPesos()) C = window.PREF.desdePesos(C); else if (window.PREF.brokerActivo()) C = C * window.PREF.mep / window.PREF.ccl;
       const tot = V + C, nec = G.map((g) => ({ g, n: Math.max(0, tot * (+obj[g.t] || 0) / 100 - (val(g) || 0)) }));
       const sN = nec.reduce((s, x) => s + x.n, 0), k = sN > C ? C / sN : 1;
       const compras = nec.filter((x) => x.n * k >= 1).map((x) => ({ ...x, m: x.n * k }));
