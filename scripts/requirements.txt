@@ -1,0 +1,5 @@
+# Versiones fijas (publicadas hace más de 7 días al fijarlas). Para actualizar, cambiar el número a mano.
+yfinance==1.8.0
+pandas==3.1.1
+requests==2.34.2
+lxml==6.1.3

@@ -37,14 +37,17 @@ const snap = (r) => { if (!(r > 0)) return null; let best = null, bd = 9; for (c
 
 // ---------- lectura de archivos ----------
 let XLSXp = null;
-const loadXLSX = () => XLSXp || (XLSXp = new Promise((ok, ko) => {
-  const s = document.createElement("script");
-  s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
-  // integridad: si el archivo del CDN no es exactamente el esperado, el navegador no lo ejecuta
-  s.integrity = "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"; s.crossOrigin = "anonymous";
-  s.onload = () => ok(window.XLSX); s.onerror = () => { XLSXp = null; ko(new Error("no se pudo cargar el lector de Excel")); };
+// Primero la copia propia en vendor/ (SheetJS 0.20.3, versión corregida, la baja un GitHub Action desde el sitio
+// oficial); si todavía no está, la 0.18.5 de npm verificada con integridad.
+const script = (src, integ) => new Promise((ok, ko) => {
+  const s = document.createElement("script"); s.src = src;
+  if (integ) { s.integrity = integ; s.crossOrigin = "anonymous"; } // si el archivo no es el esperado, no se ejecuta
+  s.onload = () => (window.XLSX ? ok(window.XLSX) : ko(new Error("sin XLSX"))); s.onerror = () => { s.remove(); ko(new Error("no se pudo cargar")); };
   document.head.appendChild(s);
-}));
+});
+const loadXLSX = () => XLSXp || (XLSXp = script("vendor/xlsx.full.min.js")
+  .catch(() => script("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"))
+  .catch((e) => { XLSXp = null; throw new Error("no se pudo cargar el lector de Excel"); }));
 
 async function readFile(file) {
   const name = file.name.toLowerCase();

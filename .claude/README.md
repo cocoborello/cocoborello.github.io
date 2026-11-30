@@ -8,7 +8,13 @@ Componentes tomados de [Claude Code Templates](https://aitmpl.com) (github.com/d
 - `skills/web-performance-optimization` y `agents/web-vitals-optimizer.md`: velocidad de carga.
 - `skills/progressive-web-app`: app instalable y sin conexión (service worker).
 - `agents/quant-analyst.md` y `agents/risk-manager.md`: métricas de riesgo de la cartera.
-- `skills/remotion-best-practices`: videos hechos con código (carpeta `video/`).
+- `skills/remotion-best-practices`: videos hechos con código (carpeta `video/`, solo a pedido).
+- `skills/vulnerability-scanner`: auditoría de vulnerabilidades (OWASP 2025, cadena de suministro y agentes).
+- `skills/frontend-design` y `skills/ui-ux-pro-max`: guías de diseño visual (la segunda trae datos y un buscador local en Python, sin red).
+- `agents/trading-risk-manager.md`: tamaño de posición y riesgo por operación (calculadora de Gráficos).
+- `agents/playwright-tester.md`: pruebas automáticas (carpeta `tests/`).
+- `settings.json` → `env`: "dependency cooldown": npm, pnpm y uv ignoran versiones publicadas hace menos de 7 días
+  (en npm necesita la versión 11.10 o más nueva; con una más vieja no hace nada).
 - `hooks/secret-scanner.py` (activado en `settings.json`): antes de cada commit revisa que no se suba una clave
   o contraseña. Los falsos positivos revisados a mano se marcan en la línea con `secret-scanner: ok`.
 

@@ -4,6 +4,7 @@ precios.json: {"actualizado", "fechas": [...ruedas de SPY...], "cierres": {TICKE
                "nombres": {TICKER: "nombre corto"}}
 Cierres sin ajustar por dividendos (sí por splits), igual que en la app.
 """
+import re
 import json
 import math
 import os
@@ -64,7 +65,7 @@ def main():
         demanda = demanda.get("tickers", [])
     for t in [e.get("t") for e in cartera.get("entradas", [])] + list(extra) + list(demanda)[:150]:
         t = str(t or "").upper().strip()
-        if t and len(t) <= 10 and t not in universo:
+        if t and len(t) <= 10 and re.fullmatch(r"[A-Z0-9^][A-Z0-9.\-=^]*", t) and t not in universo:
             universo.append(t)
 
     df = yf.download([yahoo(t) for t in universo], start=INICIO_VELAS, interval="1d", auto_adjust=False,

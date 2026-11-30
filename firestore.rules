@@ -31,7 +31,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['email', 'on', 'mia', 'tickers', 'ts'])
         // solo se puede suscribir el email de la propia cuenta (nadie puede anotar el email de otra persona)
         && request.resource.data.email == request.auth.token.email && request.resource.data.on is bool
-        && request.resource.data.tickers is list && request.resource.data.tickers.size() <= 60;
+        && request.resource.data.tickers is list && request.resource.data.tickers.size() <= 60
+        && (!('ts' in request.resource.data) || (request.resource.data.ts is string && request.resource.data.ts.size() == 10));
     }
     // Todo lo demás, cerrado.
     match /{document=**} {

@@ -153,6 +153,7 @@ def main():
     demanda = leer("tickers-demanda.json", [])
     if isinstance(demanda, dict):
         demanda = demanda.get("tickers", [])
+    demanda = [str(t).upper() for t in demanda if t and re.fullmatch(r"[A-Z0-9^][A-Z0-9.\-=^]{0,14}", str(t).upper())]
     coco = [e["t"] for e in cartera.get("entradas", []) if not e.get("fv")]
     etf = {"SPY", "QQQ", "DIA", "IWM", "EEM", "EWZ", "GLD", "SLV", "XLE", "XLF", "ARKK", "IVV"}
     base = [t for t in precios.get("cierres", {}) if t not in etf]

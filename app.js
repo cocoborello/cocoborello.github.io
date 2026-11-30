@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301320";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301327";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1185,6 +1185,8 @@ function syncSubTickers() { if (MAIL_ON && SUB && SUB.mia !== false && JSON.stri
 window.__setSub = (d) => {
   SUB = d; renderMail();
   if (d) syncSubTickers();
+  // suscripción guardada antes de las reglas de seguridad nuevas: se vuelve a guardar igual, una vez
+  if (d && MAIL_ON && String(d.ts || "") < "2026-11-30" && window.__userEmail) saveSub("");
   // primera vez que entra: queda suscripto al resumen diario, con aviso y baja de un toque
   if (MAIL_ON && d === null && window.__userEmail && !LS.get("cc.autoSub." + window.__auth.uid)) {
     $("mailSw").checked = true; $("mailMia").checked = true;

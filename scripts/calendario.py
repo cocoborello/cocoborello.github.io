@@ -4,6 +4,7 @@ de los activos de la app (y de los que piden los suscriptos al email), desde Yah
 Formato: {"actualizado": "AAAA-MM-DD", "ev": {"AAPL": {"r": "2027-01-29", "ex": "2026-11-10", "pago": "2026-11-13", "div": 0.26}}}
   r = próxima presentación de resultados · ex = fecha ex-dividendo · pago = fecha de pago · div = último dividendo por acción (US$)
 Si Yahoo no responde para un activo, se conserva lo que había (el calendario cambia poco)."""
+import re
 import datetime as dt
 import json
 import os
@@ -44,7 +45,8 @@ def main():
     if isinstance(demanda, dict):
         demanda = demanda.get("tickers", [])
     previo = leer("calendario.json", {}).get("ev", {})
-    tickers = list(dict.fromkeys(list(precios.get("cierres", {})) + [str(t).upper() for t in demanda if t]))
+    demanda = [str(t).upper() for t in demanda if t and re.fullmatch(r"[A-Z0-9^][A-Z0-9.\-=^]{0,14}", str(t).upper())]
+    tickers = list(dict.fromkeys(list(precios.get("cierres", {})) + demanda))
     hoy = dt.date.today().isoformat()
     ev, ok = {}, 0
     for t in tickers:

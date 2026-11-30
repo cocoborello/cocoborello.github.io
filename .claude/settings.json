@@ -4,9 +4,29 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/secret-scanner.py" }
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/secret-scanner.py"
+          }
         ]
       }
+    ]
+  },
+  "env": {
+    "npm_config_min_release_age": "7",
+    "pnpm_config_minimum_release_age": "10080",
+    "UV_EXCLUDE_NEWER": "7 days"
+  },
+  "permissions": {
+    "ask": [
+      "Bash(*min-release-age*)",
+      "Bash(*minimum-release-age*)",
+      "Bash(*min_release_age*)",
+      "Bash(*minimum_release_age*)",
+      "Bash(*MIN_RELEASE_AGE*)",
+      "Bash(*ReleaseAge*)",
+      "Bash(*exclude-newer*)",
+      "Bash(*EXCLUDE_NEWER*)"
     ]
   }
 }

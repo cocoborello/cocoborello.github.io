@@ -7,6 +7,7 @@ y lo manda por Gmail (SMTP con contraseña de aplicación).
 Variables (secretos del repo): BOT_EMAIL, BOT_PASS, GMAIL_USER, GMAIL_APP_PASSWORD.
 Opcional: SOLO=email (manda solo a esa dirección, para probar), FORZAR=1 (aunque el resumen no sea de hoy).
 """
+import re
 import datetime as dt
 import html
 import json
@@ -58,6 +59,21 @@ def valor(v):
     return None
 
 
+# Un ticker válido: letras, números, punto, guion, = o ^ (BRK.B, BTC-USD, ^GSPC), hasta 15 caracteres.
+# Cualquier otra cosa que un usuario guarde en su suscripción se descarta: esta lista termina en
+# data/tickers-demanda.json, que leen otros scripts y la tarea automática que arma el resumen.
+TICKER_OK = re.compile(r"^[A-Z0-9^][A-Z0-9.\-=^]{0,14}$")
+def tickers_validos(lista):
+    if not isinstance(lista, list):
+        return []
+    return [t for t in (str(x).strip().upper() for x in lista[:60] if isinstance(x, str)) if TICKER_OK.match(t)]
+
+# Desde el 30/11/2026 las reglas de Firestore solo dejan suscribir el email de la propia cuenta.
+# Las suscripciones guardadas antes no pasaron por esa regla: la app las vuelve a guardar sola cuando el
+# usuario entra, y desde CORTE_EMAIL solo se manda a las que se guardaron con las reglas nuevas.
+REGLAS_NUEVAS, CORTE_EMAIL = "2026-11-30", "2026-12-15"
+
+
 def suscripciones():
     r = requests.post(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}",
                       json={"email": os.environ["BOT_EMAIL"], "password": os.environ["BOT_PASS"], "returnSecureToken": True}, timeout=30)
@@ -73,7 +89,10 @@ def suscripciones():
         j = r.json()
         for d in j.get("documents", []):
             f = {k: valor(v) for k, v in d.get("fields", {}).items()}
-            if f.get("on") and f.get("email"):
+            f["tickers"] = tickers_validos(f.get("tickers"))
+            if hoy_ar() >= CORTE_EMAIL and str(f.get("ts") or "") < REGLAS_NUEVAS:
+                continue  # guardada antes de las reglas nuevas y nunca revalidada
+            if f.get("on") and isinstance(f.get("email"), str) and "@" in f["email"]:
                 out.append(f)
         page = j.get("nextPageToken")
         if not page:
