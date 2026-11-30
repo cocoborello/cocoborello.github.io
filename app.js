@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300213";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300215";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -225,7 +225,7 @@ function drawChart(box) {
   for (let t = Math.ceil(lo / st) * st; t <= hi + 1e-9; t += st) {
     const tv = Math.abs(t) < st / 1e6 ? 0 : t;
     g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(tv)}" y2="${y(tv)}" stroke="var(--grid)" ${tv === 0 ? 'stroke-dasharray="3 4" stroke="var(--line-2)"' : ""}/>`;
-    g += `<text x="${W - m.r + 8}" y="${y(tv) + 4}">${cfg.fmt(tv, 0)}</text>`;
+    g += `<text x="${W - m.r + 8}" y="${y(tv) + 4}">${(cfg.fmtAxis || cfg.fmt)(tv, 0)}</text>`;
   }
   const nl = sm ? 3 : 5, step = Math.max(1, Math.floor((n - 1) / (nl - 1)));
   const longR = days(cfg.dates[0], cfg.dates[n - 1]) > 200;
@@ -242,7 +242,7 @@ function drawChart(box) {
       g += `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity="${cfg.neg ? 0.05 : 0.28}"/><stop offset="1" stop-color="${s.color}" stop-opacity="${cfg.neg ? 0.35 : 0}"/></linearGradient></defs>`;
       g += `<path d="M${x(0)},${y(0)} L${pts.join(" L")} L${x(n - 1)},${y(0)} Z" fill="url(#${gid})"/>`;
     }
-    g += `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    g += `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2}" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/>`;
   });
   if (!cfg.neg) {
     // etiquetas directas al final
@@ -338,7 +338,8 @@ function dashHTML(label, subs) {
   <div data-k="extra"></div>
   <section class="card">
     <div class="card-h"><h2>Evolución</h2><div class="seg-p" role="group" aria-label="Período" data-k="per">${PERIODOS.map(([l], i) => `<button type="button" data-p="${i}" aria-pressed="${i === 5}">${l}</button>`).join("")}</div></div>
-    <div class="legend"><span><i style="background:var(--accent)"></i>${esc(label)} <b data-k="lgA"></b></span><span><i style="background:var(--spy)"></i>S&amp;P 500 <b data-k="lgB"></b></span></div>
+    <div class="seg-p evm" data-k="evm" role="group" aria-label="Qué mostrar" hidden><button type="button" data-ev="plata">Saldo vs capital aportado</button><button type="button" data-ev="pct">Rendimiento %</button></div>
+    <div class="legend" data-k="leg"><span><i style="background:var(--accent)"></i>${esc(label)} <b data-k="lgA"></b></span><span><i style="background:var(--spy)"></i>S&amp;P 500 <b data-k="lgB"></b></span></div>
     <div class="chart" data-k="chart" tabindex="0" aria-label="Gráfico de evolución. Usá las flechas para recorrerlo."><svg role="img"></svg><div class="tip" hidden></div></div>
     <div class="sub-h"><span>Caída desde el máximo</span><span data-k="ddNow"></span></div>
     <div class="chart small" data-k="dd" tabindex="0" aria-label="Gráfico de caída desde el máximo"><svg role="img"></svg><div class="tip" hidden></div></div>
@@ -460,11 +461,11 @@ function renderDash(root, A, o) {
   if (o.money && has && A.pond && A.ab.length) {
     const S0 = allSeries(); let val = 0, cost = 0, prev = 0;
     A.ab.forEach((x) => { const e = x.e, v = x.c.v ?? e.px, s2 = S0[e.t]; val += e.q * v; cost += e.q * e.px; const pv = s2 && s2.length > 1 && e.f < s2[s2.length - 1][0] ? s2[s2.length - 2][1] : v; prev += e.q * pv; });
-    if (PR_) { val = PR_.valorHoy; cost = PR_.costoAbierto; if (PR_.valorAyer != null) prev = PR_.valorAyer; }
+    if (PR_) { val = PR_.valorHoy; cost = PR_.neto / PR_.Kt; if (PR_.valorAyer != null) prev = PR_.valorAyer; } // capital aportado = lo que pusiste menos lo que sacaste vendiendo
     const dHoy = val - prev, g = val - cost;
     const como = PREF.enPesos() ? "en pesos (CEDEAR al dólar CCL), como tu broker" : PREF.brokerActivo() ? "en dólar MEP, como tu broker" : "en dólar CCL (precio en EE. UU.)";
     sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera</div><div class="saldo-v">${usd(val)}</div><div class="saldo-c">${como} · <button type="button" class="tkl" data-cambiar-val>cambiar</button></div></div>
-      <div class="saldo-d"><span>Hoy <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small></span><span>Invertido <b>${usd(cost)}</b></span></div>`;
+      <div class="saldo-d"><span>Hoy <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small></span><span>Capital aportado <b>${usd(cost)}</b></span></div>`;
     sal.hidden = false;
     const cb = sal.querySelector("[data-cambiar-val]"); if (cb) cb.onclick = () => document.getElementById("prefBtn").click();
   } else if (o.money && has && !A.pond) {
@@ -498,8 +499,28 @@ function renderDash(root, A, o) {
   q("kpis").innerHTML = K.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("");
 
   // gráficos con período
+  const evm = q("evm"), modoPlata = () => !!PR_ && !PREF.ocultar && (LS.get("cc.evm") || "plata") === "plata";
+  evm.hidden = !PR_;
+  evm.querySelectorAll("[data-ev]").forEach((b) => { b.setAttribute("aria-pressed", String((b.dataset.ev === "plata") === modoPlata())); b.onclick = () => { LS.set("cc.evm", b.dataset.ev); evm.querySelectorAll("[data-ev]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawPer(); }; });
+  if (!root._leg0) root._leg0 = q("leg").innerHTML; // leyenda original (rendimiento %)
+  const leg0 = root._leg0;
   const drawPer = () => {
     const pi = root._per, [, p] = PERIODOS[pi], n = A.dates.length;
+    if (modoPlata()) {
+      let j0 = 0;
+      if (p === "ytd") { const y = (A.dates[n - 1] || "").slice(0, 4); j0 = Math.max(0, A.dates.findIndex((d) => d >= y + "-01-01") - 1); } else if (p) j0 = Math.max(0, n - 1 - p);
+      const fechas = A.dates.slice(j0), D = PR_.diario(fechas), L = fechas.length - 1;
+      const corto = (v) => { const x = v * PREF.factor(false), a = Math.abs(x); return a >= 1e6 ? `${(x / 1e6).toLocaleString("es-AR", { maximumFractionDigits: 1 })} M` : a >= 1e3 ? `${(x / 1e3).toLocaleString("es-AR", { maximumFractionDigits: 0 })} mil` : `${Math.round(x)}`; };
+      const g = D.saldo[L] - D.aportado[L];
+      q("leg").innerHTML = `<span><i style="background:var(--accent)"></i>Saldo <b class="${cls(g)}">${usd(D.saldo[L])}</b></span><span><i style="background:#f5b942"></i>Capital aportado <b>${usd(D.aportado[L])}</b></span><span><i style="background:var(--spy)"></i>Misma plata en el S&amp;P 500 <b>${usd(D.spy[L])}</b></span>`;
+      lineChart(q("chart"), { dates: fechas, fmt: (v) => usd(v), fmtAxis: corto, emptyMsg: o.emptyMsg,
+        series: [{ name: "S&P 500 (misma plata)", v: D.spy, color: "var(--spy)", w: 1.75 }, { name: "Capital aportado", v: D.aportado, color: "#f5b942", w: 2, dash: "6 5" }, { name: "Saldo", v: D.saldo, color: "var(--accent)", w: 2.5, area: true }],
+        extraTip: (i) => { const d = D.saldo[i] - D.aportado[i]; return `<div class="d" style="margin-top:2px">${d >= 0 ? "Ganás" : "Perdés"} <b class="${cls(d)}">${usd(Math.abs(d))}</b>${D.aportado[i] ? ` (${pc(d / D.aportado[i])})` : ""}</div>`; } });
+      lineChart(q("dd"), { dates: A.dates.slice(j0), fmt: (v, d) => pcu(v, d), neg: true, emptyMsg: "",
+        series: [{ name: "S&P 500", v: (A.ddB || []).slice(j0), color: "var(--spy)", w: 1.25 }, { name: o.label, v: (A.dd || []).slice(j0), color: "var(--neg)", w: 1.75, area: true }] });
+      return;
+    }
+    q("leg").innerHTML = leg0;
     let i0 = 0;
     if (p === "ytd") { const y = (A.dates[n - 1] || "").slice(0, 4); i0 = Math.max(0, A.dates.findIndex((d) => d >= y + "-01-01") - 1); }
     else if (p) i0 = Math.max(0, n - 1 - p);
@@ -552,7 +573,7 @@ function renderDash(root, A, o) {
       const estD = A.E.reduce((s2, x) => s2 + x.e.q * (x.c.dps || 0), 0);
       const divs = (o.broker || []).length ? brD : estD;
       const un = val - cost, tot = un + real + divs;
-      const T = [["Valor de mercado", usd(val), "posiciones abiertas", ""], ["Invertido", usd(cost), "costo de lo abierto", ""],
+      const T = [["Valor de mercado", usd(val), "posiciones abiertas", ""], ["Costo de tus posiciones", usd(cost), "lo que pagaste por lo que tenés hoy", ""],
         ["Ganancia no realizada", usdS(un), cost ? pc(un / cost) : "", cls(un)], ["Ganancia realizada", usdS(real), costC ? pc(real / costC) + " sobre lo vendido" : "por ventas", cls(real)],
         ["Dividendos", usdS(divs), (o.broker || []).length ? "cobrados según tu broker" : "estimado bruto", cls(divs)],
         ["Ganancia total", usdS(tot), "con dividendos", cls(tot)]];
@@ -794,6 +815,14 @@ function plataReal(A) {
     costoAbierto: E.filter((e) => !e.fv).reduce((s2, e) => s2 + e.q * e.px * Kd(e.f), 0) / Kt,
     realizado: E.filter((e) => e.fv).reduce((s2, e) => s2 + e.q * (e.pv * Kd(e.fv) - e.px * Kd(e.f)), 0) / Kt,
     valorHoy: Vh / Kt,
+    diario: (fechas) => {
+      let ap = 0, k = 0, u = 0; const out = { saldo: [], aportado: [], spy: [] };
+      fechas.forEach((d) => {
+        while (k < flujos.length && flujos[k].f <= d) { ap += flujos[k].v; u += flujos[k].v / ((precioEn(spy, flujos[k].f) || 1) * Kd(flujos[k].f)); k++; }
+        out.saldo.push(valor(d) / Kt); out.aportado.push(ap / Kt); out.spy.push((u * (precioEn(spy, d) || 0) * Kd(d)) / Kt);
+      });
+      return out;
+    },
     valorAyer: (() => { const a = antes(hoy); return a ? (valor(a) + flujos.filter((x) => x.f === hoy).reduce((s2, x) => s2 + x.v, 0)) / Kt : null; })(),
   };
 }

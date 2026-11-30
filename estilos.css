@@ -737,3 +737,4 @@ footer.foot { padding-bottom: 80px; }
 dialog#instDlg { width: min(460px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--line-2); border-radius: 18px; background: var(--surface); color: var(--ink); }
 dialog#instDlg::backdrop { background: rgba(3,6,12,.7); }
 .pref-help svg { flex: none; }
+.evm { margin: 4px 0 8px; } .evm button { font-size: 12.5px; }
