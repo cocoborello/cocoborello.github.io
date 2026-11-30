@@ -15,6 +15,8 @@
     menu.hidden = !puede;
     const oculto = +(get("cc.instHide") || 0) > Date.now();
     bar.hidden = !puede || oculto;
+    const fab = $("instFab"); if (fab) { fab.hidden = !puede || !movil || +(get("cc.instFab") || 0) > Date.now(); if (!fab.hidden) bar.hidden = true; }
+    const sm = document.querySelector("#instFabGo small"); if (sm) sm.textContent = ios ? "gratis · 3 pasos" : "gratis · 1 toque";
   }
   async function instalar() {
     if (aviso) {
@@ -34,6 +36,8 @@
     if (!$("instBar")) return;
     $("instGo").onclick = instalar;
     $("instMenu").onclick = () => { const pop = $("prefPop"); if (pop) pop.hidden = true; instalar(); };
+    $("instFabGo").onclick = instalar;
+    $("instFabX").onclick = () => { put("cc.instFab", String(Date.now() + 3 * 864e5)); $("instFab").hidden = true; };
     $("instX").onclick = () => { put("cc.instHide", String(Date.now() + 14 * 864e5)); $("instBar").hidden = true; };
     mostrar();
   }
