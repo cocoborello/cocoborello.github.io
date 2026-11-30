@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300228";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300233";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1060,11 +1060,21 @@ $("bkRest").onclick = () => {
 
 // ---------- Noticias ----------
 let FILT = "todas";
+// tono de la nota: viene calculado por GitHub; si falta, un léxico corto acá
+const TONO_P = /\b(sube|suben|subió|alza|avanza|repunta|rebota|récord|record|máximo|ganancias?|crece|supera|mejora|impulsa|dispara|acuerdo|aprueba|recompra|rises?|jumps?|surges?|soars?|rally|beats?|upgrade|gains?)\b/i;
+const TONO_N = /\b(cae|caen|cayó|baja|bajan|bajó|desploma|derrumbe|hunde|pierde|pérdidas?|retrocede|recorte|despidos|crisis|temor|incertidumbre|débil|advierte|multa|sanciones|aranceles|quiebra|recesión|falls?|drops?|plunges?|slumps?|tumbles?|sinks?|downgrade|weak|warns?|layoffs|selloff)\b/i;
+const tonoDe = (n) => n.s || (TONO_P.test(n.ti) && !TONO_N.test(n.ti) ? "pos" : TONO_N.test(n.ti) && !TONO_P.test(n.ti) ? "neg" : "neu");
+const TONO_TXT = { pos: ["▲", "Positiva"], neg: ["▼", "Negativa"], neu: ["●", "Neutral"] };
+const hace = (f) => { const d = Math.round((new Date(today()) - new Date(f)) / 864e5); return d <= 0 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`; };
 function newsHTML(list, emptyMsg) {
   if (!list.length) return `<div class="empty">${esc(emptyMsg)}</div>`;
-  return list.map((n) => { const u = /^https:\/\//.test(n.u || "") ? n.u : null; return `<article class="nw"><div class="meta">${n.t ? `<span class="tk">${esc(n.t)}</span>` : ""}<span>${esc(fd(n.f || ""))}</span>${n.fu ? `<span>· ${esc(n.fu)}</span>` : ""}</div>
+  return list.map((n) => { const u = /^https:\/\//.test(n.u || "") ? n.u : null, s2 = tonoDe(n), [ic, tx] = TONO_TXT[s2];
+    return `<article class="nw t-${s2}"><div class="meta"><span class="sn ${s2}" title="Noticia ${tx.toLowerCase()}">${ic} ${tx}</span>${n.t ? `<button type="button" class="tk" data-fund="${esc(n.t)}">${esc(n.t)}</button>` : ""}<span class="src">${esc(n.fu || "")}</span><span>· ${esc(hace(n.f || ""))}</span></div>
     <h3>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>` : esc(n.ti)}</h3>${n.r ? `<p>${esc(n.r)}</p>` : ""}</article>`; }).join("");
 }
+const XCUENTAS = [["DeItaone", "Walter Bloomberg", "Titulares del mercado al instante"], ["unusual_whales", "Unusual Whales", "Flujo de opciones y movimientos raros"], ["KobeissiLetter", "The Kobeissi Letter", "Macro y mercados, explicado"],
+  ["charliebilello", "Charlie Bilello", "Datos y gráficos del mercado"], ["LizAnnSonders", "Liz Ann Sonders", "Estratega jefa de Schwab"], ["markets", "Bloomberg Markets", "Noticias de mercados"],
+  ["WSJmarkets", "WSJ Markets", "The Wall Street Journal"], ["Reuters", "Reuters", "Agencia de noticias"], ["ambitocom", "Ámbito", "Economía y finanzas, Argentina"], ["cronistacom", "El Cronista", "Finanzas y mercados, Argentina"]];
 function newsFor(ts) {
   if (!NEWS || !NEWS.tickers) return [];
   const seen = new Set();
@@ -1077,12 +1087,38 @@ function renderNews() {
     rb.hidden = !(RES && RES.resumen && RES.resumen.length);
     if (!rb.hidden) $("resBody").innerHTML = `<p class="sub">${esc(fd(RES.fecha))}${RES.titulo ? " · <b>" + esc(RES.titulo) + "</b>" : ""}</p>` + RES.resumen.map((p) => `<p class="res-p">${esc(p)}</p>`).join("") + (RES.claves && RES.claves.length ? `<ul class="res-k">${RES.claves.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : "") + `<p class="note">Resumen escrito por IA a partir de las noticias del día. Puede tener errores: no es una recomendación.</p>`;
   }
-  $("nUpd").innerHTML = NEWS ? `<span class="chip live">Actualizado ${fd(NEWS.actualizado)}</span> Lo último de cada empresa, resumido en español` : "Las noticias se renuevan cada día hábil a las 19 h.";
+  $("nUpd").innerHTML = NEWS ? `<span class="chip live">Actualizado ${fd(NEWS.actualizado)}</span> CNBC, MarketWatch, Yahoo Finance, Ámbito, El Cronista, Infobae y cientos de medios más` : "Las noticias se renuevan dos veces por día hábil.";
   const tc = D ? (D.entradas || []).filter((e) => e.pv == null).map((e) => e.t) : [], tm = MIA.filter((m) => m.pv == null).map((m) => m.t);
-  $("nCoco").innerHTML = newsHTML(newsFor(tc), tc.length ? "Sin noticias nuevas de estas empresas." : "Las noticias aparecen cuando Coco tenga posiciones abiertas (desde el 1/12).");
-  $("nMia").innerHTML = newsHTML(newsFor(tm), tm.length ? "Sin noticias nuevas de tus empresas en los últimos días." : "Entrá a Mi cartera y agregá compras para ver las noticias de tus empresas.");
-  $("nMer").innerHTML = newsHTML(NEWS && NEWS.mercado ? NEWS.mercado.slice(0, 12) : [], "Todavía no hay noticias del mercado.");
-  $("nCocoBox").hidden = !(FILT === "todas" || FILT === "coco"); $("nMiaBox").hidden = !(FILT === "todas" || FILT === "mia"); $("nMerBox").hidden = !(FILT === "todas" || FILT === "mercado");
+  const sec = (k) => (NEWS && NEWS[k]) || [];
+  const mia = newsFor(tm), cocoN = newsFor(tc), mer = sec("mercado"), mac = sec("macro"), arg = sec("argentina"), cri = sec("cripto");
+  // termómetro: el tono de todo lo que se publicó
+  const todas = [...mer, ...mac, ...arg, ...cri, ...Object.values((NEWS && NEWS.tickers) || {}).flat()].filter((n) => n.f && (new Date(today()) - new Date(n.f)) / 864e5 <= 2);
+  const cuenta = { pos: 0, neg: 0, neu: 0 }; todas.forEach((n) => cuenta[tonoDe(n)]++);
+  const tot = todas.length, term = $("nTerm");
+  term.hidden = tot < 5;
+  if (tot >= 5) {
+    const pp = cuenta.pos / tot, pn = cuenta.neg / tot, est = pp - pn > 0.12 ? ["Optimista", "pos"] : pn - pp > 0.12 ? ["Pesimista", "neg"] : ["Mixto", "neu"];
+    const tm2 = mia.length ? { pos: mia.filter((n) => tonoDe(n) === "pos").length, neg: mia.filter((n) => tonoDe(n) === "neg").length } : null;
+    term.innerHTML = `<div class="term-h"><div><div class="lbl">Termómetro del mercado</div><b class="term-e ${est[1]}">${est[0]}</b></div><span class="sub">${tot} noticias de los últimos 2 días</span></div>
+      <div class="term-b" aria-hidden="true"><i class="pos" style="width:${pp * 100}%"></i><i class="neu" style="width:${(cuenta.neu / tot) * 100}%"></i><i class="neg" style="width:${pn * 100}%"></i></div>
+      <div class="term-l"><span class="pos">▲ ${cuenta.pos} positivas</span><span>● ${cuenta.neu} neutrales</span><span class="neg">▼ ${cuenta.neg} negativas</span></div>
+      ${tm2 ? `<p class="sub term-m">En <b>tu cartera</b>: <b class="pos">${tm2.pos} positivas</b> y <b class="neg">${tm2.neg} negativas</b>.</p>` : ""}`;
+  }
+  // nota destacada: la más reciente del mercado (o de tu cartera)
+  const top = [...mia.filter((n) => tonoDe(n) !== "neu"), ...mer, ...mac][0];
+  $("nTop").innerHTML = top && FILT === "todas" ? (() => { const s2 = tonoDe(top), [ic, tx] = TONO_TXT[s2], u = /^https:\/\//.test(top.u || "") ? top.u : null;
+    return `<article class="card nw-top t-${s2}"><div class="meta"><span class="lbl">Destacada</span><span class="sn ${s2}">${ic} ${tx}</span>${top.t ? `<span class="tk">${esc(top.t)}</span>` : ""}<span class="src">${esc(top.fu || "")} · ${esc(hace(top.f))}</span></div>
+      <h2>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(top.ti)}</a>` : esc(top.ti)}</h2>${top.r ? `<p>${esc(top.r)}</p>` : ""}${u ? `<a class="btn primary sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Leer la nota</a>` : ""}</article>`; })() : "";
+  const resumenTono = (L) => { const p2 = L.filter((n) => tonoDe(n) === "pos").length, n2 = L.filter((n) => tonoDe(n) === "neg").length; return L.length ? `▲ ${p2} · ▼ ${n2}` : ""; };
+  $("nMiaT").textContent = resumenTono(mia); $("nCocoT").textContent = resumenTono(cocoN);
+  $("nMia").innerHTML = newsHTML(mia.slice(0, 12), tm.length ? "Sin noticias nuevas de tus empresas en los últimos días." : "Entrá a Mi cartera y cargá tus compras para ver las noticias de tus empresas.");
+  $("nCoco").innerHTML = newsHTML(cocoN.slice(0, 12), tc.length ? "Sin noticias nuevas de estas empresas." : "Las noticias aparecen cuando Coco tenga posiciones abiertas (desde el 1/12).");
+  $("nMer").innerHTML = newsHTML(mer.filter((n) => n !== top).slice(0, 10), "Todavía no hay noticias del mercado.");
+  $("nMac").innerHTML = newsHTML(mac.filter((n) => n !== top).slice(0, 10), "Todavía no hay noticias de economía y política.");
+  $("nArg").innerHTML = newsHTML(arg.slice(0, 10), "Todavía no hay noticias de Argentina.");
+  $("nCri").innerHTML = newsHTML(cri.slice(0, 8), "Todavía no hay noticias de cripto.");
+  $("nX").innerHTML = XCUENTAS.map(([h, n, d]) => `<a class="xa" href="https://x.com/${h}" target="_blank" rel="noopener noreferrer"><span class="xa-i" aria-hidden="true">𝕏</span><span><b>${esc(n)}</b><small>@${esc(h)} · ${esc(d)}</small></span></a>`).join("");
+  document.querySelectorAll("#p-news [data-sec]").forEach((el) => { const ok = el.dataset.sec.split(" ").includes(FILT); if (el.id === "resBox") el.hidden = !ok || !(RES && RES.resumen && RES.resumen.length); else el.hidden = !ok; });
 }
 document.querySelectorAll(".filt button").forEach((b) => (b.onclick = () => { FILT = b.dataset.f; document.querySelectorAll(".filt button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); renderNews(); }));
 

@@ -1,0 +1,46 @@
+# Junta las noticias de los mejores medios (feeds públicos) con su tono (positiva/negativa) y las deja en data/noticias.json.
+name: Noticias
+
+on:
+  schedule:
+    - cron: "0 14 * * 1-5"    # 11:00 hora argentina
+    - cron: "45 21 * * 1-5"   # 18:45, antes del resumen del día y el email
+    - cron: "0 15 * * 0,6"    # fines de semana, una vez
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/noticias.py
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: noticias
+  cancel-in-progress: false
+
+jobs:
+  noticias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests
+      - name: Juntar noticias
+        run: python scripts/noticias.py
+      - name: Guardar si cambió
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/noticias.json
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git commit -m "Noticias al $(date -u +%Y-%m-%d)"
+          git pull --rebase --autostash origin main
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+        env:
+          GH_TOKEN: ${{ github.token }}

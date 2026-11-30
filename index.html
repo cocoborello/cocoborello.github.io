@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611300228">
-<script src="prefs.js?v=202611300228"></script>
+<link rel="stylesheet" href="estilos.css?v=202611300233">
+<script src="prefs.js?v=202611300233"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -340,11 +340,32 @@
   <div class="wrap">
     <div class="page-head">
       <div>
-        <p class="eyebrow">Resumen en español</p>
+        <p class="eyebrow">Los mejores medios, en un solo lugar</p>
         <h1>Noticias</h1>
         <p class="sub" id="nUpd">Cargando…</p>
       </div>
     </div>
+    <section class="card term" id="nTerm" hidden></section>
+    <div id="nTop"></div>
+    <div class="filt" role="group" aria-label="Filtrar noticias">
+      <button type="button" data-f="todas" aria-pressed="true">Todas</button>
+      <button type="button" data-f="mercado" aria-pressed="false">Mercado</button>
+      <button type="button" data-f="macro" aria-pressed="false">Economía y política</button>
+      <button type="button" data-f="argentina" aria-pressed="false">Argentina</button>
+      <button type="button" data-f="cripto" aria-pressed="false">Cripto</button>
+      <button type="button" data-f="mia" aria-pressed="false">Mi cartera</button>
+      <button type="button" data-f="coco" aria-pressed="false">Cartera Coco</button>
+      <button type="button" data-f="x" aria-pressed="false">En X</button>
+    </div>
+    <section class="card" id="resBox" data-sec="todas mercado" hidden><div class="card-h"><h2>Resumen del día</h2><span class="tag">IA</span></div><div id="resBody"></div></section>
+    <section class="card" id="nMiaBox" data-sec="todas mia"><div class="card-h"><h2>Tu cartera</h2><span class="sub" id="nMiaT"></span></div><div class="news" id="nMia"></div></section>
+    <section class="card" id="nCocoBox" data-sec="todas coco"><div class="card-h"><h2>Cartera Coco</h2><span class="sub" id="nCocoT"></span></div><div class="news" id="nCoco"></div></section>
+    <section class="card" id="nMerBox" data-sec="todas mercado"><div class="card-h"><h2>Mercado</h2><span class="sub">Wall Street y las grandes empresas</span></div><div class="news" id="nMer"></div></section>
+    <section class="card" id="nMacBox" data-sec="todas macro"><div class="card-h"><h2>Economía y política</h2><span class="sub">Fed, tasas, inflación, gobierno y aranceles</span></div><div class="news" id="nMac"></div></section>
+    <section class="card" id="nArgBox" data-sec="todas argentina"><div class="card-h"><h2>Argentina</h2><span class="sub">Dólar, riesgo país, Merval y ADRs</span></div><div class="news" id="nArg"></div></section>
+    <section class="card" id="nCriBox" data-sec="todas cripto"><div class="card-h"><h2>Cripto</h2></div><div class="news" id="nCri"></div></section>
+    <section class="card" id="nXBox" data-sec="todas x"><div class="card-h"><h2>Lo que se dice en X</h2><span class="sub">cuentas que mueven el mercado</span></div><div class="xacc" id="nX"></div>
+      <p class="note">X no permite mostrar sus publicaciones en otras apps sin pagar su servicio: tocá una cuenta y se abre en X para leer lo último.</p></section>
     <section class="card mailcard" id="mailCard">
       <div class="mail-h"><span class="mail-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg></span>
         <div><h2>El resumen del día, en tu email</h2><p class="sub">Cada día hábil a la noche: lo que pasó en el mercado, explicado por IA en pocas líneas, y la noticia más importante de cada activo de tu cartera y de la Cartera Coco.</p></div></div>
@@ -357,16 +378,6 @@
         <p class="note">Llega de lunes a viernes alrededor de las 20 h (hora argentina). Las cuentas nuevas quedan suscriptas automáticamente; para darte de baja, destildá la primera opción. Solo guardamos tu email y la lista de tickers de tu cartera, sin montos.</p>
       </div>
     </section>
-    <div class="filt" role="group" aria-label="Filtrar noticias">
-      <button type="button" data-f="todas" aria-pressed="true">Todas</button>
-      <button type="button" data-f="coco" aria-pressed="false">Cartera Coco</button>
-      <button type="button" data-f="mia" aria-pressed="false">Mi cartera</button>
-      <button type="button" data-f="mercado" aria-pressed="false">Mercado</button>
-    </div>
-    <section class="card" id="resBox" hidden><div class="card-h"><h2>Resumen del día</h2><span class="tag">IA</span></div><div id="resBody"></div></section>
-    <section class="card" id="nCocoBox"><div class="card-h"><h2>De la cartera de Coco</h2></div><div class="news" id="nCoco"></div></section>
-    <section class="card" id="nMiaBox"><div class="card-h"><h2>De mi cartera</h2></div><div class="news" id="nMia"></div></section>
-    <section class="card" id="nMerBox"><div class="card-h"><h2>Mercado</h2></div><div class="news" id="nMer"></div></section>
   </div>
 </main>
 </div>
@@ -423,13 +434,13 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611300228"></script>
-<script type="module" src="auth.js?v=202611300228"></script>
-<script type="module" src="importar.js?v=202611300228"></script>
-<script type="module" src="soporte.js?v=202611300228"></script>
-<script src="instalar.js?v=202611300228"></script>
-<script type="module" src="asistente.js?v=202611300228"></script>
-<script type="module" src="graficos.js?v=202611300228"></script>
+<script type="module" src="app.js?v=202611300233"></script>
+<script type="module" src="auth.js?v=202611300233"></script>
+<script type="module" src="importar.js?v=202611300233"></script>
+<script type="module" src="soporte.js?v=202611300233"></script>
+<script src="instalar.js?v=202611300233"></script>
+<script type="module" src="asistente.js?v=202611300233"></script>
+<script type="module" src="graficos.js?v=202611300233"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

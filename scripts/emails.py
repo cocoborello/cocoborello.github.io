@@ -171,7 +171,8 @@ def fila_activo(t, cambio, n, motivo=None):
     if n:
         link = n.get("u") if str(n.get("u", "")).startswith("https://") else None
         tit = ESC(n.get("ti", ""))
-        meta = " · ".join(x for x in [fdate(n["f"]) if n.get("f") else "", ESC(n.get("fu", ""))] if x)
+        sn = {"pos": f'<span style="color:{POS};font-weight:800">▲ Positiva</span> · ', "neg": f'<span style="color:{NEG};font-weight:800">▼ Negativa</span> · '}.get(n.get("s"), "")
+        meta = sn + " · ".join(x for x in [fdate(n["f"]) if n.get("f") else "", ESC(n.get("fu", ""))] if x)
         cuerpo = mot + (f'<div style="font:12px {FONT};color:{MUT}">{meta}</div>'
                   f'<div style="font:700 16px/1.35 {FONT};color:{INK};margin:4px 0">{tit}</div>'
                   f'<div style="font:14px/1.55 {FONT};color:{SUB}">{ESC(n.get("r", ""))}</div>'
@@ -187,7 +188,8 @@ def fila_mercado(n):
     tit = ESC(n.get("ti", ""))
     if link:
         tit = f'<a href="{ESC(link)}" style="color:{INK};text-decoration:none">{tit}</a>'
-    meta = " · ".join(x for x in [fdate(n["f"]) if n.get("f") else "", ESC(n.get("fu", ""))] if x)
+    sn = {"pos": f'<span style="color:{POS};font-weight:800">▲ Positiva</span> · ', "neg": f'<span style="color:{NEG};font-weight:800">▼ Negativa</span> · '}.get(n.get("s"), "")
+    meta = sn + " · ".join(x for x in [fdate(n["f"]) if n.get("f") else "", ESC(n.get("fu", ""))] if x)
     return (f'<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-bottom:1px solid {LINE}"><tr><td style="padding:14px 0">'
             f'<div style="font:12px {FONT};color:{MUT}">{meta}</div><div style="font:700 15px/1.35 {FONT};color:{INK};margin:4px 0">{tit}</div>'
             f'<div style="font:14px/1.5 {FONT};color:{SUB}">{ESC(n.get("r", ""))}</div></td></tr></table></td></tr>')
@@ -287,7 +289,7 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
     sec_coco = (bloque_impacto("Cómo le fue a la Cartera Coco", coco_t, precios, res, "Cartera Coco")
                 + titulo_seccion("Cartera Coco, activo por activo", "Las posiciones abiertas de Coco")
                 + "".join(fila_activo(t, var_dia(precios, t), top(t), imp.get(t)) for t in coco_t)) if coco_t else ""
-    merc = (news.get("mercado") or [])[:3]
+    merc = (news.get("mercado") or [])[:3] + (news.get("macro") or [])[:2] + (news.get("argentina") or [])[:1]
     sec_merc = (titulo_seccion("Más noticias del mercado") + "".join(fila_mercado(n) for n in merc)) if merc else ""
 
     cuerpo = f"""<!doctype html>
