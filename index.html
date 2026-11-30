@@ -3,28 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Cartera Coco Borello</title>
-<meta name="description" content="La cartera de Coco Borello en vivo contra el S&P 500, tu propia cartera con métricas profesionales y noticias.">
+<title>Cartera Coco Borello · Tu cartera de CEDEARs y acciones, a nivel pro</title>
+<meta name="description" content="Seguí la cartera de Coco Borello en vivo contra el S&P 500, importá tu cartera de Balanz, Cocos, IOL o Bull Market y mirá tu saldo en dólar MEP o pesos, gráficos estilo TradingView, análisis fundamental y noticias del mercado en español. Gratis.">
+<link rel="canonical" href="https://cocoborello.github.io/cartera-coco/">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#070b14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Cartera Coco">
 <meta name="application-name" content="Cartera Coco">
-<meta property="og:title" content="Cartera Coco Borello">
-<meta property="og:description" content="Seguí la cartera de Coco contra el S&P 500 y armá la tuya con métricas profesionales.">
-<meta property="og:image" content="icon-512.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cartera Coco Borello">
+<meta property="og:locale" content="es_AR">
+<meta property="og:url" content="https://cocoborello.github.io/cartera-coco/">
+<meta property="og:title" content="Cartera Coco Borello · Tu cartera de CEDEARs a nivel pro">
+<meta property="og:description" content="Seguí la cartera de Coco contra el S&P 500 y armá la tuya: saldo en dólar MEP, gráficos, análisis fundamental y noticias en español. Gratis.">
+<meta property="og:image" content="https://cocoborello.github.io/cartera-coco/icon-512.png">
+<meta property="og:image:alt" content="Logo de Coco Borello">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Cartera Coco Borello · Tu cartera de CEDEARs a nivel pro">
+<meta name="twitter:description" content="Saldo en dólar MEP, gráficos estilo TradingView, análisis fundamental y noticias en español. Gratis.">
+<meta name="twitter:image" content="https://cocoborello.github.io/cartera-coco/icon-512.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Cartera Coco Borello","url":"https://cocoborello.github.io/cartera-coco/","applicationCategory":"FinanceApplication","operatingSystem":"Web, Android, iOS","inLanguage":"es","description":"Seguimiento de la cartera de Coco Borello contra el S&P 500 y de tu propia cartera de CEDEARs y acciones: saldo en dólar MEP o pesos, métricas profesionales, gráficos, análisis fundamental y noticias en español.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Coco Borello","sameAs":["https://www.youtube.com/@cocoborello"]}}</script>
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611301157">
-<script src="prefs.js?v=202611301157"></script>
+<link rel="stylesheet" href="estilos.css?v=202611301214">
+<script src="prefs.js?v=202611301214"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
+<noscript><p style="padding:16px">Cartera Coco Borello: seguí la cartera de Coco contra el S&amp;P 500 y armá la tuya con métricas profesionales, gráficos y noticias del mercado en español. Para usar la app, activá JavaScript en tu navegador.</p></noscript>
 
 <header class="top">
   <div class="wrap top-in">
@@ -181,7 +194,7 @@
           <div id="vsBody"></div>
           <div id="vsMore" hidden>
             <div class="legend"><span><i style="background:var(--accent)"></i>Mi cartera <b id="vsLa"></b></span><span><i style="background:var(--blue)"></i>Cartera Coco <b id="vsLb"></b></span></div>
-            <div class="chart" id="vsChart" tabindex="0" aria-label="Mi cartera contra la Cartera Coco. Usá las flechas para recorrerlo."><svg role="img"></svg><div class="tip" hidden></div></div>
+            <div class="chart" id="vsChart" tabindex="0" aria-label="Mi cartera contra la Cartera Coco. Usá las flechas para recorrerlo."><svg role="img" aria-label="Mi cartera contra la Cartera Coco. Usá las flechas para recorrerlo."></svg><div class="tip" hidden></div></div>
             <div class="tbl-wrap"><table class="mtab" id="vsTab"></table></div>
             <p class="note">Se comparan las dos en el mismo período: desde el día en que existen ambas. Rendimiento ponderado en el tiempo, con precios en EE. UU. en dólares.</p>
           </div>
@@ -297,7 +310,7 @@
         <div class="seg-p" id="gTf" role="group" aria-label="Velas"></div>
         <div class="seg-p" id="gRg" role="group" aria-label="Período"></div>
         <label class="gsel" id="gTipoL"><span class="vh">Tipo de gráfico</span><select id="gTipo"><option value="velas">Velas</option><option value="ha">Heikin Ashi</option><option value="linea">Línea</option><option value="area">Área</option></select></label>
-        <button class="btn ghost sm gfs-b" id="gFsB" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Pantalla completa</span></button>
+        <button class="btn ghost sm gfs-b" id="gFsB" type="button" aria-pressed="false" aria-label="Pantalla completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Pantalla completa</span></button>
       </div>
       <div class="gbar gtog">
         <button class="btn primary sm" id="gIndBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 17l5-6 4 4 8-9"/></svg>Indicadores <span class="cnt" id="gIndN">0</span></button>
@@ -449,13 +462,13 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611301157"></script>
-<script type="module" src="auth.js?v=202611301157"></script>
-<script type="module" src="importar.js?v=202611301157"></script>
-<script type="module" src="soporte.js?v=202611301157"></script>
-<script src="instalar.js?v=202611301157"></script>
-<script type="module" src="asistente.js?v=202611301157"></script>
-<script type="module" src="graficos.js?v=202611301157"></script>
+<script type="module" src="app.js?v=202611301214"></script>
+<script type="module" src="auth.js?v=202611301214"></script>
+<script type="module" src="importar.js?v=202611301214"></script>
+<script type="module" src="soporte.js?v=202611301214"></script>
+<script src="instalar.js?v=202611301214"></script>
+<script type="module" src="asistente.js?v=202611301214"></script>
+<script type="module" src="graficos.js?v=202611301214"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

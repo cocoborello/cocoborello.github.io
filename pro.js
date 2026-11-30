@@ -35,10 +35,12 @@ function squarify(items, x, y, w, h) {
   }
   return out;
 }
+// colores sólidos (texto blanco legible en modo día y noche): de gris a verde o rojo según la variación
 function colorVar(v, escala) {
-  if (v == null) return "var(--surface-3)";
-  const k = Math.min(1, Math.abs(v) / escala), a = 0.18 + 0.72 * k;
-  return v >= 0 ? `rgba(22,190,120,${a})` : `rgba(235,72,96,${a})`;
+  if (v == null) return "#4b5568";
+  const k = Math.min(1, Math.abs(v) / escala), mix = (a, b) => Math.round(a + (b - a) * (0.25 + 0.75 * k));
+  const [r, g, b] = v >= 0 ? [mix(75, 8), mix(85, 122), mix(104, 74)] : [mix(75, 178), mix(85, 34), mix(104, 54)];
+  return `rgb(${r},${g},${b})`;
 }
 function heat(el, A, X) {
   if (!el) return;

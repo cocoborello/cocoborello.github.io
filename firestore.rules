@@ -7,7 +7,11 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['t', 'f', 'px', 'q', 'fv', 'pv'])
         && request.resource.data.t is string && request.resource.data.t.size() <= 12
-        && request.resource.data.f is string && request.resource.data.px is number;
+        && request.resource.data.f is string && request.resource.data.f.size() == 10
+        && request.resource.data.px is number
+        && (!('q' in request.resource.data) || request.resource.data.q is number)
+        && (!('fv' in request.resource.data) || (request.resource.data.fv is string && request.resource.data.fv.size() == 10))
+        && (!('pv' in request.resource.data) || request.resource.data.pv is number);
     }
     // Dividendos cobrados que cada usuario importa de su broker.
     match /users/{uid}/dividendos/{id} {
@@ -15,7 +19,7 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['t', 'f', 'usd'])
         && request.resource.data.t is string && request.resource.data.t.size() <= 12
-        && request.resource.data.f is string && request.resource.data.usd is number;
+        && request.resource.data.f is string && request.resource.data.f.size() == 10 && request.resource.data.usd is number;
     }
     // Suscripción al resumen diario por email. La lee solo la cuenta bot que manda los emails
     // (verificada, con el email de Coco + "bot").
@@ -25,7 +29,8 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['email', 'on', 'mia', 'tickers', 'ts'])
-        && request.resource.data.email is string && request.resource.data.on is bool
+        // solo se puede suscribir el email de la propia cuenta (nadie puede anotar el email de otra persona)
+        && request.resource.data.email == request.auth.token.email && request.resource.data.on is bool
         && request.resource.data.tickers is list && request.resource.data.tickers.size() <= 60;
     }
     // Todo lo demás, cerrado.

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /data/
+Disallow: /scripts/
+
+Sitemap: https://cocoborello.github.io/cartera-coco/sitemap.xml

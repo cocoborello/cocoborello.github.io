@@ -40,6 +40,8 @@ let XLSXp = null;
 const loadXLSX = () => XLSXp || (XLSXp = new Promise((ok, ko) => {
   const s = document.createElement("script");
   s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+  // integridad: si el archivo del CDN no es exactamente el esperado, el navegador no lo ejecuta
+  s.integrity = "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"; s.crossOrigin = "anonymous";
   s.onload = () => ok(window.XLSX); s.onerror = () => { XLSXp = null; ko(new Error("no se pudo cargar el lector de Excel")); };
   document.head.appendChild(s);
 }));

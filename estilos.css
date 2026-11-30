@@ -32,9 +32,9 @@
   :root:not([data-theme="dark"]) {
     color-scheme: light;
     --bg: #f4f6fb; --bg-2: #eef2f8; --surface: #ffffff; --surface-2: #f6f8fc; --surface-3: #edf1f7;
-    --line: #e2e8f1; --line-2: #d3dbe7; --ink: #0b1324; --ink-2: #33415a; --mut: #5d6b84;
-    --accent: #0b9b65; --accent-ink: #ffffff; --accent-soft: rgba(11, 155, 101, .10);
-    --blue: #2563eb; --pos: #0a8a5a; --neg: #d6364f; --pos-soft: rgba(10,138,90,.10); --neg-soft: rgba(214,54,79,.10);
+    --line: #e2e8f1; --line-2: #d3dbe7; --ink: #0b1324; --ink-2: #33415a; --mut: #4f5d75;
+    --accent: #08774e; --accent-ink: #ffffff; --accent-soft: rgba(8, 119, 78, .10);
+    --blue: #2563eb; --pos: #07724a; --neg: #bb2740; --pos-soft: rgba(7,114,74,.10); --neg-soft: rgba(187,39,64,.10);
     --spy: #7a879c; --grid: rgba(93,107,132,.16);
     --shadow: 0 1px 2px rgba(16,24,40,.04), 0 6px 20px rgba(16,24,40,.06);
   }
@@ -42,9 +42,9 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f4f6fb; --bg-2: #eef2f8; --surface: #ffffff; --surface-2: #f6f8fc; --surface-3: #edf1f7;
-  --line: #e2e8f1; --line-2: #d3dbe7; --ink: #0b1324; --ink-2: #33415a; --mut: #5d6b84;
-  --accent: #0b9b65; --accent-ink: #ffffff; --accent-soft: rgba(11, 155, 101, .10);
-  --blue: #2563eb; --pos: #0a8a5a; --neg: #d6364f; --pos-soft: rgba(10,138,90,.10); --neg-soft: rgba(214,54,79,.10);
+  --line: #e2e8f1; --line-2: #d3dbe7; --ink: #0b1324; --ink-2: #33415a; --mut: #4f5d75;
+  --accent: #08774e; --accent-ink: #ffffff; --accent-soft: rgba(8, 119, 78, .10);
+  --blue: #2563eb; --pos: #07724a; --neg: #bb2740; --pos-soft: rgba(7,114,74,.10); --neg-soft: rgba(187,39,64,.10);
   --spy: #7a879c; --grid: rgba(93,107,132,.16);
   --shadow: 0 1px 2px rgba(16,24,40,.04), 0 6px 20px rgba(16,24,40,.06);
 }
@@ -87,7 +87,7 @@ p { margin: 0; }
 .brand img { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(46,229,157,.35); }
 .brand b { display: block; font-size: 16px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
 .brand span { font-size: 12px; color: var(--mut); }
-.yt-mini { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px; background: #ff0033; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.yt-mini { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px; background: #d6002b; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
 .yt-mini svg { width: 14px; height: 14px; }
 .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .tab { min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--mut); font: 600 14px Inter, sans-serif; cursor: pointer; }
@@ -306,7 +306,7 @@ textarea { min-height: 90px; font: 13px ui-monospace, Menlo, monospace; margin-t
 .yt img { border-radius: 50%; }
 .yt h2 { font-size: 18px; }
 .yt p { color: var(--mut); font-size: 14px; margin: 4px 0 12px; }
-.yt-btn { background: #ff0033; border-color: #ff0033; color: #fff; }
+.yt-btn { background: #d6002b; border-color: #d6002b; color: #fff; }
 .foot { padding: 18px 0 calc(28px + env(safe-area-inset-bottom)); color: var(--mut); font-size: 12.5px; }
 .foot p { margin: 0 0 8px; }
 .foot a { color: inherit; }
@@ -812,3 +812,10 @@ body.as-open .inst-fab, body.noscroll .inst-fab { display: none; }
 .gdc { display: inline-flex; gap: 5px; align-items: center; padding: 0 4px; }
 .gdc button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface); background: var(--c); box-shadow: 0 0 0 1px var(--line-2); cursor: pointer; padding: 0; min-height: 0; }
 .gdc button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+
+/* accesibilidad: contraste */
+.yt-btn { background: #d6002b; border-color: #d6002b; }
+.cal-d span { color: var(--ink-2); }
+.tab2 small { color: inherit; opacity: 1; }
+:root[data-theme="light"] .term-e.neu { color: #a86b00; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .term-e.neu { color: #a86b00; } }
