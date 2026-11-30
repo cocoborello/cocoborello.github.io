@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartera Coco Borello se mudó</title>
+<link rel="canonical" href="https://cocoborello.github.io/">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=https://cocoborello.github.io/">
+<script>
+  // lleva a la dirección nueva conservando la sección (#mia, #graf…) y los parámetros (?demo)
+  (function () {
+    var resto = location.pathname.replace(/^\/cartera-coco\/?/, "").replace(/^index\.html$/, "");
+    location.replace("https://cocoborello.github.io/" + resto + location.search + location.hash);
+  })();
+  // la versión vieja instalada en el celular se desinstala sola (ver sw.js)
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+</script>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070b14;color:#e9eef7;font:17px/1.5 system-ui,sans-serif;text-align:center;padding:24px}a{color:#7cc4f5}</style>
+</head>
+<body>
+<p>La app se mudó a <a href="https://cocoborello.github.io/">cocoborello.github.io</a>.<br>Si no te lleva sola, tocá el link.</p>
+</body>
+</html>

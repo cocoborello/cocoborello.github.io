@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301844";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301855";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -783,10 +783,10 @@ async function shareImage(label, A) {
   // indicadores
   const K = [["Anualizado", M.cagr != null ? pc(M.cagr) : "—"], ["Sharpe", dec(M.sharpe)], ["Caída máx.", pcu(M.mdd)]];
   K.forEach(([l, v], i) => { const bx = 68 + i * 320; g.fillStyle = "rgba(255,255,255,.05)"; g.fillRect(bx, 1100, 296, 120); g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText(l, bx + 24, 1146); g.fillStyle = "#e9eef7"; g.font = F(800, 40); g.fillText(v, bx + 24, 1196); });
-  g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText("cocoborello.github.io/cartera-coco  ·  YouTube @cocoborello", 68, 1290);
+  g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText("cocoborello.github.io  ·  YouTube @cocoborello", 68, 1290);
   const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
   const file = new File([blob], "cartera-coco.png", { type: "image/png" });
-  const text = `${label}: ${pc(M.total)} (${pts(ex)} vs S&P 500). Mirala en https://cocoborello.github.io/cartera-coco/`;
+  const text = `${label}: ${pc(M.total)} (${pts(ex)} vs S&P 500). Mirala en https://cocoborello.github.io/`;
   track("compartir");
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cartera-coco.png"; document.body.appendChild(a); a.click(); a.remove();
@@ -796,7 +796,8 @@ async function shareImage(label, A) {
 let D = null, PR = null, PRS = null, NEWS = null, RES = null, MIA = [], SNAP = {}, CAL = null;
 const LAST = { mia: null, coco: null }; // últimos análisis, para el asistente
 // precios de la base amplia (~1.200 acciones y ETF, rama "datos") para activos de Mi cartera que no están en la base principal
-const DATOS = "https://raw.githubusercontent.com/cocoborello/cartera-coco/datos/";
+// la base ampliada vive en la rama "datos" del repositorio (se llamaba cartera-coco; ahora cocoborello.github.io)
+const DATOS = `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`;
 const EXTRA = {}, EXTRA_P = new Map(); let AMP = null;
 async function universoAmplio() {
   if (AMP) return AMP;

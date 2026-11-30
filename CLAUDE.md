@@ -1,6 +1,6 @@
 # Cartera Coco Borello: guía para trabajar en este repositorio
 
-App web estática (GitHub Pages: https://cocoborello.github.io/cartera-coco/) para seguir la cartera de CEDEARs y
+App web estática (GitHub Pages: https://cocoborello.github.io/) para seguir la cartera de CEDEARs y
 acciones de Coco Borello (YouTuber) y la de cada usuario, contra el S&P 500, en dólar MEP, CCL o pesos.
 Todo en **español rioplatense neutro**, para inversores no expertos. Arquitectura detallada: `docs/ARQUITECTURA.md`.
 

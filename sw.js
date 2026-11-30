@@ -57,7 +57,7 @@ self.addEventListener("fetch", (e) => {
   }
   const ruta = url.pathname;
   if (req.mode === "navigate" || ruta.endsWith("/") || ruta.endsWith(".html")) {
-    // "/cartera-coco/" y "/cartera-coco/index.html" son la misma página: se guarda una sola copia
+    // "/" y "/index.html" son la misma página: se guarda una sola copia
     const clave = sinQuery(req.url).replace(/\/$/, "/index.html");
     e.respondWith(redPrimero(req, clave));
   } else if (ruta.includes("/data/") || ruta.endsWith("manifest.json")) {

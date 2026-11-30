@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301844";
-import { renderFundamental } from "./fundamental.js?v=202611301844";
-import { montarCapa } from "./capa.js?v=202611301844";
+import * as I from "./indicadores.js?v=202611301855";
+import { renderFundamental } from "./fundamental.js?v=202611301855";
+import { montarCapa } from "./capa.js?v=202611301855";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -120,7 +120,7 @@ const CRIPTO = { BTC: "Bitcoin", ETH: "Ethereum", SOL: "Solana", BNB: "BNB", XRP
   ICP: "Internet Computer", RENDER: "Render", INJ: "Injective", AAVE: "Aave", ETC: "Ethereum Classic", XMR: "Monero", ALGO: "Algorand", TAO: "Bittensor", WLD: "Worldcoin" };
 const esLocal = (t) => tickers().includes(t);
 // base ampliada (~1.100 acciones y ETF) publicada por GitHub en la rama "datos"
-const DATOS = "https://raw.githubusercontent.com/cocoborello/cartera-coco/datos/";
+const DATOS = `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`;
 let AMPLIA = { t: [], nombres: {} }, ampliaSet = new Set();
 async function cargarAmplia() {
   try {

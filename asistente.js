@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202611301844";
-import { puntaje } from "./fundamental.js?v=202611301844";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202611301855";
+import { puntaje } from "./fundamental.js?v=202611301855";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -139,7 +139,7 @@ function sector(d) {
   return `<p><b>Tu cartera por sector</b></p><ul>${Object.entries(sec).sort((a, b) => b[1].w - a[1].w).map(([k, v]) => `<li><b>${esc(k)}</b> ${pu(v.w)} <span class="as-s">${v.t.join(", ")}</span></li>`).join("")}</ul>`;
 }
 async function comparar(d, a, b) {
-  const [pa, pb] = await Promise.all([a, b].map(async (t) => (await puntaje(t).catch(() => null)) || (await puntaje(t, "https://raw.githubusercontent.com/cocoborello/cartera-coco/datos/").catch(() => null))));
+  const [pa, pb] = await Promise.all([a, b].map(async (t) => (await puntaje(t).catch(() => null)) || (await puntaje(t, `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`).catch(() => null))));
   const ret = (t) => { const s2 = d.serie(t); if (!s2 || s2.length < 250) return null; return s2[s2.length - 1][1] / s2[s2.length - 251][1] - 1; };
   const cats = (p) => (p && p.cats ? Object.fromEntries(p.cats.map((c) => [c.t, c.score])) : {});
   const ca = cats(pa), cb = cats(pb), nombres = [...new Set([...Object.keys(ca), ...Object.keys(cb)])];
@@ -254,7 +254,7 @@ async function ticker(d, t) {
   const g = okMia(d) ? d.grupos(d.mia).find((x) => x.t === t) : null;
   if (g) h += `<li>En tu cartera: <b class="${cl(g.r)}">${pc(g.r)}</b> desde la compra (S&P ${pc(g.rs)}), peso <b>${pu(g.w)}</b>.</li>`;
   let p = await puntaje(t).catch(() => null);
-  if (!p) p = await puntaje(t, "https://raw.githubusercontent.com/cocoborello/cartera-coco/datos/").catch(() => null);
+  if (!p) p = await puntaje(t, `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`).catch(() => null);
   if (p && p.etf) h += `<li>Es un ETF: en Fundamental ves gastos, rendimientos y composición.</li>`;
   else if (p && p.total != null) h += `<li>Puntaje fundamental: <b>${p.total}/100 · ${esc(p.texto)}</b>. ${p.cats.filter((c) => c.score != null).map((c) => `${esc(c.t)} ${c.score}`).join(" · ")}.</li>`;
   else h += `<li>Todavía no tengo su análisis fundamental completo.</li>`;
