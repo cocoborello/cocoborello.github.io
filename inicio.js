@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202611301855";
+import { PUSH_KEY } from "./firebase-config.js?v=202611301937";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.

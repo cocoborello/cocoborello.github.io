@@ -154,12 +154,69 @@ async function detalle(sim, esBono) {
   grafico($("agDetG"), [{ n: sim, c: "#7cc4f5", d: s || [] }], { fmt: (v) => (esBono ? "US$ " + nf(v) : "$ " + nf(v, v > 1000 ? 0 : 2)), titulo: "Precio de " + sim, rango: "6M" });
 }
 
+// ---------- en vivo ----------
+// Mientras la solapa está abierta, cada minuto se piden desde el navegador los dólares (DolarApi), las acciones y
+// los bonos de BYMA (data912) y el riesgo país (ArgentinaDatos). Si alguna fuente no responde, queda el último dato
+// que bajó el GitHub Action. Solo se vuelve a dibujar si cambió algún valor.
+let VIVO = null, vivoT = 0;
+const jget = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const numV = (x) => { const v = Number(x); return isFinite(v) && v > 0 ? v : null; };
+async function enVivo() {
+  if (!A) return false;
+  const [dol, acc, bon, rp] = await Promise.all([
+    jget("https://dolarapi.com/v1/dolares"), jget("https://data912.com/live/arg_stocks"),
+    jget("https://data912.com/live/arg_bonds"), jget("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais/ultimo"),
+  ]);
+  let cambio = false, ok = false;
+  const set = (o, k, v) => { if (v != null && o[k] !== v) { o[k] = v; cambio = true; } };
+  if (Array.isArray(dol)) {
+    ok = true;
+    dol.forEach((x) => { const d = (A.dolares || []).find((y) => y.casa === x.casa); if (!d) return; set(d, "c", numV(x.compra)); set(d, "v", numV(x.venta)); if (x.fechaActualizacion) set(d, "f", String(x.fechaActualizacion).slice(0, 16)); });
+  }
+  const byma = (lista, filas) => {
+    if (!Array.isArray(lista)) return;
+    ok = true;
+    const M = new Map(lista.map((x) => [String(x.symbol || "").toUpperCase(), x]));
+    filas.forEach((f) => {
+      const x = M.get(f.t); if (!x) return;
+      const p = numV(x.c), ch = x.pct_change == null || !isFinite(+x.pct_change) ? null : +x.pct_change / 100; // data912 da el % (2,5 = 2,5 %)
+      if (p == null) return;
+      if (f.p0 == null && f.p && f.m != null) f.p0 = f.p; // base para correr la variación del mes y del año
+      if (p !== f.p && f.p0) { if (f.m != null) set(f, "m", (1 + f.m) * (p / f.p0) - 1); if (f.a != null) set(f, "a", (1 + f.a) * (p / f.p0) - 1); f.p0 = p; }
+      set(f, "p", p); set(f, "ch", ch); set(f, "vol", numV(x.v));
+    });
+  };
+  byma(acc, A.panel || []); byma(bon, A.bonos || []);
+  // el índice propio del panel líder se mueve con el promedio de sus acciones
+  if (Array.isArray(acc) && A.mervalFuente === "panel" && A.merval && A.merval.v) {
+    const chs = (A.panel || []).map((x) => x.ch).filter((x) => x != null && isFinite(x));
+    if (chs.length) { const m = A.merval, ch = chs.reduce((a, b) => a + b, 0) / chs.length; if (m.base == null) m.base = m.v / (1 + (m.ch || 0)); set(m, "ch", ch); set(m, "v", m.base * (1 + ch)); }
+  }
+  if (rp && numV(rp.valor) && A.riesgo) {
+    ok = true; const r = A.riesgo;
+    if (r.base == null) r.base = (rp.fecha || "").slice(0, 10) > (r.f || "") ? r.v : r.v - (r.ch || 0); // cierre anterior
+    set(r, "v", numV(rp.valor)); set(r, "ch", r.v - r.base); if (rp.fecha) set(r, "f", String(rp.fecha).slice(0, 10));
+  }
+  if (ok) VIVO = new Date();
+  return cambio;
+}
+function relojVivo() {
+  if (vivoT) return;
+  vivoT = setInterval(async () => {
+    const pan = $("p-arg"); if (!pan || pan.hidden || document.hidden || !A) return;
+    const dlg = $("agDet"); if (dlg && dlg.open) return; // no mover nada mientras se mira el detalle
+    if (await enVivo()) render(); else { const e = $("agVivo"); if (e && VIVO) e.textContent = horaVivo(); }
+  }, 60_000);
+}
+const horaVivo = () => `en vivo · ${VIVO.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })} h`;
+
 // ---------- armado ----------
 async function render() {
   const box = $("agBox"); if (!box || $("p-arg").hidden) return;
-  if (!A) { box.innerHTML = `<p class="sub">Cargando el mercado argentino…</p>`; await cargar(); }
+  if (!A) { box.innerHTML = `<p class="sub">Cargando el mercado argentino…</p>`; await cargar(); if (A) await enVivo(); }
+  relojVivo();
   if (!A) { box.innerHTML = `<section class="card"><h2>Todavía no hay datos del mercado argentino</h2><p class="sub">Se actualizan solos durante la rueda de BYMA (de 11 a 17 h). Probá de nuevo en un rato.</p></section>`; return; }
-  box.innerHTML = `<div class="ini-top"><h1>Argentina</h1><p class="sub">Dólar, riesgo país, Merval, acciones y bonos · actualizado ${esc(new Date(A.actualizado.replace("Z", ":00Z")).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }))} h</p></div>
+  box.innerHTML = `<div class="ini-top"><h1>Argentina</h1><p class="sub">Dólar, riesgo país, Merval, acciones y bonos · ${VIVO ? `<span class="ag-vivo"><i aria-hidden="true"></i><span id="agVivo">${horaVivo()}</span></span>` : `actualizado ${esc(new Date(A.actualizado.replace("Z", ":00Z")).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }))} h`}</p></div>
     ${tiras()}
     <div class="ini-grid"><div class="ini-col">
       <section class="card" id="ag-merval"><div class="card-h"><h2>${A.mervalFuente === "panel" ? "Panel líder" : "Merval"}</h2><div class="seg-p" role="group" aria-label="Moneda del Merval"><button type="button" data-mm="ars" aria-pressed="${(LS.get("ag.mm") || "ars") === "ars"}">En pesos</button><button type="button" data-mm="usd" aria-pressed="${LS.get("ag.mm") === "usd"}">En dólares CCL</button></div></div><div id="agGMer"></div></section>
@@ -168,7 +225,7 @@ async function render() {
       <section class="card" id="ag-riesgo"><div class="card-h"><h2>Riesgo país</h2><span class="sub">puntos básicos (pb): cuanto más bajo, mejor</span></div><div id="agGRp"></div></section>
       ${dolares()}${tasas()}${noticias()}
     </div></div>
-    <p class="note">Fuentes: <a href="https://dolarapi.com" target="_blank" rel="noopener noreferrer">DolarApi</a>, <a href="https://argentinadatos.com" target="_blank" rel="noopener noreferrer">ArgentinaDatos</a>, <a href="https://data912.com" target="_blank" rel="noopener noreferrer">data912</a> y Yahoo Finance. Datos con demora; no es una recomendación de inversión.</p>`;
+    <p class="note">Fuentes: <a href="https://dolarapi.com" target="_blank" rel="noopener noreferrer">DolarApi</a>, <a href="https://argentinadatos.com" target="_blank" rel="noopener noreferrer">ArgentinaDatos</a>, <a href="https://data912.com" target="_blank" rel="noopener noreferrer">data912</a> y Yahoo Finance. Dólares, acciones, bonos y riesgo país se actualizan solos cada minuto mientras mirás esta solapa (BYMA puede tener unos minutos de demora). No es una recomendación de inversión.</p>`;
   cablear(box);
   // gráficos (las series se bajan aparte)
   const [mer, rp, dol] = await Promise.all([serie("MERV"), serie("riesgo-pais"), serie("dolares")]);

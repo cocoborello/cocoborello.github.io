@@ -1,6 +1,8 @@
 // Capa interactiva sobre el gráfico (como en TradingView):
 // · líneas de tendencia que se ven estirarse mientras se trazan, con dos manijas para ajustar cada extremo
 //   y arrastre de la línea entera; al tocarla aparece una barrita para extenderla, cambiarle el color o borrarla;
+// · retroceso de Fibonacci con los niveles y sus precios escritos, zonas sombreadas, vista previa mientras se estira,
+//   manijas en los dos extremos (se pegan a la mecha más cercana) y barrita para extender, sumar objetivos o invertir;
 // · perfil de volumen del tramo visible (POC, área de valor y volumen comprador/vendedor por precio).
 // Se dibuja en un SVG encima del gráfico usando las coordenadas de Lightweight Charts.
 
@@ -50,8 +52,9 @@ export function montarCapa(ctx) {
   const { box, chart, serie, d, all, n } = ctx;
   const ts = chart.timeScale();
   const svg = el("svg", { class: "gcapa" });
-  const gVP = el("g"), gL = el("g"), gPrev = el("g");
-  svg.append(gVP, gL, gPrev);
+  const gVP = el("g"), gL = el("g"), gPrev = el("g"), gA = el("g");
+  svg.append(gVP, gL, gPrev, gA);
+  const modo = () => (ctx.modo ? ctx.modo() : ctx.dibujando() ? "t" : null);
   const cubre = el("rect", { class: "gcapa-tapa", x: 0, y: 0, width: 0, height: 0 });
   svg.append(cubre);
   const barra = document.createElement("div"); barra.className = "gcapa-bar"; barra.hidden = true;
@@ -62,13 +65,16 @@ export function montarCapa(ctx) {
   const X = (L) => ts.logicalToCoordinate(L), Y = (p) => serie.priceToCoordinate(p);
   const dim = () => { let h = box.clientHeight; try { h = chart.panes()[0].getHeight(); } catch (e) { /* versión sin paneles */ } return { w: ts.width(), h }; };
 
-  // punto del gráfico bajo el puntero (con imán a la vela si está activo)
-  function punto(ev) {
+  // punto del gráfico bajo el puntero (con imán a la vela si está activo; Fibonacci se pega siempre a la mecha)
+  function punto(ev, fib) {
     const r = svg.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
     let L = ts.coordinateToLogical(x); if (L == null) return null;
     L = Math.max(0, Math.min(all.length - 1, Math.round(L)));
     let p = serie.coordinateToPrice(y); if (p == null) return null;
-    if (ctx.iman() && L < n) {
+    if (fib && !ctx.iman() && L < n) {
+      const c = [d.h[L], d.l[L]], mejor = Math.abs(Y(c[0]) - y) < Math.abs(Y(c[1]) - y) ? c[0] : c[1];
+      if (Math.abs(Y(mejor) - y) < 28) p = mejor;
+    } else if (ctx.iman() && L < n) {
       const c = ctx.tipoG === "linea" || ctx.tipoG === "area" ? [d.c[L]] : [d.o[L], d.h[L], d.l[L], d.c[L]];
       const mejor = c.reduce((b, v) => (Math.abs(v - p) < Math.abs(b - p) ? v : b), c[0]);
       if (Math.abs(Y(mejor) - y) < 36) p = mejor;
@@ -95,6 +101,48 @@ export function montarCapa(ctx) {
         if (j != null) g.append(el("circle", { cx: x, cy: y, r: tactil() ? 22 : 12, class: "gcapa-hh", "data-j": j, "data-k": k }));
       });
     }
+  }
+
+  // ---------- Fibonacci ----------
+  // b = último extremo (0 %), a = el extremo anterior (100 %). Los objetivos (127,2 % y 161,8 %) siguen más allá de b.
+  const FIB = [[0, "#8a97ad"], [0.236, "#ff6b81"], [0.382, "#f5b942"], [0.5, "#2ee59d"], [0.618, "#22d3ee"], [0.786, "#4c8dff"], [1, "#8a97ad"]];
+  const FIBX = [[1.272, "#c084fc"], [1.618, "#f472b6"]];
+  const fibNiveles = (dw) => FIB.concat(dw.e ? FIBX : []).map(([r, col]) => ({ r, col, p: r <= 1 ? dw.b.p - (dw.b.p - dw.a.p) * r : dw.b.p + (dw.b.p - dw.a.p) * (r - 1) }));
+  const pct = (r) => (r * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 }) + "%";
+  const entre = (dw) => {
+    const ret = fibNiveles(dw).filter((v) => v.r <= 1).sort((p, q) => p.p - q.p), hoy = d.c[n - 1];
+    return { hoy, abajo: ret.filter((v) => v.p <= hoy).pop(), arriba: ret.find((v) => v.p > hoy) };
+  };
+  function fibo(g, dw, j, auto) {
+    const xa = X(t2i(dw.a.t)), xb = X(t2i(dw.b.t)), ya = Y(dw.a.p), yb = Y(dw.b.p);
+    if ([xa, xb, ya, yb].some((v) => v == null)) return;
+    const { w } = dim(), x1 = Math.min(xa, xb), x2 = dw.x ? w : Math.max(xa, xb, x1 + 40);
+    const nv = fibNiveles(dw), { abajo, arriba } = entre(dw);
+    // zonas entre niveles; más marcada la zona donde está el precio de hoy
+    for (let k = 0; k < nv.length - 1; k++) {
+      const u = nv[k], v = nv[k + 1], yu = Y(u.p), yv = Y(v.p); if (yu == null || yv == null) continue;
+      const aca = abajo && arriba && ((u === abajo && v === arriba) || (u === arriba && v === abajo));
+      g.append(el("rect", { x: x1, y: Math.min(yu, yv), width: Math.max(0, x2 - x1), height: Math.abs(yv - yu), fill: v.col, "fill-opacity": aca ? 0.16 : 0.06, class: "gcapa-fz" }));
+    }
+    if (!auto) g.append(el("line", { x1: xa, y1: ya, x2: xb, y2: yb, stroke: "#8a97ad", "stroke-width": 1, "stroke-dasharray": "4 4", opacity: 0.8 }));
+    nv.forEach((v) => {
+      const y = Y(v.p); if (y == null) return;
+      if (j != null) g.append(el("line", { x1, y1: y, x2, y2: y, class: "gcapa-hit", "data-j": j, "stroke-width": tactil() ? 20 : 10 }));
+      g.append(el("line", { x1, y1: y, x2, y2: y, stroke: v.col, "stroke-width": v.r === 0.5 || v.r === 0.618 ? 1.8 : 1.1, "stroke-dasharray": v.r > 1 ? "6 4" : "", class: "gcapa-l" }));
+      const t = el("text", { x: x1 + 5, y: y - 4, fill: v.col, class: "gcapa-t gcapa-ft" });
+      t.textContent = `${pct(v.r)} · ${ctx.fmt(v.p)}`;
+      g.append(t);
+    });
+    if (!auto && (j == null || j === sel)) {
+      [[xa, ya, "a"], [xb, yb, "b"]].forEach(([x, y, k]) => {
+        g.append(el("circle", { cx: x, cy: y, r: tactil() ? 7 : 5.5, class: "gcapa-h", stroke: "#22d3ee" }));
+        if (j != null) g.append(el("circle", { cx: x, cy: y, r: tactil() ? 22 : 12, class: "gcapa-hh", "data-j": j, "data-k": k }));
+      });
+    }
+  }
+  function fibTexto(dw) {
+    const { hoy, abajo, arriba } = entre(dw), tramo = dw.b.p >= dw.a.p ? "alcista" : "bajista";
+    return `Fibonacci de un tramo ${tramo}: ` + (abajo && arriba ? `el precio de hoy (${ctx.fmt(hoy)}) está entre el ${pct(abajo.r)} (${ctx.fmt(abajo.p)}) y el ${pct(arriba.r)} (${ctx.fmt(arriba.p)}).` : `el precio de hoy (${ctx.fmt(hoy)}) está fuera del tramo.`) + " Arrastrá las puntas para ajustarlo o cualquier nivel para moverlo entero.";
   }
 
   function perfil() {
@@ -129,9 +177,12 @@ export function montarCapa(ctx) {
     cubre.setAttribute("width", w); cubre.setAttribute("height", h);
     svg.classList.toggle("creando", ctx.dibujando());
     gL.replaceChildren(); gPrev.replaceChildren();
-    dibs.forEach((dw, j) => { if (dw.k === "t") linea(gL, dw.a, dw.b, dw, j); });
-    if (nuevo && nuevo.b) linea(gPrev, nuevo.a, nuevo.b, { c: ctx.color() }, null);
-    else if (nuevo) { const x = X(t2i(nuevo.a.t)), y = Y(nuevo.a.p); if (x != null && y != null) gPrev.append(el("circle", { cx: x, cy: y, r: 6, class: "gcapa-h", stroke: ctx.color() })); }
+    gA.replaceChildren();
+    if (ctx.autoFib) fibo(gA, ctx.autoFib, null, true);
+    dibs.forEach((dw, j) => { if (dw.k === "t") linea(gL, dw.a, dw.b, dw, j); else if (dw.k === "f" && dw.a && dw.b) fibo(gL, dw, j); });
+    const esFib = modo() === "f";
+    if (nuevo && nuevo.b) { if (esFib) fibo(gPrev, { a: nuevo.a, b: nuevo.b, x: true }, null); else linea(gPrev, nuevo.a, nuevo.b, { c: ctx.color() }, null); }
+    else if (nuevo) { const x = X(t2i(nuevo.a.t)), y = Y(nuevo.a.p); if (x != null && y != null) gPrev.append(el("circle", { cx: x, cy: y, r: 6, class: "gcapa-h", stroke: esFib ? "#22d3ee" : ctx.color() })); }
     perfil();
     ubicarBarra();
   }
@@ -147,8 +198,10 @@ export function montarCapa(ctx) {
   // ---------- barrita de la línea elegida ----------
   function ubicarBarra() {
     if (sel < 0 || !dibs[sel] || arr) { barra.hidden = true; return; }
-    const dw = dibs[sel], xa = X(t2i(dw.a.t)), xb = X(t2i(dw.b.t)), ya = Y(dw.a.p), yb = Y(dw.b.p);
+    const dw = dibs[sel], xa = X(t2i(dw.a.t)), xb = X(t2i(dw.b.t));
+    let ya = Y(dw.a.p), yb = Y(dw.b.p);
     if ([xa, xb, ya, yb].some((v) => v == null)) { barra.hidden = true; return; }
+    if (dw.k === "f") { const ys = fibNiveles(dw).map((v) => Y(v.p)).filter((v) => v != null); ya = Math.min(...ys); yb = Math.max(...ys); }
     barra.hidden = false;
     const { w, h } = dim(), bw = barra.offsetWidth || 220;
     const x = Math.max(6, Math.min(w - bw - 6, (xa + xb) / 2 - bw / 2)), y = Math.min(ya, yb) - 52;
@@ -157,6 +210,17 @@ export function montarCapa(ctx) {
   }
   function armarBarra() {
     const dw = dibs[sel]; if (!dw) return;
+    if (dw.k === "f") {
+      barra.innerHTML = `<button type="button" data-a="x" aria-pressed="${!!dw.x}" title="Llevar los niveles hasta hoy y más allá">⟶ Extender</button>` +
+        `<button type="button" data-a="e" aria-pressed="${!!dw.e}" title="Sumar los objetivos 127,2 % y 161,8 %">Objetivos</button>` +
+        `<button type="button" data-a="inv" title="Invertir: dar vuelta el 0 % y el 100 %">⇅ Invertir</button>` +
+        `<button type="button" data-a="del" title="Borrar el Fibonacci" aria-label="Borrar el Fibonacci">🗑</button>`;
+      barra.querySelector('[data-a="x"]').onclick = () => { dw.x = !dw.x; guardar(); armarBarra(); pintar(); };
+      barra.querySelector('[data-a="e"]').onclick = () => { dw.e = !dw.e; guardar(); armarBarra(); pintar(); };
+      barra.querySelector('[data-a="inv"]').onclick = () => { [dw.a, dw.b] = [dw.b, dw.a]; guardar(); pintar(); avisarSel(); };
+      barra.querySelector('[data-a="del"]').onclick = () => { dibs.splice(sel, 1); sel = -1; guardar(); pintar(); ctx.terminar("Fibonacci borrado."); };
+      return;
+    }
     barra.innerHTML = `<button type="button" data-a="x" aria-pressed="${!!dw.x}" title="Extender la línea hacia adelante">⟶ Extender</button>` +
       ctx.colores.map((c) => `<button type="button" class="gcapa-c" data-c="${c}" style="--c:${c}" aria-label="Color" aria-pressed="${c === dw.c}"></button>`).join("") +
       `<button type="button" data-a="del" title="Borrar la línea" aria-label="Borrar la línea">🗑</button>`;
@@ -166,13 +230,14 @@ export function montarCapa(ctx) {
   }
   const guardar = () => { ctx.setDib(dibs); ctx.alCambiar && ctx.alCambiar(dibs); };
   function elegir(j) { sel = j; if (j >= 0) armarBarra(); pintar(); }
+  function avisarSel() { const dw = dibs[sel]; if (dw && dw.k === "f" && ctx.mensaje) ctx.mensaje(fibTexto(dw)); }
 
   // ---------- puntero ----------
   const bloquear = (si) => chart.applyOptions({ handleScroll: !si, handleScale: !si });
   svg.addEventListener("pointerdown", (ev) => {
     const tg = ev.target;
     if (ctx.dibujando()) {
-      const q = punto(ev); if (!q) return;
+      const q = punto(ev, modo() === "f"); if (!q) return;
       ev.preventDefault(); svg.setPointerCapture(ev.pointerId); bloquear(true);
       if (!nuevo) nuevo = { a: aDato(q), b: null, x0: q.x, y0: q.y, paso: 1 };
       else { nuevo.b = aDato(q); nuevo.paso = 2; }
@@ -183,17 +248,17 @@ export function montarCapa(ctx) {
     ev.preventDefault(); ev.stopPropagation(); svg.setPointerCapture(ev.pointerId); bloquear(true);
     const q = punto(ev); if (!q) return;
     const dw = dibs[j];
-    if (sel !== j) { sel = j; armarBarra(); }
+    if (sel !== j) { sel = j; armarBarra(); avisarSel(); }
     if (tg.dataset.k) arr = { tipo: "punta", j, k: tg.dataset.k };
     else arr = { tipo: "toda", j, q0: q, a0: { ...dw.a }, b0: { ...dw.b }, La: t2i(dw.a.t), Lb: t2i(dw.b.t) };
     barra.hidden = true; pintar();
   });
   svg.addEventListener("pointermove", (ev) => {
-    if (ctx.dibujando() && nuevo) { const q = punto(ev); if (q && (arr || nuevo.paso === 1)) { nuevo.b = aDato(q); pintar(); } return; }
+    if (ctx.dibujando() && nuevo) { const q = punto(ev, modo() === "f"); if (q && (arr || nuevo.paso === 1)) { nuevo.b = aDato(q); pintar(); } return; }
     if (!arr) return;
     const q = punto(ev); if (!q) return;
     const dw = dibs[arr.j];
-    if (arr.tipo === "punta") dw[arr.k] = aDato(q);
+    if (arr.tipo === "punta") dw[arr.k] = aDato(dw.k === "f" ? punto(ev, true) || q : q);
     else if (arr.tipo === "toda") {
       const dL = q.L - arr.q0.L, pr = serie.coordinateToPrice(q.y), p0 = serie.coordinateToPrice(arr.q0.y), dp = pr - p0;
       const La = Math.max(0, Math.min(all.length - 1, arr.La + dL)), Lb = Math.max(0, Math.min(all.length - 1, arr.Lb + dL));
@@ -205,18 +270,18 @@ export function montarCapa(ctx) {
     if (ev && svg.hasPointerCapture && svg.hasPointerCapture(ev.pointerId)) svg.releasePointerCapture(ev.pointerId);
     bloquear(false);
     if (arr && arr.tipo === "nuevo" && nuevo) {
-      const q = ev ? punto(ev) : null;
+      const fib = modo() === "f", q = ev ? punto(ev, fib) : null;
       const movio = q && Math.hypot(q.x - nuevo.x0, q.y - nuevo.y0) > 12;
       if (q && (nuevo.paso === 2 || movio)) {
         nuevo.b = aDato(q);
         if (t2i(nuevo.b.t) !== t2i(nuevo.a.t) || Math.abs(nuevo.b.p - nuevo.a.p) > 0) {
-          dibs.push({ k: "t", a: nuevo.a, b: nuevo.b, c: ctx.color() }); sel = dibs.length - 1; guardar(); armarBarra();
-          nuevo = null; arr = null; ctx.terminar("Línea de tendencia agregada. Arrastrá las puntas para ajustarla o la línea para moverla."); pintar(); return;
+          dibs.push(fib ? { k: "f", a: nuevo.a, b: nuevo.b, x: true } : { k: "t", a: nuevo.a, b: nuevo.b, c: ctx.color() }); sel = dibs.length - 1; guardar(); armarBarra();
+          nuevo = null; arr = null; ctx.terminar(fib ? fibTexto(dibs[sel]) : "Línea de tendencia agregada. Arrastrá las puntas para ajustarla o la línea para moverla."); pintar(); return;
         }
       }
-      arr = null; ctx.mensaje && ctx.mensaje("Ahora marcá el segundo punto: la línea te sigue hasta que lo toques."); pintar(); return;
+      arr = null; ctx.mensaje && ctx.mensaje(fib ? "Ahora marcá el otro extremo (el máximo o el mínimo): los niveles te siguen hasta que lo toques." : "Ahora marcá el segundo punto: la línea te sigue hasta que lo toques."); pintar(); return;
     }
-    if (arr) { arr = null; guardar(); pintar(); }
+    if (arr) { arr = null; guardar(); pintar(); avisarSel(); }
   };
   svg.addEventListener("pointerup", soltar);
   svg.addEventListener("pointercancel", soltar);

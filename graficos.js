@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301855";
-import { renderFundamental } from "./fundamental.js?v=202611301855";
-import { montarCapa } from "./capa.js?v=202611301855";
+import * as I from "./indicadores.js?v=202611301937";
+import { renderFundamental } from "./fundamental.js?v=202611301937";
+import { montarCapa } from "./capa.js?v=202611301937";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -422,15 +422,12 @@ async function dibujar() {
   // Auto Fibonacci (sobre el período elegido)
   const fibInfo = $("gFib");
   fibInfo.hidden = !st.fib;
+  let autoFibCapa = null;
   if (st.fib) {
     const f = I.autoFib(h, l, vis);
     if (f) {
-      const fin = futuro(time[n - 1], 6, st.tf).pop();
-      const colF = { 0: "#8a97ad", 0.236: "#ff6b81", 0.382: "#f5b942", 0.5: "#2ee59d", 0.618: "#22d3ee", 0.786: "#4c8dff", 1: "#8a97ad", 1.272: "#c084fc", 1.618: "#f472b6" };
-      f.niveles.forEach(({ r, p }) => {
-        const s = chart.addSeries(LW.LineSeries, { color: colF[r], lineWidth: r === 0.618 || r === 0.5 ? 2 : 1, lineStyle: r > 1 ? 2 : 0, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: `${nf(r * 100, r * 100 % 1 ? 1 : 0)}%` }, 0);
-        s.setData([{ time: time[f.desde], value: p }, { time: fin, value: p }]);
-      });
+      // se dibuja en la capa, con cada nivel y su precio escritos (b = último extremo = 0 %)
+      autoFibCapa = f.alcista ? { a: { t: time[f.li], p: f.L }, b: { t: time[f.hi], p: f.H }, x: true, e: true } : { a: { t: time[f.hi], p: f.H }, b: { t: time[f.li], p: f.L }, x: true, e: true };
       const cur = c[n - 1], niv = f.niveles.filter((x) => x.r <= 1).sort((a, b) => a.p - b.p);
       const abajo = niv.filter((x) => x.p <= cur).pop(), arriba = niv.find((x) => x.p > cur);
       fibInfo.innerHTML = `<b>Auto Fibonacci</b> · ${f.alcista ? "tramo alcista" : "tramo bajista"} del ${fd(time[f.alcista ? f.li : f.hi])} (${M(f.alcista ? f.L : f.H)}) al ${fd(time[f.alcista ? f.hi : f.li])} (${M(f.alcista ? f.H : f.L)}). ` +
@@ -478,13 +475,8 @@ async function dibujar() {
   // dibujos del usuario
   const idxDe = (tt) => { const k = time.findIndex((x) => x >= tt); return k < 0 ? n - 1 : k; };
   const dibs = getDib();
-  const FIBN = [[0, "#8a97ad"], [0.236, "#ff6b81"], [0.382, "#f5b942"], [0.5, "#2ee59d"], [0.618, "#22d3ee"], [0.786, "#4c8dff"], [1, "#8a97ad"]];
   dibs.forEach((dw) => {
-    if (dw.k === "f") {
-      const all = time.concat(futuro(time[n - 1], 8, st.tf)), end = all.length - 1, ia = Math.min(idxDe(dw.a.t), idxDe(dw.b.t));
-      FIBN.forEach(([r, col]) => { const v = dw.b.p - (dw.b.p - dw.a.p) * r; const sf = chart.addSeries(LW.LineSeries, { color: col, lineWidth: r === 0.618 || r === 0.5 ? 2 : 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: `${(r * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%` }, 0); sf.setData([{ time: all[ia], value: v }, { time: all[end], value: v }]); });
-      return;
-    }
+    if (dw.k === "f") return; // Fibonacci lo dibuja la capa (capa.js)
     const cd = dw.c || "#4c8dff";
     if (dw.k === "h") velasS.createPriceLine({ price: dw.p, color: cd, lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "" });
     if (dw.k === "r") { const all = time.concat(futuro(time[n - 1], 8, st.tf)); const sr2 = chart.addSeries(LW.LineSeries, { color: cd, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false }, 0); sr2.setData([{ time: all[idxDe(dw.t)], value: dw.p }, { time: all[all.length - 1], value: dw.p }]); return; }
@@ -501,7 +493,7 @@ async function dibujar() {
   $("gDX").hidden = !dibs.length; $("gDU").hidden = !dibs.length;
   dibUI();
   chart.subscribeClick((p) => {
-    if (!st.dib || st.dib === "t" || !p || !p.point || p.time == null) return;
+    if (!st.dib || st.dib === "t" || st.dib === "f" || !p || !p.point || p.time == null) return;
     let price = velasS.coordinateToPrice(p.point.y); if (price == null) return;
     const tt = fmtTime(p.time);
     if (st.iman) { const i = time.indexOf(tt); if (i >= 0) { const cands = st.tipoG === "linea" || st.tipoG === "area" ? [d.c[i]] : [d.o[i], d.h[i], d.l[i], d.c[i]]; price = cands.reduce((b2, x) => (Math.abs(x - price) < Math.abs(b2 - price) ? x : b2), cands[0]); } }
@@ -513,7 +505,7 @@ async function dibujar() {
         if (dw.k === "v") { const dx = Math.abs(idxDe(dw.t) - i0) * (chart.timeScale().options().barSpacing || 6); if (dx < md) { md = dx; mejor = j; } return; }
         if (dw.k === "t" || dw.k === "f") { let ia = idxDe(dw.a.t), ib = idxDe(dw.b.t), pa = dw.a.p, pb = dw.b.p; if (ib < ia) { [ia, ib] = [ib, ia]; [pa, pb] = [pb, pa]; }
           if (dw.k === "t" && ib > ia) yy = velasS.priceToCoordinate(pa + ((pb - pa) / (ib - ia)) * (i0 - ia));
-          if (dw.k === "f") [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].forEach((r) => { const y = velasS.priceToCoordinate(dw.b.p - (dw.b.p - dw.a.p) * r); if (y != null && Math.abs(y - y0) < md) { md = Math.abs(y - y0); mejor = j; } }); }
+          if (dw.k === "f") [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].concat(dw.e ? [1.272, 1.618] : []).forEach((r) => { const y = velasS.priceToCoordinate(r <= 1 ? dw.b.p - (dw.b.p - dw.a.p) * r : dw.b.p + (dw.b.p - dw.a.p) * (r - 1)); if (y != null && Math.abs(y - y0) < md) { md = Math.abs(y - y0); mejor = j; } }); }
         if (yy != null && Math.abs(yy - y0) < md) { md = Math.abs(yy - y0); mejor = j; }
       });
       if (mejor < 0) { $("gDrawMsg").textContent = "No hay ningún dibujo ahí. Tocá justo sobre la línea que querés borrar."; return; }
@@ -562,8 +554,8 @@ async function dibujar() {
   capa = montarCapa({
     box: $("tvChart"), chart, serie: velasS, d, n, all: time.concat(futuro(time[n - 1], 400, st.tf)),
     getDib, setDib, iman: () => st.iman, tipoG: st.tipoG, colores: COLORES_DIB, color: () => st.colDib,
-    dibujando: () => st.dib === "t",
-    terminar: (m) => { if (st.dib === "t") { st.dib = null; st.dibA = null; } dibUI(); $("gDrawMsg").textContent = m; },
+    dibujando: () => st.dib === "t" || st.dib === "f", modo: () => (st.dib === "t" || st.dib === "f" ? st.dib : null), autoFib: autoFibCapa,
+    terminar: (m) => { if (st.dib === "t" || st.dib === "f") { st.dib = null; st.dibA = null; } dibUI(); $("gDrawMsg").textContent = m; },
     mensaje: (m) => { $("gDrawMsg").textContent = m; },
     alCambiar: (a) => { $("gDX").hidden = $("gDU").hidden = !a.length; },
     vp: { on: on("vp"), ...P("vp") }, fmt: (p) => nf(p, ddCapa),
@@ -775,8 +767,8 @@ function cabecera(raw) {
 function dibUI() {
   $("gDH").setAttribute("aria-pressed", String(st.dib === "h")); $("gDT").setAttribute("aria-pressed", String(st.dib === "t")); $("gDF").setAttribute("aria-pressed", String(st.dib === "f")); ["gDR:r", "gDV:v", "gDE:e"].forEach((x) => { const [id, k] = x.split(":"); $(id).setAttribute("aria-pressed", String(st.dib === k)); }); $("gMag").setAttribute("aria-pressed", String(st.iman));
   $("gchartBox").classList.toggle("drawing", !!st.dib);
-  if (capa) { if (st.dib !== "t") capa.cancelar(); capa.refrescar(); }
-  if (st.dib) $("gDrawMsg").textContent = (st.dib === "e" ? "Borrador: tocá el dibujo que querés borrar." : st.dib === "r" ? "Tocá dónde empieza el rayo: sigue hacia la derecha." : st.dib === "v" ? "Tocá la fecha donde querés la línea vertical." : st.dib === "h" ? "Tocá el gráfico en el precio donde querés la línea horizontal." : st.dib === "f" ? (st.dibA ? "Ahora tocá el otro extremo (máximo o mínimo)." : "Tocá el primer extremo del tramo (un mínimo o un máximo).") : "Tocá el primer punto (o arrastrá): la línea se estira con vos hasta el segundo. Después podés mover las puntas o la línea entera.") + (st.iman ? " Imán activo: se pega a la vela." : "");
+  if (capa) { if (st.dib !== "t" && st.dib !== "f") capa.cancelar(); capa.refrescar(); }
+  if (st.dib) $("gDrawMsg").textContent = (st.dib === "e" ? "Borrador: tocá el dibujo que querés borrar." : st.dib === "r" ? "Tocá dónde empieza el rayo: sigue hacia la derecha." : st.dib === "v" ? "Tocá la fecha donde querés la línea vertical." : st.dib === "h" ? "Tocá el gráfico en el precio donde querés la línea horizontal." : st.dib === "f" ? "Fibonacci: arrastrá desde un mínimo hasta un máximo (o al revés), o tocá los dos extremos. Los niveles y sus precios se ven mientras estirás, y las puntas se pegan solas a la mecha de la vela." : "Tocá el primer punto (o arrastrá): la línea se estira con vos hasta el segundo. Después podés mover las puntas o la línea entera.") + (st.iman ? " Imán activo: se pega a la vela." : "");
 }
 
 // ---------- favoritos ----------

@@ -45,6 +45,43 @@ test("la línea de tendencia se estira, se ajusta y se mueve", async ({ page }) 
   expect(errores).toEqual([]);
 });
 
+test("Fibonacci: se estira con los valores escritos, se ajusta y tiene objetivos", async ({ page }) => {
+  const errores = await abrirGrafico(page);
+  await page.click("#gDF");
+  await caja(page);
+  const b = await page.locator(".gcapa").boundingBox(); // panel de precios (sin MACD ni RSI)
+  const a = { x: b.x + b.width * 0.2, y: b.y + b.height * 0.75 }, z = { x: b.x + b.width * 0.6, y: b.y + b.height * 0.25 };
+  await page.mouse.move(a.x, a.y); await page.mouse.down();
+  await page.mouse.move((a.x + z.x) / 2, (a.y + z.y) / 2, { steps: 5 });
+  await expect(page.locator(".gcapa > g:nth-of-type(3) .gcapa-ft")).toHaveCount(7); // niveles visibles mientras se estira
+  await page.mouse.move(z.x, z.y, { steps: 5 }); await page.mouse.up();
+  let d = await dibujos(page);
+  expect(d).toHaveLength(1); expect(d[0].k).toBe("f"); expect(d[0].x).toBe(true);
+  await expect(page.locator(".gcapa-ft", { hasText: /^61,8%/ })).toHaveCount(1);
+  await expect(page.locator("#gDrawMsg")).toContainText("precio de hoy");
+  // la punta b se ajusta
+  const sv = await page.locator(".gcapa").boundingBox();
+  const B = (await page.$$eval(".gcapa-hh", (c) => c.map((x) => ({ x: +x.getAttribute("cx"), y: +x.getAttribute("cy"), k: x.dataset.k })))).find((h) => h.k === "b");
+  await page.mouse.move(sv.x + B.x, sv.y + B.y); await page.mouse.down(); await page.mouse.move(sv.x + B.x + 40, sv.y + B.y + 50, { steps: 6 }); await page.mouse.up();
+  const d2 = await dibujos(page);
+  expect(d2[0].a).toEqual(d[0].a); expect(d2[0].b).not.toEqual(d[0].b);
+  // objetivos e invertir
+  await page.click('.gcapa-bar [data-a="e"]');
+  await expect(page.locator(".gcapa-ft")).toHaveCount(9);
+  await page.click('.gcapa-bar [data-a="inv"]');
+  const d3 = await dibujos(page);
+  expect(d3[0].e).toBe(true); expect(d3[0].a).toEqual(d2[0].b);
+  await page.click('.gcapa-bar [data-a="del"]');
+  expect(await dibujos(page)).toHaveLength(0);
+  expect(errores).toEqual([]);
+});
+
+test("Auto Fibonacci muestra cada nivel con su precio", async ({ page }) => {
+  await abrirGrafico(page, { "graf.fib": "1" });
+  await expect(page.locator(".gcapa-ft", { hasText: /^61,8%/ })).toHaveCount(1);
+  await expect(page.locator(".gcapa-ft", { hasText: "161,8%" })).toHaveCount(1);
+});
+
 test("las otras herramientas de dibujo siguen andando", async ({ page }) => {
   await abrirGrafico(page);
   for (const id of ["#gDH", "#gDR", "#gDV"]) {

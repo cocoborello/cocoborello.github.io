@@ -99,3 +99,20 @@ test("recorrido guiado: aparece la primera vez que entrás con tu cuenta", async
   await page.waitForTimeout(900);
   await expect(page.locator("dialog.tour")).toHaveCount(0); // no vuelve a aparecer
 });
+
+test("Argentina se actualiza en vivo (dólares, acciones, bonos y riesgo país)", async ({ page }) => {
+  const errores = await abrir(page);
+  const json = (o) => (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(o) });
+  await page.route("https://dolarapi.com/**", json([{ casa: "blue", compra: 1700, venta: 1725, fechaActualizacion: "2026-11-30T18:00:00.000Z" }]));
+  await page.route("https://data912.com/live/arg_stocks", json([{ symbol: "GGAL", c: 9999, pct_change: 7.5, v: 1000 }]));
+  await page.route("https://data912.com/live/arg_bonds", json([{ symbol: "AL30D", c: 55.5, pct_change: 1.2, v: 10 }]));
+  await page.route("https://api.argentinadatos.com/**", json({ valor: 900, fecha: "2026-11-30" }));
+  await solapa(page, "arg");
+  await expect(page.locator(".ag-vivo")).toContainText("en vivo");
+  await expect(page.locator("#ag-dolares")).toContainText("1.725");
+  await expect(page.locator(".mk", { hasText: "Riesgo país" })).toContainText("900");
+  await expect(page.locator('.ag-hm-t[data-acc="GGAL"]')).toContainText("+7,5%");
+  await page.click('[data-bt="Bonares"]');
+  await expect(page.locator("#ag-bonos")).toContainText("55,50");
+  expect(errores).toEqual([]);
+});
