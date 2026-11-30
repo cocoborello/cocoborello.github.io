@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300233";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300238";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -926,7 +926,26 @@ function sellFIFO(t, f, qty, p) {
   return null;
 }
 
+// lo que está guardado en la cuenta, activo por activo (para comparar con el broker)
+function renderRevision() {
+  const box = $("revTbl"); if (!box) return;
+  let R = {}; try { R = JSON.parse(LS.get("cc.ratios." + ((window.__auth && window.__auth.uid) || "anon")) || "{}"); } catch (e) { R = {}; }
+  const g = {};
+  MIA.forEach((m) => { const x = g[m.t] || (g[m.t] = { q: 0, n: 0, f0: m.f, sinQ: 0, ce: 0 }); x.n++; if (m.f < x.f0) x.f0 = m.f; if (m.fv) { x.ce++; return; } if (m.q > 0) x.q += m.q; else x.sinQ++; });
+  const L = Object.entries(g).sort((a, b) => b[1].q - a[1].q);
+  $("revN").textContent = `${MIA.length} ${MIA.length === 1 ? "operación" : "operaciones"} · ${L.filter(([, x]) => x.q > 0 || x.sinQ).length} activos abiertos`;
+  const nq2 = (x) => x.toLocaleString("es-AR", { maximumFractionDigits: 4 });
+  box.innerHTML = L.length ? `<table class="mtab"><thead><tr><th>Activo</th><th class="n">Acciones EE. UU.</th><th class="n">CEDEAR</th><th class="n">Desde</th></tr></thead><tbody>${L.map(([t, x]) => `<tr><td><b>${esc(t)}</b>${x.ce ? `<span class="h">${x.ce} ${x.ce === 1 ? "venta" : "ventas"} cerradas</span>` : ""}</td><td class="n">${x.q > 0 ? nq2(x.q) : x.sinQ ? "sin cantidad" : "vendido"}</td><td class="n">${x.q > 0 && R[t] ? nq2(Math.round(x.q * R[t])) + `<span class="h">ratio ${R[t]}:1</span>` : "—"}</td><td class="n">${fds(x.f0)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No tenés nada cargado.</div>`;
+  const b = $("revBorrar"); b.disabled = !MIA.length;
+  b.onclick = () => {
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "¿Seguro? Se borra todo. Tocá de nuevo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Borrar toda mi cartera"; }, 5000); return; }
+    b.dataset.armed = ""; b.textContent = "Borrar toda mi cartera";
+    window.__mia.apply([], true); window.__mia.applyDiv([], true);
+    $("revMsg").textContent = "Listo, tu cartera quedó vacía. Ahora importá el historial completo de tu broker con \"Reemplazar\".";
+  };
+}
 function renderMia() {
+  renderRevision();
   const S = allSeries(), hoy = hoyMia(), ents = MIA.map((m) => ({ ...m, n: nombre(m.t) })), A = analyze(ents, S, hoy);
   LAST.mia = A;
   const nT = new Set(A.ab.map((x) => x.e.t)).size;
@@ -942,7 +961,7 @@ function renderMia() {
     label: "Mi cartera", money: true, extra: vsNode, extraIn: "ana", broker: DIVM,
     aporte: DIVON && A.ok ? A.m.total - analyze(ents, S, hoy, false).m.total : null,
     alertsHTML: (A2) => alertsCard(priceAlerts(A2, S).concat(alertasPropias(allSeries(), window.__auth && window.__auth.uid))),
-    more: { label: "Cargar", ids: ["addCard", "impSec", "bkCard"] }, defSub: () => (MIA.length ? "res" : "more"),
+    more: { label: "Cargar", ids: ["addCard", "impSec", "revCard", "bkCard"] }, defSub: () => (MIA.length ? "res" : "more"),
     emptyMsg: "Agregá tu primera compra abajo y acá ves tu curva contra el S&P 500.", emptyPos: "Todavía no agregaste compras.",
     groupActions: (g) => { const t = esc(g.t); return `<details class="sellbox"><summary>Vender o borrar</summary><div class="pacts"><label>Fecha de venta<input type="date" data-gf="${t}" max="${td}" value="${td}"></label>${g.qty != null ? `<label>Acciones (de ${nq(g.qty)})<input inputmode="decimal" data-gq="${t}" placeholder="todas"></label>` : ""}<label>Precio US$<input inputmode="decimal" data-gp="${t}" placeholder="cierre del día"></label><button class="btn primary sm" data-gsell="${t}" type="button">Vender</button><button class="btn link" data-gdel="${t}" type="button">Borrar posición</button></div></details>`; },
     lotActions: (x) => `<button class="btn link" data-del="${esc(x.e.id)}" type="button">Borrar</button>`,

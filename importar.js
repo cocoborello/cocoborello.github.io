@@ -456,8 +456,8 @@ $("impAdd").onclick = () => {
   const antes = new Set(M().list().map((e) => e.id));
   const nuevas = MERGED.entries.filter((e) => !antes.has(e.id)).length;
   const nd = M().applyDiv(DIVRES, false);
-  M().apply(MERGED.entries, true);
   guardarRatios();
+  M().apply(MERGED.entries, true);
   if (PEND.length) M().pedir(PEND);
   $("impDone").textContent = `Listo: tu cartera quedó con ${MERGED.entries.length} ${MERGED.entries.length === 1 ? "posición" : "posiciones"} (${nuevas} ${nuevas === 1 ? "nueva o actualizada" : "nuevas o actualizadas"}, sin duplicados)${nd ? ` y sumé ${nd} cobro(s) de dividendos` : ""}.`;
   done();
@@ -466,9 +466,9 @@ $("impRep").onclick = () => {
   const b = $("impRep");
   if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "¿Seguro? Borra lo que tenías. Tocá de nuevo"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Reemplazar mi cartera"; }, 5000); return; }
   b.dataset.armed = ""; b.textContent = "Reemplazar mi cartera";
+  guardarRatios();
   M().apply(RESULT, true);
   M().applyDiv(DIVRES, true);
-  guardarRatios();
   if (PEND.length) M().pedir(PEND);
   $("impDone").textContent = `Listo: tu cartera ahora tiene ${RESULT.length} ${RESULT.length === 1 ? "operación" : "operaciones"} del archivo.`;
   done();

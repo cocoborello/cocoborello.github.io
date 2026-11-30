@@ -81,6 +81,8 @@
       const sw = document.getElementById("prefOcultar"); sw.checked = P.ocultar;
       const n = document.getElementById("prefMep");
       n.textContent = P.mep ? `Dólar MEP $ ${fx(P.mep, 2)}${P.ccl ? ` · CCL $ ${fx(P.ccl, 2)}` : ""} (${P.mepF.split("-").reverse().join("/")}). Los rendimientos (%) se calculan siempre en dólares contra el S&P 500.` : "Cargando el dólar…";
+      const ver = document.getElementById("prefVer"), sc = document.querySelector('script[src*="app.js?v="]');
+      if (ver && sc) { const v = (sc.getAttribute("src").split("v=")[1] || ""); ver.textContent = v.length >= 12 ? `Versión de la app: ${v.slice(6, 8)}/${v.slice(4, 6)} ${v.slice(8, 10)}:${v.slice(10, 12)}` : ""; }
       const eye = document.getElementById("eyeBtn");
       if (eye) { eye.setAttribute("aria-pressed", String(P.ocultar)); eye.title = eye.ariaLabel = P.ocultar ? "Mostrar saldos" : "Ocultar saldos"; eye.classList.toggle("on", P.ocultar); }
       btn.querySelector(".pref-mon").textContent = P.mon === "ars" ? "$" : "US$";
