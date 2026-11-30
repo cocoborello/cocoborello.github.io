@@ -1,0 +1,37 @@
+# Arma el Short "Resumen de la semana" con los datos de la app (carpeta video/, hecho con Remotion).
+# Corre los sábados a la mañana (hora argentina) y también a mano desde Actions → "Video semanal" → Run workflow.
+# El MP4 queda para descargar en la ejecución (sección "Artifacts"), durante 14 días. No se sube a ningún lado.
+name: Video semanal
+
+on:
+  schedule:
+    - cron: "17 13 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+      - name: Fuentes
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-inter
+      - name: Instalar
+        working-directory: video
+        run: npm ci --no-audit --no-fund
+      - name: Renderizar
+        working-directory: video
+        run: npm run render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resumen-semanal
+          path: video/out/resumen-semanal.mp4
+          retention-days: 14
