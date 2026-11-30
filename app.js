@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300247";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300257";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -773,7 +773,7 @@ function cargarExtra(ts) {
     })).then(() => true);
   });
 }
-// ---------- tu plata real (como Rendi o tu broker) ----------
+// ---------- tu plata real (como la muestra tu broker) ----------
 // Cada compra y venta se convierte con el dólar de ese día; el valor de hoy, con el de hoy.
 // K(d): cuántas unidades de la moneda elegida vale 1 dólar "de EE. UU." el día d
 //   dólar CCL → 1 · dólar MEP → CCL/MEP (lo que hace el broker: pesos ÷ MEP) · pesos → CCL
