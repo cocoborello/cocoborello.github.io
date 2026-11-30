@@ -18,17 +18,20 @@ for (const tema of ["dark", "light"]) {
   });
 }
 
-test("sin conexión muestra los últimos datos guardados", async ({ page, context }, info) => {
-  test.skip(info.project.name !== "compu", "una vez alcanza");
-  await abrir(page);
-  await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15_000 }).catch(() => {});
-  await page.reload(); await page.waitForTimeout(2000);
-  await solapa(page, "news"); await page.waitForTimeout(800);
-  const antes = await page.locator("#p-news a").count();
-  await context.setOffline(true);
-  await page.reload(); await page.waitForTimeout(2500);
-  await expect(page.locator("#offBar")).toContainText("Sin conexión");
-  await solapa(page, "news");
-  expect(await page.locator("#p-news a").count()).toBe(antes);
-  await context.setOffline(false);
+test.describe("sin conexión", () => {
+  test.use({ serviceWorkers: "allow" }); // esta prueba necesita el service worker
+  test("sin conexión muestra los últimos datos guardados", async ({ page, context }, info) => {
+    test.skip(info.project.name !== "compu", "una vez alcanza");
+    await abrir(page);
+    await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15_000 }).catch(() => {});
+    await page.reload(); await page.waitForTimeout(2000);
+    await solapa(page, "news"); await page.waitForTimeout(800);
+    const antes = await page.locator("#p-news a").count();
+    await context.setOffline(true);
+    await page.reload(); await page.waitForTimeout(2500);
+    await expect(page.locator("#offBar")).toContainText("Sin conexión");
+    await solapa(page, "news");
+    expect(await page.locator("#p-news a").count()).toBe(antes);
+    await context.setOffline(false);
+  });
 });

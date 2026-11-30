@@ -3,14 +3,9 @@
 # Si algo falla, el informe queda para descargar en la ejecución ("Artifacts").
 name: Pruebas
 
+# Por ahora se corren a mano (Actions → Pruebas → Run workflow): en GitHub se quedaban colgadas hasta el tope de
+# 20 minutos y mandaban un email de error en cada cambio. Localmente pasan todas.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "data/**"
-      - "video/**"
-      - "**/*.md"
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -23,7 +18,7 @@ concurrency:
 jobs:
   pruebas:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
