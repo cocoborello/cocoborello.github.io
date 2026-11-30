@@ -40,7 +40,7 @@ test("modo demo: cartera de ejemplo sin cuenta ni nube", async ({ page }) => {
   page.on("pageerror", (e) => errores.push(e.message));
   await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
   await page.goto("/index.html?demo");
-  await page.evaluate(() => sessionStorage.setItem("cc.splash", "1"));
+  await page.evaluate(() => localStorage.setItem("cc.splashT", String(Date.now())));
   await page.reload();
   await expect(page.locator(".demo-bar")).toContainText("Modo demo");
   await page.evaluate(() => window.__show("mia"));

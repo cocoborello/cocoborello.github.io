@@ -62,7 +62,15 @@ test.describe("animación de apertura", () => {
     await expect(page.locator("#splash")).toBeVisible();
     await expect(page.locator("#splash")).toHaveCount(0, { timeout: 4000 });
     await page.reload();
-    await expect(page.locator("#splash")).toHaveCount(0);
+    await expect(page.locator("#splash")).toHaveCount(0); // dentro de los 10 minutos no se repite
+    // pasados 10 minutos vuelve a aparecer, y al tocarla vibra y entra enseguida
+    await page.evaluate(() => { localStorage.setItem("cc.splashT", String(Date.now() - 11 * 60e3)); window.__vibs = []; });
+    await page.addInitScript(() => { navigator.vibrate = (p) => { (window.__vibs = window.__vibs || []).push(p); return true; }; });
+    await page.reload();
+    await expect(page.locator("#splash")).toBeVisible();
+    await page.locator("#splash").click();
+    await expect(page.locator("#splash")).toHaveCount(0, { timeout: 2000 });
+    expect(await page.evaluate(() => window.__vibs.length)).toBeGreaterThan(0);
   });
 });
 

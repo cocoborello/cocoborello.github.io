@@ -10,7 +10,7 @@ async function abrir(page, { ls = {}, hash = "" } = {}) {
   page.on("pageerror", (e) => errores.push(e.message));
   await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
   await page.goto("/index.html" + hash);
-  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); sessionStorage.setItem("cc.splash", "1"); }, ls); // la apertura tiene su propia prueba
+  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); localStorage.setItem("cc.splashT", String(Date.now())); }, ls); // la apertura tiene su propia prueba
   await page.reload();
   await page.waitForFunction(() => window.__mia && window.PREF);
   return errores;

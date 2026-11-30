@@ -79,11 +79,15 @@
 // Vibración (háptica) en el celular. Android solo deja vibrar después de que la persona toca la pantalla,
 // y el iPhone no lo permite desde una web: ahí simplemente no pasa nada.
 (function () {
-  const vib = (p) => { try { if (navigator.vibrate && !matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate(p); } catch (e) { /* no soportado */ } };
+  // (no depende de "reducir movimiento": una vibración no es una animación)
+  const vib = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* no soportado */ } };
   window.__vib = vib;
-  // pulso de bienvenida en el primer toque de la sesión
-  let primero = true; try { primero = !sessionStorage.getItem("cc.vib"); } catch (e) { /* sin almacenamiento */ }
-  if (primero) document.addEventListener("pointerdown", function bienvenida() { document.removeEventListener("pointerdown", bienvenida, true); try { sessionStorage.setItem("cc.vib", "1"); } catch (e) { /* nada */ } vib([30, 70, 30, 70, 70]); }, true); // "pisotones" del toro
+  // pulso de bienvenida con el primer toque cada vez que se abre la app (si se tocó la apertura, ya vibró ahí)
+  document.addEventListener("pointerdown", function bienvenida(e) {
+    document.removeEventListener("pointerdown", bienvenida, true);
+    if (e.target && e.target.closest && e.target.closest("#splash")) return;
+    vib([30, 70, 30, 70, 70]);
+  }, true);
   // toque cortito al cambiar de solapa o usar un acceso rápido
   document.addEventListener("click", (e) => { if (e.target.closest(".bnav button, .tab, .ini-acc button, [data-fav], #segAdd button, .subnav button")) vib(8); }, true);
 })();

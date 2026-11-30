@@ -1166,3 +1166,10 @@ div.mk { cursor: default; }
 /* ---------- modo demo (?demo) ---------- */
 .demo-bar { position: fixed; z-index: 80; left: 50%; transform: translateX(-50%); top: 8px; padding: 6px 14px; border-radius: 999px; background: #f2b13a; color: #1b1300; font: 700 13px var(--f); box-shadow: 0 6px 20px rgba(0,0,0,.3); white-space: nowrap; }
 .demo-bar a { color: inherit; margin-left: 8px; }
+
+/* apertura: aviso "Tocá para entrar" y pisotón al tocar */
+.sp-toca { position: relative; margin-top: 18px; font: 600 13px var(--f); color: #7cc4f5; opacity: 0; animation: spUp .4s 1.6s ease-out forwards, spTitila 1.4s 2s ease-in-out infinite; }
+@keyframes spTitila { 50% { opacity: .45; } }
+.splash.sp-pisa .sp-logo { animation: spStomp .3s ease-out, spStomp .3s .16s ease-out !important; }
+.splash.sp-pisa { animation: spShake .35s ease-out !important; }
+@media (prefers-reduced-motion: reduce) { .sp-toca { animation: spUp .4s 1s ease-out forwards; } }
