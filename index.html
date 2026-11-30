@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202611300004">
-<script src="prefs.js?v=202611300004"></script>
+<link rel="stylesheet" href="estilos.css?v=202611300010">
+<script src="prefs.js?v=202611300010"></script>
 </head>
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -223,6 +223,16 @@
           <div class="row-btns"><button class="btn primary" id="impAdd" type="button" disabled>Agregar a mi cartera</button><button class="btn ghost" id="impRep" type="button" disabled>Reemplazar mi cartera</button><button class="btn link" id="impCancel" type="button">Cancelar</button></div>
           <div class="msg" id="impDone" aria-live="polite"></div>
         </div>
+        <details class="fold imp-tips"><summary><span>Cómo mantener tu cartera al día sin errores</span></summary>
+          <ul class="tips">
+            <li><b>La primera vez:</b> exportá <b>todo tu historial</b> desde que empezaste a operar y usá <b>Reemplazar mi cartera</b>.</li>
+            <li><b>Cada vez que compres o vendas:</b> exportá desde la última vez (o los últimos meses) y usá <b>Agregar a mi cartera</b>. Lo que ya estaba no se duplica, aunque las fechas se pisen, y las ventas nuevas cierran tus compras anteriores.</li>
+            <li><b>No hace falta borrar el archivo anterior.</b> Solo usá Reemplazar si algo quedó raro: en ese caso, exportá el historial completo y reemplazá.</li>
+            <li><b>Revisá el ratio</b> de cada CEDEAR en la vista previa ("1 VN = 50 CEDEAR" en tu broker). Si no coincide, corregilo ahí.</li>
+            <li><b>Si un activo es nuevo</b> y la app todavía no lo tiene, se pide solo y sus precios llegan esa noche: al día siguiente importá el mismo archivo con Agregar.</li>
+            <li>Las compras que cargues a mano se mantienen al importar con Agregar.</li>
+          </ul>
+        </details>
       </section>
 
       <details class="card fold" id="bkCard">
@@ -389,12 +399,12 @@
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202611300004"></script>
-<script type="module" src="auth.js?v=202611300004"></script>
-<script type="module" src="importar.js?v=202611300004"></script>
-<script type="module" src="soporte.js?v=202611300004"></script>
-<script type="module" src="asistente.js?v=202611300004"></script>
-<script type="module" src="graficos.js?v=202611300004"></script>
+<script type="module" src="app.js?v=202611300010"></script>
+<script type="module" src="auth.js?v=202611300010"></script>
+<script type="module" src="importar.js?v=202611300010"></script>
+<script type="module" src="soporte.js?v=202611300010"></script>
+<script type="module" src="asistente.js?v=202611300010"></script>
+<script type="module" src="graficos.js?v=202611300010"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

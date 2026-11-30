@@ -164,10 +164,18 @@ const loadMEP = () => MEPp || (MEPp = (async () => {
   }
   return null;
 })());
+let CCLp = null;
+const loadCCL = () => CCLp || (CCLp = (async () => {
+  for (const u of ["https://api.argentinadatos.com/v1/cotizaciones/dolares/contadoconliqui", "data/ccl.json"]) {
+    try { const r = await fetch(u, { cache: "no-store" }); if (r.ok) { const s = (await r.json()).filter((x) => x && x.fecha && x.venta > 0).map((x) => [String(x.fecha).slice(0, 10), +x.venta]).sort((a, b) => (a[0] < b[0] ? -1 : 1)); if (s.length > 50) return s; } } catch (e) { /* siguiente */ }
+  }
+  return null;
+})());
 const atSeries = (s, d) => { if (!s || !s.length || s[0][0] > d) return null; let lo = 0, hi = s.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m][0] <= d) lo = m; else hi = m - 1; } return s[lo][1]; };
 
 // ---------- estado del importador ----------
-let ROWS = null, DET = null, RESULT = null, MEP = null, DIVRES = [];
+let RINFO_G = {};
+let ROWS = null, DET = null, RESULT = null, MERGED = null, MEP = null, CCL = null, DIVRES = [], RATIO_OVR = {}, PEND = [];
 
 const drop = $("drop");
 ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
@@ -180,7 +188,7 @@ async function handle(file) {
   $("impDone").textContent = "";
   if (!M() || !M().logged()) { $("impMsg").textContent = "Entrá con tu cuenta para importar."; return; }
   if (file.size > 15e6) { $("impMsg").textContent = "El archivo es muy grande (más de 15 MB)."; return; }
-  $("impName").textContent = file.name;
+  $("impName").textContent = file.name; RATIO_OVR = {};
   $("impMsg").textContent = "Leyendo el archivo…";
   try { ROWS = await readFile(file); }
   catch (e) { $("impMsg").textContent = "No se pudo leer el archivo: " + (e.message || e) + ". Probá exportarlo como CSV."; return; }
@@ -217,7 +225,7 @@ async function run() {
   const style = numStyle(data, [mp.cant, mp.precio, mp.importe]);
 
   // 1) interpretar filas
-  const ops = [], divRows = [], skip = { otros: 0, sinPrecio: new Map(), fecha: 0, datos: 0 };
+  const ops = [], divRows = [], skip = { otros: 0, sinPrecio: new Map(), pend: new Set(), fecha: 0, datos: 0 };
   for (const r of data) {
     const tipoTxt = norm(mp.tipo != null ? r[mp.tipo] : r.join(" "));
     if (/\bfondos?\b|money market|\bfci\b|rescate a |suscripcion desde/.test(norm(r.join(" ")))) { skip.otros++; continue; }
@@ -240,7 +248,7 @@ async function run() {
     if (/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
     const tk = pickTicker(r[mp.ticker], S);
     if (!tk) { skip.datos++; continue; }
-    if (!S[tk.t]) { skip.sinPrecio.set(tk.raw, (skip.sinPrecio.get(tk.raw) || 0) + 1); continue; }
+    if (!S[tk.t]) { skip.sinPrecio.set(tk.t, (skip.sinPrecio.get(tk.t) || 0) + 1); if (/^[A-Z]{1,5}(\.[A-Z])?$/.test(tk.t) && !/bono|obligac|letra|caucion|\bon\b|fci|fondo/.test(norm(r.join(" ")))) skip.pend.add(tk.t); continue; }
     const f = toDate(r[mp.fecha]);
     if (!f || f > hoy) { skip.fecha++; continue; }
     const q = Math.abs(toNum(r[mp.cant], style));
@@ -273,6 +281,8 @@ async function run() {
   ops.forEach((o) => { if (!o.cur) { const u = at(o.t, o.f); o.cur = u && o.price / u > 2.5 ? "ARS" : "USD"; } });
   const needMEP = ops.some((o) => o.cur === "ARS") || divRows.some((d) => d.cur === "ARS");
   if (needMEP && MEP == null) { $("impMepMsg").textContent = "Buscando el dólar MEP de cada día…"; MEP = (await loadMEP()) || false; }
+  if (needMEP && CCL == null) CCL = (await loadCCL()) || false;
+  const ccl = (d) => (CCL ? atSeries(CCL, d) : null);
   const mep = (d) => (MEP ? atSeries(MEP, d) : null);
   $("impMepMsg").textContent = needMEP && !MEP ? "No pude bajar el dólar MEP histórico: los CEDEARs en pesos se pasan con el precio en EE. UU. y cada compra pesa lo mismo." : "";
 
@@ -285,7 +295,7 @@ async function run() {
   //    El ratio se calcula una vez por activo (mediana de todas sus operaciones) para que compras y ventas sean coherentes.
   const nice = (r) => { if (!(r > 0)) return null; const sn = snap(r); if (sn) return sn; const p = Math.pow(10, Math.floor(Math.log10(r)) - 1); return Math.round(r / p) * p; };
   const rT = {};
-  ops.forEach((o) => { if (o.ratio != null) return; const u = at(o.t, o.f); if (!u) return; const m = o.cur === "USD" ? 1 : mep(o.f) * CCL_MEP; if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
+  ops.forEach((o) => { if (o.ratio != null) return; const u = at(o.t, o.f); if (!u) return; const m = o.cur === "USD" ? 1 : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null); if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
   const ratioT = {};
   for (const t in rT) {
     const a = rT[t].sort((x, y) => x - y), med = a[a.length >> 1];
@@ -293,7 +303,13 @@ async function run() {
     // si el activo tiene un ratio conocido y la medición es compatible, se usa ese
     ratioT[t] = CEDEAR[t] && Math.abs(Math.log(med / CEDEAR[t])) < 0.15 ? CEDEAR[t] : nice(med);
   }
-  ops.forEach((o) => { if (o.ratio == null && ratioT[o.t]) o.ratio = ratioT[o.t]; });
+  // ratios aprendidos en importaciones anteriores: se reusan para que todos los archivos usen el mismo
+  const APR = ratiosGuardados();
+  for (const t in ratioT) if (APR[t] && !(CEDEAR[t] === ratioT[t]) && Math.abs(Math.log(ratioT[t] / APR[t])) < 0.15) { ratioT[t] = APR[t]; }
+  for (const t in RATIO_OVR) ratioT[t] = RATIO_OVR[t];
+  ops.forEach((o) => { if (RATIO_OVR[o.t]) o.ratio = RATIO_OVR[o.t]; else if (o.ratio == null && ratioT[o.t]) o.ratio = ratioT[o.t]; });
+  const RINFO = (RINFO_G = {}); // para mostrar y corregir en la vista previa
+  ops.forEach((o) => { if (o.cur === "ARS" || (o.ratio && o.ratio !== 1)) RINFO[o.t] = { r: o.ratio, med: rT[o.t] ? rT[o.t].sort((x, y) => x - y)[rT[o.t].length >> 1] : null, ovr: !!RATIO_OVR[o.t], conocido: CEDEAR[o.t] === o.ratio, apr: !RATIO_OVR[o.t] && APR[o.t] === o.ratio && CEDEAR[o.t] !== o.ratio }; });
   let fallback = 0;
   for (const o of ops) {
     const u = at(o.t, o.f);
@@ -308,27 +324,21 @@ async function run() {
     o.qU = o.ratio ? o.q / o.ratio : null; // acciones de EE. UU. equivalentes
   }
 
-  // 4) armar lotes (FIFO): las ventas cierran las compras más viejas
-  ops.sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.side === "C" ? -1 : 1));
-  const lots = {}, out = []; let sinCompra = 0, viejas = 0;
+  // 4) operaciones normalizadas en acciones de EE. UU. y US$ (compras: precio de compra; ventas: precio de venta)
+  const nuevas = [];
+  let viejas = 0;
   for (const o of ops) {
-    lots[o.t] = lots[o.t] || [];
-    if (o.side === "C") { lots[o.t].push({ ...o, rest: o.q }); continue; }
-    let left = o.q;
-    while (left > 1e-9 && lots[o.t].length) {
-      const L = lots[o.t][0], take = Math.min(left, L.rest);
-      if (!L.ghost) {
-        const pv = mode === "mep" && o.usd ? o.usd : at(o.t, o.f);
-        if (L.us && L.f >= start && pv) out.push(entry(L, take, { fv: o.f, pv }));
-      }
-      L.rest -= take; left -= take;
-      if (L.rest <= 1e-9) lots[o.t].shift();
-    }
-    if (left > 1e-9) sinCompra++;
+    const px = o.side === "C" ? o.usd : (mode === "mep" && o.usd ? o.usd : at(o.t, o.f));
+    if (!px || !o.us) { if (o.side === "C" && o.f < start) viejas++; continue; }
+    if (o.side === "C" && o.f < start) { viejas++; continue; }
+    nuevas.push({ side: o.side, t: o.t, f: o.f, q: o.qU, px, sinQ: o.qU == null });
   }
-  for (const t in lots) for (const L of lots[t]) { if (L.f < start || !L.us) { viejas++; continue; } out.push(entry(L, L.rest)); }
-
+  // reemplazar: solo el archivo · agregar: lo que ya tenés + el archivo, sin duplicar
+  const R1 = fifo(nuevas), R2 = fifo(combinar(M().list(), nuevas));
+  const out = R1.entries, sinCompra = R1.sinCompra;
+  MERGED = R2;
   RESULT = out.filter((e) => e.px > 0);
+  PEND = [...skip.pend];
   const ab = RESULT.filter((e) => e.pv == null).length, ce = RESULT.length - ab;
   const nC = ops.filter((o) => o.side === "C").length, nV = ops.length - nC;
   const nAct = new Set(RESULT.filter((e) => e.pv == null).map((e) => e.t)).size;
@@ -337,10 +347,68 @@ async function run() {
   if (DIVRES.length) txt += ` También encontré <b>${DIVRES.length} ${DIVRES.length === 1 ? "cobro de dividendos" : "cobros de dividendos"}</b> por <b>US$ ${DIVRES.reduce((s2, d) => s2 + d.usd, 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>.`;
   if (divSinMep) txt += ` ${divSinMep} dividendo(s) en pesos no se pudieron pasar a dólares (falta el MEP de ese día).`;
   const ya = new Set(M().list().map((e) => e.t));
-  if (RESULT.some((e) => ya.has(e.t))) txt += " <b>Ya tenés cargados algunos de estos activos:</b> si es el mismo archivo (o uno más nuevo del mismo broker), usá <b>Reemplazar mi cartera</b> para no duplicar.";
-  if (sinCompra) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan.`;
+  const abM = MERGED.entries.filter((e) => e.pv == null), actM = new Set(abM.map((e) => e.t)).size;
+  if (M().list().length) txt += `<div class="imp-merge"><b>Si tocás "Agregar a mi cartera"</b>, se combina con lo que ya tenés (${M().list().length} ${M().list().length === 1 ? "operación" : "operaciones"}): las operaciones repetidas no se duplican y las ventas nuevas cierran tus compras anteriores. Quedarías con <b>${actM} ${actM === 1 ? "activo" : "activos"}</b> en cartera${MERGED.sinCompra ? ` (${MERGED.sinCompra} venta(s) sin su compra ni en el archivo ni en tu cartera)` : ""}. <b>"Reemplazar"</b> borra lo anterior y deja solo lo del archivo.</div>`;
+  if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior, importá primero ese y después este con "Agregar".`;
+  if (PEND.length) txt += `<div class="imp-pend"><b>${PEND.join(", ")}</b> todavía no ${PEND.length === 1 ? "tiene" : "tienen"} precios en la app. Ya lo pedimos: GitHub los suma esta noche (después de las 19 h). Mañana volvé a importar este mismo archivo con <b>"Agregar"</b> y se suma solo, sin duplicar lo demás.</div>`;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
   show(RESULT, txt + skipText(skip, start));
+}
+
+// ratios de CEDEAR que ya usó este usuario (se guardan en el dispositivo al confirmar una importación)
+const RKEY = () => "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");
+function ratiosGuardados() { try { return JSON.parse(localStorage.getItem(RKEY()) || "{}"); } catch (e) { return {}; } }
+function guardarRatios() { try { const R = ratiosGuardados(); for (const t in RINFO_G) if (RINFO_G[t].r) R[t] = RINFO_G[t].r; localStorage.setItem(RKEY(), JSON.stringify(R)); } catch (e) { /* sin almacenamiento */ } }
+
+// Ventas contra compras más viejas (FIFO), en acciones de EE. UU. Devuelve las posiciones como se guardan en la cartera.
+const EPS = 1e-4; // restos de redondeo (menos de una diezmilésima de acción) no son posiciones
+function fifo(ops) {
+  const L = [...ops].sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.side === "C" ? -1 : 1));
+  const lots = {}, entries = [], sueltas = [];
+  let sinCompra = 0;
+  for (const o of L) {
+    if (o.sinQ) { if (o.side === "C") sueltas.push({ t: o.t, f: o.f, px: o.px }); continue; } // sin cantidad: queda como compra suelta
+    lots[o.t] = lots[o.t] || [];
+    if (o.side === "C") { lots[o.t].push({ ...o, rest: o.q }); continue; }
+    let left = o.q;
+    while (left > EPS && lots[o.t].length) {
+      const B = lots[o.t][0], take = Math.min(left, B.rest);
+      entries.push({ t: o.t, f: B.f, px: B.px, q: take, fv: o.f, pv: o.px });
+      B.rest -= take; left -= take;
+      if (B.rest <= EPS) lots[o.t].shift();
+    }
+    if (left > Math.max(1e-6, o.q * 0.005)) sinCompra++;
+  }
+  for (const t in lots) for (const B of lots[t]) if (B.rest > EPS) entries.push({ t, f: B.f, px: B.px, q: B.rest });
+  const fin = entries.filter((e) => !(e.q < EPS)).concat(sueltas).map((e) => { const x = { t: e.t, f: e.f, px: round(e.px, 4) }; if (e.q != null) x.q = round(e.q, 6); if (e.fv) { x.fv = e.fv; x.pv = round(e.pv, 4); } x.id = idDe(x); return x; });
+  // ids únicos aunque coincidan dos posiciones idénticas
+  const vistos = new Map(); fin.forEach((x) => { const n = vistos.get(x.id) || 0; vistos.set(x.id, n + 1); if (n) x.id += "-" + n; });
+  return { entries: fin, sinCompra };
+}
+// id estable: la misma posición conserva su id entre importaciones (no se reescribe en la nube)
+function idDe(e) {
+  const k = `${e.t}|${e.f}|${e.q ?? ""}|${e.px}|${e.fv || ""}|${e.pv ?? ""}`;
+  let h = 5381; for (let i = 0; i < k.length; i++) h = ((h << 5) + h + k.charCodeAt(i)) >>> 0;
+  return `${e.t.replace(/[^A-Z0-9]/g, "")}-${e.f}-${h.toString(36)}`;
+}
+// Combina tu cartera actual con las operaciones del archivo.
+// Por cada activo, día y tipo (compra o venta) se queda con el total mayor: si el archivo repite operaciones que ya estaban
+// (archivos que se pisan en fechas o el mismo archivo dos veces) no se duplican, y las ventas nuevas cierran compras viejas.
+function combinar(actual, nuevas) {
+  const ops = [];
+  actual.forEach((e) => {
+    if (!(e.q > 0)) { ops.push({ side: "C", t: e.t, f: e.f, q: null, px: e.px, sinQ: true }); return; }
+    ops.push({ side: "C", t: e.t, f: e.f, q: e.q, px: e.px });
+    if (e.fv) ops.push({ side: "V", t: e.t, f: e.fv, q: e.q, px: e.pv });
+  });
+  const agr = (L) => { const m = new Map(); L.forEach((o) => { if (o.sinQ) return; const k = `${o.side}|${o.t}|${o.f}`; const x = m.get(k) || { side: o.side, t: o.t, f: o.f, q: 0, v: 0 }; x.q += o.q; x.v += o.q * o.px; m.set(k, x); }); return m; };
+  const A = agr(ops), N = agr(nuevas), out = [];
+  const keys = new Set([...A.keys(), ...N.keys()]);
+  keys.forEach((k) => { const a = A.get(k), n = N.get(k), x = !a ? n : !n ? a : n.q > a.q * 1.005 ? n : a; out.push({ side: x.side, t: x.t, f: x.f, q: x.q, px: x.v / x.q }); });
+  // compras sin cantidad (cargadas a mano): se conservan si el archivo no trae ese mismo activo y día
+  ops.filter((o) => o.sinQ && !N.has(`C|${o.t}|${o.f}`)).forEach((o) => out.push(o));
+  nuevas.filter((o) => o.sinQ).forEach((o) => out.push(o));
+  return out;
 }
 
 function entry(L, qty, close) {
@@ -353,7 +421,8 @@ const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
 function skipText(s, start) {
   const parts = [];
-  if (s.sinPrecio.size) { const l = [...s.sinPrecio.keys()].slice(0, 12).join(", "); parts.push(`sin precios en la app: ${l}${s.sinPrecio.size > 12 ? "…" : ""} (bonos, FCI u otros activos; si es una acción, pedile a Coco que la sume)`); }
+  const sp = [...s.sinPrecio.keys()].filter((t) => !s.pend.has(t));
+  if (sp.length) { const l = sp.slice(0, 12).join(", "); parts.push(`sin precios en la app: ${l}${sp.length > 12 ? "…" : ""} (bonos, fondos u otros activos que no son acciones)`); }
   if (s.otros) parts.push(`${s.otros} movimientos que no son compras o ventas (depósitos, dividendos, cauciones…)`);
   if (s.fecha) parts.push(`${s.fecha} filas sin fecha válida`);
   if (s.datos) parts.push(`${s.datos} filas sin especie, cantidad o precio`);
@@ -371,20 +440,22 @@ function show(list, html) {
   list.forEach((e) => { if (!g.has(e.t)) g.set(e.t, { t: e.t, n: 0, qa: 0, ca: 0, na: 0, nc: 0, qok: true }); const o = g.get(e.t); o.n++;
     if (e.pv == null) { o.na++; if (e.q) { o.qa += e.q; o.ca += e.q * e.px; } else { o.qok = false; o.ca += e.px; } } else o.nc++; });
   const rows = [...g.values()].sort((a, b) => b.na - a.na || (a.t < b.t ? -1 : 1));
-  $("impPrev").innerHTML = `<table><thead><tr><th>Ticker</th><th>Acciones abiertas</th><th>Costo prom. US$</th><th>Compras</th><th>Vendidas</th></tr></thead><tbody>${rows.map((o) =>
-    `<tr><td><b>${esc(o.t)}</b></td><td>${o.na ? (o.qok ? nf(o.qa) : `${o.na} compra(s)`) : "—"}</td><td>${o.na ? p2(o.qok && o.qa ? o.ca / o.qa : o.ca / o.na) : "—"}</td><td>${o.na}</td><td>${o.nc || "—"}</td></tr>`).join("")}</tbody></table>`;
+  const hayR = Object.keys(RINFO_G).length;
+  $("impPrev").innerHTML = `<table><thead><tr><th>Ticker</th>${hayR ? "<th>Ratio CEDEAR</th>" : ""}<th>Acciones abiertas</th><th>Costo prom. US$</th><th>Compras</th><th>Vendidas</th></tr></thead><tbody>${rows.map((o) => { const R = RINFO_G[o.t];
+    return `<tr><td><b>${esc(o.t)}</b></td>${hayR ? `<td>${R ? `<label class="ratio-in" title="Cuántos CEDEAR equivalen a 1 acción de EE. UU."><input type="number" min="1" step="any" inputmode="decimal" data-ratio="${esc(o.t)}" value="${R.r || ""}" aria-label="Ratio de ${esc(o.t)}"><span>:1</span></label>${R.ovr ? `<small class="ok">corregido</small>` : R.apr ? `<small class="ok">el que usaste antes</small>` : R.conocido ? `<small class="ok">verificado</small>` : `<small>calculado</small>`}` : "—"}</td>` : ""}<td>${o.na ? (o.qok ? nf(o.qa) : `${o.na} compra(s)`) : "—"}</td><td>${o.na ? p2(o.qok && o.qa ? o.ca / o.qa : o.ca / o.na) : "—"}</td><td>${o.na}</td><td>${o.nc || "—"}</td></tr>`; }).join("")}</tbody></table>
+    ${hayR ? `<p class="note">El <b>ratio</b> es cuántos CEDEAR equivalen a 1 acción de EE. UU. (en tu broker figura como "1 VN = 50 CEDEAR"). Si alguno no coincide, corregilo acá y se recalcula todo.</p>` : ""}`;
+  document.querySelectorAll("[data-ratio]").forEach((i) => (i.onchange = () => { const v = +String(i.value).replace(",", "."); if (v > 0) RATIO_OVR[i.dataset.ratio] = v; else delete RATIO_OVR[i.dataset.ratio]; run(); }));
 }
 
 $("impAdd").onclick = () => {
-  if (!RESULT) return;
-  // misma operación = mismo activo, mismo día de compra y misma fecha de venta (el precio puede variar por boletos partidos)
-  const key = (e) => `${e.t}|${e.f}|${e.fv || ""}`;
-  const have = new Set(M().list().map(key));
-  const nuevos = RESULT.filter((e) => !have.has(key(e)));
+  if (!RESULT || !MERGED) return;
+  const antes = new Set(M().list().map((e) => e.id));
+  const nuevas = MERGED.entries.filter((e) => !antes.has(e.id)).length;
   const nd = M().applyDiv(DIVRES, false);
-  if (!nuevos.length) { $("impDone").textContent = nd ? `Sumé ${nd} cobro(s) de dividendos. Las operaciones ya estaban en tu cartera.` : "Todo lo del archivo ya estaba en tu cartera."; if (nd) done(); return; }
-  M().apply(nuevos, false);
-  $("impDone").textContent = `Listo: agregué ${nuevos.length} ${nuevos.length === 1 ? "operación" : "operaciones"}${RESULT.length - nuevos.length ? ` (${RESULT.length - nuevos.length} ya estaban)` : ""}.`;
+  M().apply(MERGED.entries, true);
+  guardarRatios();
+  if (PEND.length) M().pedir(PEND);
+  $("impDone").textContent = `Listo: tu cartera quedó con ${MERGED.entries.length} ${MERGED.entries.length === 1 ? "posición" : "posiciones"} (${nuevas} ${nuevas === 1 ? "nueva o actualizada" : "nuevas o actualizadas"}, sin duplicados)${nd ? ` y sumé ${nd} cobro(s) de dividendos` : ""}.`;
   done();
 };
 $("impRep").onclick = () => {
@@ -393,6 +464,8 @@ $("impRep").onclick = () => {
   b.dataset.armed = ""; b.textContent = "Reemplazar mi cartera";
   M().apply(RESULT, true);
   M().applyDiv(DIVRES, true);
+  guardarRatios();
+  if (PEND.length) M().pedir(PEND);
   $("impDone").textContent = `Listo: tu cartera ahora tiene ${RESULT.length} ${RESULT.length === 1 ? "operación" : "operaciones"} del archivo.`;
   done();
 };

@@ -146,6 +146,17 @@ def main():
             print(f"mep.json: {len(mep)} días, último {mep[-1]['fecha']}")
     except Exception as e:  # noqa: BLE001 - el MEP es opcional
         print("No se pudo bajar el MEP:", e)
+    # dólar contado con liquidación: es el que usa el precio de los CEDEAR (sirve para deducir su ratio)
+    try:
+        r = requests.get("https://api.argentinadatos.com/v1/cotizaciones/dolares/contadoconliqui", timeout=30)
+        r.raise_for_status()
+        ccl = [{"fecha": x["fecha"][:10], "venta": x["venta"]} for x in r.json()
+               if x.get("fecha", "") >= "2022-12-01" and x.get("venta")]
+        if len(ccl) > 100:
+            escribir("ccl.json", ccl)
+            print(f"ccl.json: {len(ccl)} días, último {ccl[-1]['fecha']}")
+    except Exception as e:  # noqa: BLE001 - el CCL es opcional
+        print("No se pudo bajar el CCL:", e)
 
 
 if __name__ == "__main__":

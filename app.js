@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611300004";
+import { renderPro, alertasPropias } from "./pro.js?v=202611300010";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -784,6 +784,8 @@ function saveMia() {
   return true;
 }
 window.__mia = {
+  pedir(ts) { const p = new Set(pendientes()); ts.forEach((t) => p.add(t)); LS.set(PEND_K(), JSON.stringify([...p].slice(0, 20))); if (typeof syncSubTickers === "function") syncSubTickers(); return !!(SUB && SUB.mia !== false); },
+  pendientes: () => pendientes(),
   series: () => allSeries(), cargarSeries: (ts) => cargarExtra(ts).then(() => allSeries()), list: () => MIA, hoy: () => hoyMia(), nombre: (t) => nombre(t), logged: () => !!(window.__auth && window.__auth.uid),
   apply(entries, replace) { if (replace) MIA = []; MIA.push(...entries); const ok = saveMia(); renderMia(); renderNews(); return ok; },
   applyDiv(list, replace) {
@@ -998,7 +1000,14 @@ document.querySelectorAll(".filt button").forEach((b) => (b.onclick = () => { FI
 
 // ---------- resumen diario por email ----------
 let SUB; // undefined: sin sesión · null: sin suscripción · objeto: suscripción guardada
-const miaTickers = () => [...new Set(MIA.filter((m) => m.pv == null).map((m) => m.t))].sort();
+// activos que el usuario importó y la app todavía no tiene: se piden para que GitHub baje sus precios esa noche
+const PEND_K = () => "cc.pend." + ((window.__auth && window.__auth.uid) || "anon");
+const pendientes = () => { try { return JSON.parse(LS.get(PEND_K()) || "[]"); } catch (e) { return []; } };
+const miaTickers = () => {
+  const S = allSeries(), p = pendientes().filter((t) => !S[t]);
+  if (p.length !== pendientes().length) LS.set(PEND_K(), JSON.stringify(p)); // los que ya tienen precio dejan de estar pendientes
+  return [...new Set(MIA.filter((m) => m.pv == null).map((m) => m.t).concat(p))].sort();
+};
 // Envío por email en pausa hasta configurar la cuenta bot y Gmail (ver scripts/emails.py). Poner en true para activarlo.
 const MAIL_ON = true;
 function renderMail() {
@@ -1024,7 +1033,7 @@ async function saveSub(msg) {
     return true;
   } catch (e) { $("mailMsg").textContent = "No se pudo guardar: " + (e.code || e.message) + ". Avisale a Coco desde Ayuda."; $("mailMsg").className = "msg err"; return false; }
 }
-function syncSubTickers() { if (MAIL_ON && SUB && SUB.on && SUB.mia !== false && JSON.stringify(miaTickers().slice(0, 60)) !== JSON.stringify(SUB.tickers || [])) saveSub(""); }
+function syncSubTickers() { if (MAIL_ON && SUB && SUB.mia !== false && JSON.stringify(miaTickers().slice(0, 60)) !== JSON.stringify(SUB.tickers || [])) saveSub(""); }
 window.__setSub = (d) => {
   SUB = d; renderMail();
   if (d) syncSubTickers();
