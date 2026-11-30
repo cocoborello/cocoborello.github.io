@@ -69,6 +69,72 @@ function ir(tab, sel, sub) {
   }, 120);
 }
 
+// ---------- mercado EN VIVO (no se vuelve a armar en cada actualización: solo cambian los números) ----------
+// · S&P 500, Nasdaq 100 y Dow Jones: widget gratuito de TradingView (se mueve en vivo).
+// · Bitcoin: WebSocket público de Binance (cada segundo).
+// · Dólar MEP, CCL, blue y oficial: DolarApi, cada minuto.
+let vivoArmado = false, ws = null, wsT = 0, dolT = null, refDol = {}, temaTV = "";
+const oscuro = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : !(window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
+function armarVivo() {
+  const box = $("iniLive"); if (!box) return;
+  if (!vivoArmado) {
+    vivoArmado = true;
+    box.innerHTML = `<section class="ini-sec"><div class="ini-h"><h2>El mercado en vivo</h2><span class="sub" id="mkEstado"></span></div>
+      <div class="mk-tv" id="mkTV"></div>
+      <div class="mk-row mk-vivo">
+        ${[["BTC", "Bitcoin", "btc"], ["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["", "Dólar blue", "blue"], ["", "Dólar oficial", "oficial"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}<i class="mk-live" aria-hidden="true"></i></span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
+      </div></section>`;
+    box.querySelectorAll("[data-irarg]").forEach((b) => (b.onclick = () => window.__show && window.__show("arg")));
+  }
+  widgetTV();
+  const ab = mercadoAbierto(); $("mkEstado").innerHTML = `<i class="dot ${ab ? "on" : ""}"></i>${ab ? "Wall Street abierto" : "Wall Street cerrado"} · se actualiza solo`;
+  conectarBTC(); dolares();
+}
+function widgetTV() {
+  const tema = oscuro() ? "dark" : "light", box = $("mkTV"); if (!box || temaTV === tema) return;
+  temaTV = tema; box.innerHTML = "";
+  const c = document.createElement("div"); c.className = "tradingview-widget-container";
+  c.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
+  const sc = document.createElement("script"); sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-tickers.js"; sc.async = true;
+  sc.text = JSON.stringify({ symbols: [{ proName: "FOREXCOM:SPXUSD", title: "S&P 500" }, { proName: "FOREXCOM:NSXUSD", title: "Nasdaq 100" }, { proName: "FOREXCOM:DJI", title: "Dow Jones" }, { proName: "TVC:GOLD", title: "Oro" }], isTransparent: true, showSymbolLogo: false, colorTheme: tema, locale: "es" });
+  c.appendChild(sc); box.appendChild(c);
+}
+function pintarMk(k, v, ch, fmt) {
+  const el = $("mk-" + k); if (!el || v == null) return;
+  const b = el.querySelector(".mk-v"), prev = parseFloat(el.dataset.v || "NaN");
+  b.textContent = fmt(v); el.dataset.v = v;
+  const c = el.querySelector(".mk-c"); c.className = "mk-c " + cls(ch); c.textContent = ch == null ? "" : pc(ch);
+  if (isFinite(prev) && prev !== v) { el.classList.remove("flash-up", "flash-dn"); void el.offsetWidth; el.classList.add(v > prev ? "flash-up" : "flash-dn"); }
+}
+function conectarBTC() {
+  if (ws && ws.readyState <= 1) return;
+  try {
+    ws = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@miniTicker");
+    ws.onmessage = (e) => { if (Date.now() - wsT < 1000) return; wsT = Date.now(); try { const x = JSON.parse(e.data); const c = +x.c, o = +x.o; CR.BTC = { p: c, ch: o ? c / o - 1 : null }; pintarMk("btc", c, CR.BTC.ch, (v) => "US$ " + nf(v, 0)); } catch (er) { /* dato raro */ } };
+    ws.onclose = () => { ws = null; if (!$("p-inicio").hidden && document.visibilityState === "visible") setTimeout(conectarBTC, 5000); };
+  } catch (e) { ws = null; }
+}
+async function dolares() {
+  clearTimeout(dolT);
+  if ($("p-inicio").hidden || document.visibilityState !== "visible") return;
+  try {
+    const r = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" });
+    if (r.ok) {
+      const L = await r.json(), d = window.__datos ? window.__datos() : {};
+      // referencia: cierre del día hábil anterior (para la variación)
+      const ant = (h) => { const f = (h || []).filter(([x]) => { const w = new Date(x + "T12:00:00Z").getUTCDay(); return w && w !== 6 && x < new Date().toISOString().slice(0, 10); }); return f.length ? f[f.length - 1][1] : null; };
+      refDol.bolsa = ant(d.mepH); refDol.contadoconliqui = ant(d.cclH);
+      L.forEach((x) => { const k = x.casa; if (!$("mk-" + k) || !(x.venta > 0)) return; const ref = refDol[k]; pintarMk(k, x.venta, ref ? x.venta / ref - 1 : null, (v) => "$ " + nf(v, 0)); });
+      window.__dolaresVivo = L;
+    }
+  } catch (e) { /* sin conexión: queda lo último */ }
+  dolT = setTimeout(dolares, 60e3);
+}
+// referencia del blue y el oficial: historia que baja la solapa Argentina
+fetch("data/arg/dolares.json").then((r) => (r.ok ? r.json() : null)).then((h) => { if (!h) return; const hoy = new Date().toISOString().slice(0, 10); ["blue", "oficial"].forEach((k) => { const f = (h[k] || []).filter(([x]) => x < hoy); if (f.length) refDol[k] = f[f.length - 1][1]; }); }).catch(() => {});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !$("p-inicio").hidden) { conectarBTC(); dolares(); } else if (ws) { try { ws.close(); } catch (e) { /* ya cerrado */ } } });
+new MutationObserver(() => { if (vivoArmado) widgetTV(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
 // ---------- tarjetas ----------
 function mercado(d) {
   const S = d.series, items = [["SPY", "S&P 500"], ["QQQ", "Nasdaq"], ["DIA", "Dow Jones"]].map(([t, n]) => ({ t, n, v: ult(S[t]), ch: varDia(S[t]), s: S[t], usd: true }));
@@ -117,7 +183,7 @@ function movidas(d) {
 
 function seguimiento(d) {
   const F = favs(), S = d.series;
-  pedir(F, S); criptos(F.concat(["BTC"]));
+  pedir(F, S); criptos(F);
   const fila = (t) => {
     const c = CRIPTO.has(t) ? CR[t] : null, s = S[t], px = c ? c.p : ult(s), ch = c ? c.ch : varDia(s);
     return `<li><button type="button" data-graf="${esc(t)}"><span class="lst-t"><b>${esc(t)}</b><small>${esc((d.nombre && d.nombre(t)) || (CRIPTO.has(t) ? "Cripto" : ""))}</small></span>${spark(s)}<span class="lst-v"><b>${px == null ? "…" : "US$ " + nf(px, px < 1 ? 4 : 2)}</b><small class="${cls(ch)}">${pc(ch)}</small></span></button><button type="button" class="lst-x" data-unfav="${esc(t)}" aria-label="Sacar ${esc(t)} de la lista">×</button></li>`;
@@ -233,11 +299,12 @@ let armado = false;
 function render() {
   const box = $("ini"); if (!box || $("p-inicio").hidden) return;
   const d = window.__datos ? window.__datos() : null;
-  if (!d || !d.listo) { box.innerHTML = `<p class="sub">Cargando el mercado…</p>`; return; }
+  if (!d || !d.listo) { box.innerHTML = `<p class="sub">Cargando el mercado…</p>`; armarVivo(); return; }
   const fecha = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
-  box.innerHTML = (d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada())
-    + `<div id="mkSec">${mercado(d)}</div>
-    <div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${movidas(d)}${seguimiento(d)}</div>
+  $("iniTop").innerHTML = d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada();
+  cablear($("iniTop"));
+  armarVivo();
+  box.innerHTML = `<div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${movidas(d)}${seguimiento(d)}</div>
     <div class="ini-col">${accesos(d)}${pasos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
   cablear(box);
   armado = true;
@@ -259,7 +326,7 @@ function cablear(box) {
   box.querySelectorAll("[data-paso]").forEach((b) => (b.onclick = () => accion(b.dataset.paso)));
   box.querySelectorAll("[data-fav]").forEach((b) => (b.onclick = () => { setFavs([b.dataset.fav].concat(favs().filter((x) => x !== b.dataset.fav))); render(); }));
   box.querySelectorAll("[data-unfav]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setFavs(favs().filter((x) => x !== b.dataset.unfav)); render(); }));
-  const vs = $("verSin"); if (vs) vs.onclick = () => $("mkSec").scrollIntoView({ behavior: "smooth", block: "start" });
+  const vs = $("verSin"); if (vs) vs.onclick = () => $("iniLive").scrollIntoView({ behavior: "smooth", block: "start" });
   const x = $("pasosX"); if (x) x.onclick = () => { LS.set("cc.pasosX", "1"); render(); };
   const f = $("segAdd");
   if (f) f.onsubmit = (e) => {
