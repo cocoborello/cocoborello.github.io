@@ -1091,3 +1091,16 @@ div.mk { cursor: default; }
 .ag-pf { list-style: none; margin: 8px 0 0; padding: 0; } .ag-pf li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .ag-det { width: min(640px, calc(100vw - 24px)); }
 .ag-det-p { font-size: 18px; margin: 4px 0 8px; }
+
+
+/* ---------- proyección de dividendos ---------- */
+.dv-k { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px 0 12px; }
+@media (max-width: 560px) { .dv-k { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dv-k .kpi b { font-size: 19px; } }
+.dv-bars { display: flex; align-items: flex-end; gap: 4px; height: 150px; margin: 6px 0 10px; }
+.dv-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-width: 0; }
+.dv-bar i { display: block; width: 100%; max-width: 28px; border-radius: 5px 5px 2px 2px; background: color-mix(in srgb, var(--pos) 70%, transparent); }
+.dv-bar span { font-size: 10px; color: var(--mut); font-weight: 700; white-space: nowrap; }
+.dv-bar small { font-size: 11px; color: var(--mut); }
+.ini-div { margin: 2px 0 8px; } .ini-div b { font: 800 30px/1 var(--f-num); }
+.ini-dvb { display: flex; align-items: flex-end; gap: 3px; height: 44px; margin-bottom: 8px; }
+.ini-dvb i { flex: 1; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--pos) 60%, transparent); }

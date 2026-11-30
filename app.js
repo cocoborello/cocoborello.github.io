@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301700";
+import { renderPro, alertasPropias } from "./pro.js?v=202611301703";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -58,9 +58,51 @@ function makeAt(series) {
 
 // Dividendos por acción (fecha ex-dividendo → monto). cd(t, a, b) = suma de los cobrados con fecha en (a, b].
 let DIVS = null, DIVON = LS.get("cc.div") !== "0", DIVM = [];
+let DIVR = {}; // historia cruda de dividendos por acción (fecha ex, monto)
 function setDivs(raw) {
-  DIVS = {};
+  DIVS = {}; DIVR = raw || {};
   for (const t in raw || {}) { let acc = 0; const d = [], c = []; raw[t].forEach(([f, v]) => { acc += v; d.push(f); c.push(acc); }); DIVS[t] = { d, c }; }
+}
+// Proyección de dividendos de los próximos 12 meses: lo que cada empresa pagó en los últimos 12 meses,
+// por las acciones que tenés hoy, repetido con la misma cadencia (el cobro llega ~2 semanas después de la fecha ex).
+// Neto: en los CEDEAR se retiene un 30 % en EE. UU.
+function proyDiv(A) {
+  if (!A || !A.ab || !A.ab.length) return null;
+  const hoy = today(), d0 = new Date(hoy + "T12:00:00Z"), hace = new Date(d0 - 365 * 864e5).toISOString().slice(0, 10);
+  const meses = Array.from({ length: 12 }, (_, i) => { const x = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + i, 1)); return x.toISOString().slice(0, 7); });
+  const porMes = meses.map(() => 0), filas = [], prox = [];
+  for (const g of groupLots(A.ab, false)) {
+    const h = (DIVR[g.t] || []).filter(([f]) => f > hace && f <= hoy);
+    if (!h.length || !(g.qty > 0)) continue;
+    const anual = h.reduce((s2, [, v]) => s2 + v, 0) * g.qty;
+    h.forEach(([f, v]) => {
+      const cobro = new Date(new Date(f + "T12:00:00Z").getTime() + 379 * 864e5).toISOString().slice(0, 10); // +1 año +2 semanas
+      const k = meses.indexOf(cobro.slice(0, 7)); if (k >= 0) porMes[k] += v * g.qty;
+      prox.push({ t: g.t, f: cobro, usd: v * g.qty });
+    });
+    const cal = CAL && CAL.ev && CAL.ev[g.t];
+    if (cal && cal.pago && cal.pago >= hoy && cal.div) prox.push({ t: g.t, f: cal.pago, usd: cal.div * g.qty, seguro: true });
+    filas.push({ t: g.t, n: g.n, qty: g.qty, dps: anual / g.qty, anual, rend: g.v ? anual / (g.qty * g.v) : null, pagos: h.length });
+  }
+  if (!filas.length) return { anual: 0, porMes, meses, filas, prox: [] };
+  const anual = filas.reduce((s2, x) => s2 + x.anual, 0), valor = A.ab.reduce((s2, x) => s2 + (x.e.q > 0 && x.c.v ? x.e.q * x.c.v : 0), 0);
+  // si la empresa ya anunció el pago (calendario), ese dato manda sobre la estimación del mismo mes
+  const vistos = new Set(), P = prox.filter((x) => x.f >= hoy).sort((a, b) => (b.seguro ? 1 : 0) - (a.seguro ? 1 : 0)).filter((x) => { const k = x.t + x.f.slice(0, 7); if (vistos.has(k)) return false; vistos.add(k); return true; }).sort((a, b) => (a.f < b.f ? -1 : 1));
+  return { anual, neto: anual * 0.7, rend: valor ? anual / valor : null, porMes, meses, filas: filas.sort((a, b) => b.anual - a.anual), prox: P.slice(0, 6) };
+}
+function htmlProyDiv(P) {
+  if (!P) return "";
+  if (!P.filas.length) return `<h3>Lo que vas a cobrar</h3><p class="sub">Ninguna de tus empresas pagó dividendos en el último año.</p>`;
+  const mx = Math.max(...P.porMes, 0.01), mes = (m) => ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][+m.slice(5, 7) - 1];
+  return `<h3>Lo que vas a cobrar en los próximos 12 meses</h3>
+    <div class="kpis k6 dv-k"><div class="kpi"><small>Por año (bruto)</small><b class="pos">${usd(P.anual)}</b><i>${P.rend != null ? pc(P.rend).replace("+", "") + " de lo que vale tu cartera" : ""}</i></div>
+      <div class="kpi"><small>Neto aprox.</small><b>${usd(P.neto)}</b><i>con la retención del 30 %</i></div>
+      <div class="kpi"><small>Por mes, en promedio</small><b>${usd(P.neto / 12)}</b><i>neto</i></div></div>
+    <div class="dv-bars" role="img" aria-label="Dividendos estimados por mes">${P.porMes.map((v, i) => `<div class="dv-bar" title="${mes(P.meses[i])}: ${usd(v)} bruto"><span>${v > 0 ? window.money(v, 0) : ""}</span><i style="height:calc((100% - 34px) * ${(v / mx).toFixed(3)})"></i><small>${mes(P.meses[i])}</small></div>`).join("")}</div>
+    ${P.prox.length ? `<p class="sub"><b>Próximos cobros:</b> ${P.prox.map((x) => `${esc(x.t)} ${fds(x.f)} (${usd(x.usd)}${x.seguro ? "" : ", estimado"})`).join(" · ")}</p>` : ""}
+    <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">Por acción al año</th><th class="n">Rinde</th><th class="n">Te deja al año</th></tr></thead><tbody>
+    ${P.filas.map((x) => `<tr><td><b>${esc(x.t)}</b><span class="h">${x.pagos} ${x.pagos === 1 ? "pago" : "pagos"} al año</span></td><td class="n s">${p2(x.dps)}</td><td class="n">${x.rend != null ? pc(x.rend).replace("+", "") : "—"}</td><td class="n pos">${usd(x.anual)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Estimación con lo que pagó cada empresa en el último año: las empresas pueden subir, bajar o cortar sus dividendos.</p>`;
 }
 function cd(t, a, b) {
   if (!DIVS || !DIVS[t] || !(b > a)) return 0;
@@ -611,6 +653,7 @@ function renderDash(root, A, o) {
           `<tr><td><b>${esc(t)}</b></td><td class="n s">${d.n}</td><td class="n s">${fds(d.last)}</td><td class="n pos">${usd(d.usd)}</td></tr>`).join("")}</tbody></table></div>`;
     } else if (o.money) h += `<p class="note">Si importás el archivo de movimientos de tu broker, acá también aparecen los dividendos que cobraste de verdad (netos).</p>`;
     h += o.money ? `<p class="note">Los dividendos de Yahoo Finance son brutos por acción de EE. UU. En los CEDEARs se retiene un 30 % en EE. UU., así que lo que cobrás es menos.</p>` : `<p class="note">Dividendos brutos por acción, en dólares.</p>`;
+    if (o.money) h = htmlProyDiv(proyDiv(A)) + (h ? `<h3>Lo que ya cobraste</h3>` + h : "");
     q("divBody").innerHTML = h;
   }
 
@@ -1231,7 +1274,7 @@ window.__datos = () => {
   if (!LAST.mia && MIA.length && PR) LAST.mia = analyze(MIA.map((m) => ({ ...m, n: nombre(m.t) })), allSeries(), hoyMia());
   if (!LAST.coco && D && PR) LAST.coco = analyze(D.entradas || [], allSeries(), hoyMia());
   return { logged: !!(window.__auth && window.__auth.uid), listo: !!PR, mia: LAST.mia, coco: LAST.coco, mepH: MEPH, cclH: CCLH, series: allSeries(), cocoInicio: D && D.inicio, hoy: hoyMia(), cal: CAL, today: today(),
-    pr: LAST.mia ? plataReal(LAST.mia) : null, mov: MIA, cocoMov: D ? D.entradas || [] : [], uid: window.__auth && window.__auth.uid, res: RES, news: NEWS, sect: SECT, divon: DIVON,
+    pr: LAST.mia ? plataReal(LAST.mia) : null, divProy: LAST.mia ? proyDiv(LAST.mia) : null, mov: MIA, cocoMov: D ? D.entradas || [] : [], uid: window.__auth && window.__auth.uid, res: RES, news: NEWS, sect: SECT, divon: DIVON,
     grupos: (A) => (A ? groupLots(A.ab, false).sort((a, b) => b.w - a.w) : []), alertas: (A) => (A ? priceAlerts(A, allSeries()) : []), plata, newsFor, nombre, serie: (t) => allSeries()[t] || null, nOps: MIA.length };
 };
 // el logo lleva al inicio (Cartera Coco)

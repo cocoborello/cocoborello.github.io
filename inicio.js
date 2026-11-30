@@ -147,6 +147,15 @@ function agenda(d) {
     <ul class="agd">${L.slice(0, 6).map((x) => `<li><span class="agd-f">${esc(dia(x.f))}</span><span><button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> ${esc(x.txt)}${quien(x.t) ? ` <small class="sub">· ${quien(x.t)}</small>` : ""}</span></li>`).join("")}</ul></section>`;
 }
 
+function dividendos(d) {
+  const P = d.divProy; if (!P || !P.filas || !P.filas.length) return "";
+  const mx = Math.max(...P.porMes, 0.01), mes = (m) => ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][+m.slice(5, 7) - 1];
+  return `<section class="card"><div class="card-h"><h2>Tus dividendos</h2><button type="button" class="btn link" data-irdiv>Ver detalle ›</button></div>
+    <p class="ini-div"><b class="pos">${window.money(P.neto)}</b> <span class="sub">netos por año (aprox.) · ${window.money(P.neto / 12)} por mes</span></p>
+    <div class="ini-dvb" aria-hidden="true">${P.porMes.map((v, i) => `<i style="height:${Math.max(4, (v / mx) * 100)}%" title="${mes(P.meses[i])}"></i>`).join("")}</div>
+    ${P.prox.length ? `<p class="sub">Próximo: <b>${esc(P.prox[0].t)}</b> el ${fd(P.prox[0].f)} (${window.money(P.prox[0].usd * 0.7)} neto)</p>` : ""}</section>`;
+}
+
 function coco(d) {
   const M = (d.cocoMov || []).flatMap((e) => [{ f: e.f, t: e.t, txt: "compró", px: e.px }].concat(e.fv ? [{ f: e.fv, t: e.t, txt: "vendió", px: e.pv }] : [])).sort((a, b) => (a.f < b.f ? 1 : -1)).slice(0, 3);
   const ini = d.cocoInicio || "2026-12-01";
@@ -208,7 +217,7 @@ function render() {
   box.innerHTML = (d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada())
     + `<div id="mkSec">${mercado(d)}</div>
     <div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${movidas(d)}${seguimiento(d)}</div>
-    <div class="ini-col">${accesos(d)}${pasos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
+    <div class="ini-col">${accesos(d)}${pasos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
   cablear(box);
   armado = true;
 }
@@ -223,6 +232,7 @@ function accion(k) {
 }
 function cablear(box) {
   box.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => ir(b.dataset.ir)));
+  box.querySelectorAll("[data-irdiv]").forEach((b) => (b.onclick = () => ir("mia", '#dMia [data-k="divCard"]')));
   box.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => accion(b.dataset.acc)));
   box.querySelectorAll("[data-paso]").forEach((b) => (b.onclick = () => accion(b.dataset.paso)));
   box.querySelectorAll("[data-fav]").forEach((b) => (b.onclick = () => { setFavs([b.dataset.fav].concat(favs().filter((x) => x !== b.dataset.fav))); render(); }));
