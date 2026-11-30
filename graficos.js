@@ -1,7 +1,7 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611300301";
-import { renderFundamental } from "./fundamental.js?v=202611300301";
+import * as I from "./indicadores.js?v=202611301157";
+import { renderFundamental } from "./fundamental.js?v=202611301157";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -53,8 +53,10 @@ const st = {
   prom: LS.get("graf.prom") !== "0", ops: LS.get("graf.ops") !== "0", fib: LS.get("graf.fib") === "1", ell: LS.get("graf.ell") === "1", vol: LS.get("graf.vol") !== "0",
   sub: LS.get("graf.sub") || "tec", tv: false,
   tipoG: LS.get("graf.tipoG") || "velas", log: LS.get("graf.log") === "1", sr: LS.get("graf.sr") === "1", cmp: LS.get("graf.cmp") || "",
-  dib: null, dibA: null, iman: LS.get("graf.iman") !== "0",
+  dib: null, dibA: null, iman: LS.get("graf.iman") !== "0", colDib: LS.get("graf.colDib") || "#4c8dff",
 };
+let OCULTOS = new Set(); try { OCULTOS = new Set(JSON.parse(LS.get("graf.ocultos") || "[]")); } catch (e) { OCULTOS = new Set(); }
+const COLORES_DIB = ["#4c8dff", "#2ee59d", "#ff6b81", "#f5b942", "#c084fc", "#e6edf7"];
 let FAVS = []; try { FAVS = JSON.parse(LS.get("graf.favs") || "[]"); } catch (e) { FAVS = []; }
 const save = () => { LS.set("graf.t", st.t); LS.set("graf.tf", st.tf); LS.set("graf.rango", st.rango); LS.set("graf.ind", JSON.stringify([...st.ind])); ["prom", "ops", "fib", "ell"].forEach((k) => LS.set("graf." + k, st[k] ? "1" : "0")); LS.set("graf.vol", st.vol ? "1" : "0"); LS.set("graf.sub", st.sub); LS.set("graf.tipoG", st.tipoG); LS.set("graf.log", st.log ? "1" : "0"); LS.set("graf.sr", st.sr ? "1" : "0"); LS.set("graf.cmp", st.cmp); };
 // dibujos del usuario, guardados por activo en este navegador
@@ -279,8 +281,9 @@ async function dibujar() {
 
   // superpuestos
   const { o, h, l, c, v } = d;
-  for (const k of ["sma20", "sma50", "sma200"]) if (st.ind.has(k)) { const a = I.sma(c, +k.slice(3)); line(pts(a), MA_COL[k], k === "sma200" ? 2 : 1.5, 0, { title: k.toUpperCase().replace("SMA", "SMA ") }); LG.push({ lab: k.toUpperCase().replace("SMA", "SMA "), a, col: MA_COL[k] }); }
-  for (const k of ["ema9", "ema21", "ema50", "ema200"]) if (st.ind.has(k)) { const a = I.ema(c, +k.slice(3)); line(pts(a), MA_COL[k], 1.5, 0, { title: k.toUpperCase().replace("EMA", "EMA ") }); LG.push({ lab: k.toUpperCase().replace("EMA", "EMA "), a, col: MA_COL[k] }); }
+  const on = (k) => st.ind.has(k) && !OCULTOS.has(k);
+  for (const k of ["sma20", "sma50", "sma200"]) if (on(k)) { const a = I.sma(c, +k.slice(3)); line(pts(a), MA_COL[k], k === "sma200" ? 2 : 1.5, 0, { title: k.toUpperCase().replace("SMA", "SMA ") }); LG.push({ lab: k.toUpperCase().replace("SMA", "SMA "), a, col: MA_COL[k] }); }
+  for (const k of ["ema9", "ema21", "ema50", "ema200"]) if (on(k)) { const a = I.ema(c, +k.slice(3)); line(pts(a), MA_COL[k], 1.5, 0, { title: k.toUpperCase().replace("EMA", "EMA ") }); LG.push({ lab: k.toUpperCase().replace("EMA", "EMA "), a, col: MA_COL[k] }); }
   // comparar con otro activo (en %)
   if (st.cmp && st.cmp !== st.t && d.iv) $("gDrawMsg").textContent = "La comparación funciona con velas diarias, semanales o mensuales.";
   else if (st.cmp && st.cmp !== st.t) {
@@ -290,38 +293,38 @@ async function dibujar() {
       LG.push({ lab: st.cmp, a: time.map((t) => mp.get(t) ?? null), col: "#f5b942", cmp: true });
     } catch (e) { $("gDrawMsg").textContent = `No hay datos de ${st.cmp} para comparar (probá con otro activo de la base o una cripto).`; }
   }
-  if (st.ind.has("bb")) { const b = I.bollinger(c); line(pts(b.up), "rgba(76,141,255,.8)", 1); line(pts(b.mid), "rgba(245,185,66,.8)", 1, 0, { lineStyle: 2 }); line(pts(b.lo), "rgba(76,141,255,.8)", 1); }
-  if (st.ind.has("kc")) { const k = I.keltner(h, l, c); line(pts(k.up), "rgba(34,211,238,.8)", 1); line(pts(k.mid), "rgba(34,211,238,.5)", 1, 0, { lineStyle: 2 }); line(pts(k.lo), "rgba(34,211,238,.8)", 1); }
-  if (st.ind.has("dc")) { const k = I.donchian(h, l); line(pts(k.up), "rgba(192,132,252,.85)", 1); line(pts(k.mid), "rgba(192,132,252,.5)", 1, 0, { lineStyle: 2 }); line(pts(k.lo), "rgba(192,132,252,.85)", 1); }
-  if (st.ind.has("ichi")) {
+  if (on("bb")) { const b = I.bollinger(c); line(pts(b.up), "rgba(76,141,255,.8)", 1); line(pts(b.mid), "rgba(245,185,66,.8)", 1, 0, { lineStyle: 2 }); line(pts(b.lo), "rgba(76,141,255,.8)", 1); }
+  if (on("kc")) { const k = I.keltner(h, l, c); line(pts(k.up), "rgba(34,211,238,.8)", 1); line(pts(k.mid), "rgba(34,211,238,.5)", 1, 0, { lineStyle: 2 }); line(pts(k.lo), "rgba(34,211,238,.8)", 1); }
+  if (on("dc")) { const k = I.donchian(h, l); line(pts(k.up), "rgba(192,132,252,.85)", 1); line(pts(k.mid), "rgba(192,132,252,.5)", 1, 0, { lineStyle: 2 }); line(pts(k.lo), "rgba(192,132,252,.85)", 1); }
+  if (on("ichi")) {
     const k = I.ichimoku(h, l, c), fut = futuro(time[n - 1], k.shift, st.tf), tt = time.concat(fut);
     const sh = (arr) => arr.map((x, i) => ({ time: tt[i + k.shift], value: x })).filter((p) => p.time && p.value != null);
     line(pts(k.tenkan), "#22d3ee", 1, 0, { title: "Tenkan" }); line(pts(k.kijun), "#f472b6", 1, 0, { title: "Kijun" });
     line(sh(k.spanA), "rgba(46,229,157,.75)", 1); line(sh(k.spanB), "rgba(255,107,129,.75)", 1);
     line(pts(k.chikou), "rgba(138,151,173,.6)", 1);
   }
-  if (st.ind.has("psar")) line(pts(I.psar(h, l)), "#f5b942", 1, 0, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 });
-  if (st.ind.has("st")) { const s = I.supertrend(h, l, c); line(pts(s.line.map((x, i) => (s.dir[i] === 1 ? x : null))), COL.up, 2); line(pts(s.line.map((x, i) => (s.dir[i] === -1 ? x : null))), COL.dn, 2); }
+  if (on("psar")) line(pts(I.psar(h, l)), "#f5b942", 1, 0, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 });
+  if (on("st")) { const s = I.supertrend(h, l, c); line(pts(s.line.map((x, i) => (s.dir[i] === 1 ? x : null))), COL.up, 2); line(pts(s.line.map((x, i) => (s.dir[i] === -1 ? x : null))), COL.dn, 2); }
 
   // paneles inferiores
   let pane = 0;
   const nivel = (s, p, col = "rgba(138,151,173,.6)") => s.createPriceLine({ price: p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
   const panel = () => ++pane;
-  if (st.ind.has("rsi")) { const p = panel(), a = I.rsi(c), s = line(pts(a), "#c084fc", 1.5, p, { title: "RSI 14", lastValueVisible: true }); nivel(s, 70); nivel(s, 30); nivel(s, 50, "rgba(138,151,173,.25)"); LG.push({ lab: "RSI", a, col: "#c084fc", d: 1 }); }
-  if (st.ind.has("macd")) {
+  if (on("rsi")) { const p = panel(), a = I.rsi(c), s = line(pts(a), "#c084fc", 1.5, p, { title: "RSI 14", lastValueVisible: true }); nivel(s, 70); nivel(s, 30); nivel(s, 50, "rgba(138,151,173,.25)"); LG.push({ lab: "RSI", a, col: "#c084fc", d: 1 }); }
+  if (on("macd")) {
     const p = panel(), m = I.macd(c);
     const hs = chart.addSeries(LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, p); hs.priceScale().applyOptions({ mode: 0 });
     hs.setData(time.map((t, i) => (m.hist[i] == null ? { time: t } : { time: t, value: m.hist[i], color: m.hist[i] >= 0 ? (i && m.hist[i] < m.hist[i - 1] ? "rgba(46,229,157,.45)" : "rgba(46,229,157,.9)") : (i && m.hist[i] > m.hist[i - 1] ? "rgba(255,107,129,.45)" : "rgba(255,107,129,.9)") })));
     line(pts(m.macd), "#4c8dff", 1.5, p, { title: "MACD", lastValueVisible: true }); line(pts(m.signal), "#f5b942", 1.5, p, { title: "Señal" });
   }
-  if (st.ind.has("stoch")) { const p = panel(), s = I.stoch(h, l, c); const a = line(pts(s.k), "#4c8dff", 1.5, p, { title: "%K", lastValueVisible: true }); line(pts(s.d), "#f5b942", 1.5, p, { title: "%D" }); nivel(a, 80); nivel(a, 20); }
-  if (st.ind.has("cci")) { const p = panel(), s = line(pts(I.cci(h, l, c)), "#22d3ee", 1.5, p, { title: "CCI 20", lastValueVisible: true }); nivel(s, 100); nivel(s, -100); }
-  if (st.ind.has("willr")) { const p = panel(), s = line(pts(I.willr(h, l, c)), "#f472b6", 1.5, p, { title: "%R", lastValueVisible: true }); nivel(s, -20); nivel(s, -80); }
-  if (st.ind.has("roc")) { const p = panel(), s = line(pts(I.roc(c)), "#60a5fa", 1.5, p, { title: "ROC 12", lastValueVisible: true }); nivel(s, 0); }
-  if (st.ind.has("adx")) { const p = panel(), a = I.adx(h, l, c); const s = line(pts(a.adx), "#f5b942", 2, p, { title: "ADX", lastValueVisible: true }); line(pts(a.pdi), COL.up, 1, p, { title: "+DI" }); line(pts(a.mdi), COL.dn, 1, p, { title: "−DI" }); nivel(s, 25); }
-  if (st.ind.has("atr")) line(pts(I.atr(h, l, c)), "#22d3ee", 1.5, panel(), { title: "ATR 14", lastValueVisible: true });
-  if (st.ind.has("obv")) line(pts(I.obv(c, v)), "#4c8dff", 1.5, panel(), { title: "OBV", lastValueVisible: true, priceFormat: { type: "volume" } });
-  if (st.ind.has("mfi")) { const p = panel(), s = line(pts(I.mfi(h, l, c, v)), "#2ee59d", 1.5, p, { title: "MFI 14", lastValueVisible: true }); nivel(s, 80); nivel(s, 20); }
+  if (on("stoch")) { const p = panel(), s = I.stoch(h, l, c); const a = line(pts(s.k), "#4c8dff", 1.5, p, { title: "%K", lastValueVisible: true }); line(pts(s.d), "#f5b942", 1.5, p, { title: "%D" }); nivel(a, 80); nivel(a, 20); }
+  if (on("cci")) { const p = panel(), s = line(pts(I.cci(h, l, c)), "#22d3ee", 1.5, p, { title: "CCI 20", lastValueVisible: true }); nivel(s, 100); nivel(s, -100); }
+  if (on("willr")) { const p = panel(), s = line(pts(I.willr(h, l, c)), "#f472b6", 1.5, p, { title: "%R", lastValueVisible: true }); nivel(s, -20); nivel(s, -80); }
+  if (on("roc")) { const p = panel(), s = line(pts(I.roc(c)), "#60a5fa", 1.5, p, { title: "ROC 12", lastValueVisible: true }); nivel(s, 0); }
+  if (on("adx")) { const p = panel(), a = I.adx(h, l, c); const s = line(pts(a.adx), "#f5b942", 2, p, { title: "ADX", lastValueVisible: true }); line(pts(a.pdi), COL.up, 1, p, { title: "+DI" }); line(pts(a.mdi), COL.dn, 1, p, { title: "−DI" }); nivel(s, 25); }
+  if (on("atr")) line(pts(I.atr(h, l, c)), "#22d3ee", 1.5, panel(), { title: "ATR 14", lastValueVisible: true });
+  if (on("obv")) line(pts(I.obv(c, v)), "#4c8dff", 1.5, panel(), { title: "OBV", lastValueVisible: true, priceFormat: { type: "volume" } });
+  if (on("mfi")) { const p = panel(), s = line(pts(I.mfi(h, l, c, v)), "#2ee59d", 1.5, p, { title: "MFI 14", lastValueVisible: true }); nivel(s, 80); nivel(s, 20); }
   const panes = chart.panes();
   $("gchartBox").style.height = panes.length > 2 ? `calc(clamp(380px, 64vh, 680px) + ${(panes.length - 2) * 120}px)` : "";
   if (panes.length > 1) { panes[0].setStretchFactor(panes.length > 3 ? 2.2 : 3); for (let i = 1; i < panes.length; i++) panes[i].setStretchFactor(1); }
@@ -414,13 +417,16 @@ async function dibujar() {
       FIBN.forEach(([r, col]) => { const v = dw.b.p - (dw.b.p - dw.a.p) * r; const sf = chart.addSeries(LW.LineSeries, { color: col, lineWidth: r === 0.618 || r === 0.5 ? 2 : 1, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: `${(r * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })}%` }, 0); sf.setData([{ time: all[ia], value: v }, { time: all[end], value: v }]); });
       return;
     }
-    if (dw.k === "h") velasS.createPriceLine({ price: dw.p, color: "#4c8dff", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "" });
+    const cd = dw.c || "#4c8dff";
+    if (dw.k === "h") velasS.createPriceLine({ price: dw.p, color: cd, lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "" });
+    if (dw.k === "r") { const all = time.concat(futuro(time[n - 1], 8, st.tf)); const sr2 = chart.addSeries(LW.LineSeries, { color: cd, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false }, 0); sr2.setData([{ time: all[idxDe(dw.t)], value: dw.p }, { time: all[all.length - 1], value: dw.p }]); return; }
+    if (dw.k === "v") { const sv = chart.addSeries(LW.HistogramSeries, { color: cd + "aa", priceScaleId: "vline", priceLineVisible: false, lastValueVisible: false, base: 0 }, 0); sv.priceScale().applyOptions({ scaleMargins: { top: 0, bottom: 0 }, visible: false }); sv.setData([{ time: time[idxDe(dw.t)], value: 1 }]); return; }
     if (dw.k === "t") {
       let ia = idxDe(dw.a.t), ib = idxDe(dw.b.t), pa = dw.a.p, pb = dw.b.p;
       if (ib < ia) { [ia, ib] = [ib, ia]; [pa, pb] = [pb, pa]; }
       if (ib === ia) return;
       const all = time.concat(futuro(time[n - 1], 8, st.tf)), end = all.length - 1, m = (pb - pa) / (ib - ia);
-      const sl = chart.addSeries(LW.LineSeries, { color: "#4c8dff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, 0);
+      const sl = chart.addSeries(LW.LineSeries, { color: cd, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, 0);
       sl.setData([{ time: all[ia], value: pa }, { time: all[end], value: pa + m * (end - ia) }]);
     }
   });
@@ -431,9 +437,24 @@ async function dibujar() {
     let price = velasS.coordinateToPrice(p.point.y); if (price == null) return;
     const tt = fmtTime(p.time);
     if (st.iman) { const i = time.indexOf(tt); if (i >= 0) { const cands = st.tipoG === "linea" || st.tipoG === "area" ? [d.c[i]] : [d.o[i], d.h[i], d.l[i], d.c[i]]; price = cands.reduce((b2, x) => (Math.abs(x - price) < Math.abs(b2 - price) ? x : b2), cands[0]); } }
-    if (st.dib === "h") { const a = getDib(); a.push({ k: "h", p: price }); setDib(a); st.dib = null; $("gDrawMsg").textContent = "Línea agregada. Queda guardada para este activo."; dibujar(); }
+    if (st.dib === "e") { // borrador: el dibujo más cercano al toque
+      const a = getDib(), y0 = p.point.y, i0 = time.indexOf(tt); let mejor = -1, md = 16;
+      a.forEach((dw, j) => {
+        let yy = null;
+        if (dw.k === "h" || (dw.k === "r" && tt >= dw.t)) yy = velasS.priceToCoordinate(dw.p);
+        if (dw.k === "v") { const dx = Math.abs(idxDe(dw.t) - i0) * (chart.timeScale().options().barSpacing || 6); if (dx < md) { md = dx; mejor = j; } return; }
+        if (dw.k === "t" || dw.k === "f") { let ia = idxDe(dw.a.t), ib = idxDe(dw.b.t), pa = dw.a.p, pb = dw.b.p; if (ib < ia) { [ia, ib] = [ib, ia]; [pa, pb] = [pb, pa]; }
+          if (dw.k === "t" && ib > ia) yy = velasS.priceToCoordinate(pa + ((pb - pa) / (ib - ia)) * (i0 - ia));
+          if (dw.k === "f") [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].forEach((r) => { const y = velasS.priceToCoordinate(dw.b.p - (dw.b.p - dw.a.p) * r); if (y != null && Math.abs(y - y0) < md) { md = Math.abs(y - y0); mejor = j; } }); }
+        if (yy != null && Math.abs(yy - y0) < md) { md = Math.abs(yy - y0); mejor = j; }
+      });
+      if (mejor < 0) { $("gDrawMsg").textContent = "No hay ningún dibujo ahí. Tocá justo sobre la línea que querés borrar."; return; }
+      a.splice(mejor, 1); setDib(a); $("gDrawMsg").textContent = "Dibujo borrado. Tocá otro o apagá el borrador."; dibujar(); return;
+    }
+    if (st.dib === "r" || st.dib === "v") { const a = getDib(); a.push(st.dib === "r" ? { k: "r", t: tt, p: price, c: st.colDib } : { k: "v", t: tt, c: st.colDib }); setDib(a); st.dib = null; $("gDrawMsg").textContent = "Dibujo agregado."; dibujar(); return; }
+    if (st.dib === "h") { const a = getDib(); a.push({ k: "h", p: price, c: st.colDib }); setDib(a); st.dib = null; $("gDrawMsg").textContent = "Línea agregada. Queda guardada para este activo."; dibujar(); }
     else if (!st.dibA) { st.dibA = { t: tt, p: price }; $("gDrawMsg").textContent = st.dib === "f" ? "Ahora tocá el otro extremo (máximo o mínimo)." : "Ahora tocá el segundo punto de la línea."; }
-    else { const a = getDib(); a.push({ k: st.dib === "f" ? "f" : "t", a: st.dibA, b: { t: tt, p: price } }); setDib(a); const fue = st.dib; st.dib = null; st.dibA = null; $("gDrawMsg").textContent = fue === "f" ? "Fibonacci agregado." : "Línea de tendencia agregada."; dibujar(); }
+    else { const a = getDib(); a.push({ k: st.dib === "f" ? "f" : "t", a: st.dibA, b: { t: tt, p: price }, c: st.colDib }); setDib(a); const fue = st.dib; st.dib = null; st.dibA = null; $("gDrawMsg").textContent = fue === "f" ? "Fibonacci agregado." : "Línea de tendencia agregada."; dibujar(); }
   });
 
   if (marks.length) LW.createSeriesMarkers(velasS, marks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)));
@@ -443,7 +464,8 @@ async function dibujar() {
   // indicadores activos, con × para quitarlos (como en TradingView)
   const chipsI = [...st.ind].map((k) => { const x = IND.find((y) => y.k === k); return x ? { k, l: x.l } : null; }).filter(Boolean)
     .concat(st.fib ? [{ k: "@fib", l: "Auto Fibonacci" }] : [], st.ell ? [{ k: "@ell", l: "Auto Elliott" }] : [], st.sr ? [{ k: "@sr", l: "Soportes y resistencias" }] : [], st.vol ? [{ k: "@vol", l: "Volumen" }] : []);
-  $("gIndC").innerHTML = chipsI.map((c) => `<span class="ichip"><button type="button" class="ichip-n" data-icfg title="Configurar indicadores">${esc(c.l)}</button><button type="button" class="ichip-x" data-iq="${esc(c.k)}" aria-label="Quitar ${esc(c.l)}" title="Quitar">×</button></span>`).join("");
+  $("gIndC").innerHTML = chipsI.map((c) => { const oc = OCULTOS.has(c.k); return `<span class="ichip${oc ? " off" : ""}"><button type="button" class="ichip-n" data-icfg title="Configurar indicadores">${esc(c.l)}</button>${c.k[0] !== "@" ? `<button type="button" class="ichip-o" data-io="${esc(c.k)}" aria-label="${oc ? "Mostrar" : "Ocultar"} ${esc(c.l)}" title="${oc ? "Mostrar" : "Ocultar"}">${oc ? "◌" : "👁"}</button>` : ""}<button type="button" class="ichip-x" data-iq="${esc(c.k)}" aria-label="Quitar ${esc(c.l)}" title="Quitar">×</button></span>`; }).join("");
+  $("gIndC").querySelectorAll("[data-io]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const k = b.dataset.io; if (OCULTOS.has(k)) OCULTOS.delete(k); else OCULTOS.add(k); LS.set("graf.ocultos", JSON.stringify([...OCULTOS])); dibujar(); }));
   $("gIndC").querySelectorAll("[data-iq]").forEach((b) => (b.onclick = (e) => {
     e.stopPropagation(); const k = b.dataset.iq;
     if (k[0] === "@") { const m = { "@fib": "fib", "@ell": "ell", "@sr": "sr", "@vol": "vol" }[k]; st[m] = false; const btn = { fib: "gFibB", ell: "gEllB", sr: "gSR", vol: "gVol" }[m]; $(btn).setAttribute("aria-pressed", "false"); }
@@ -599,9 +621,9 @@ function cabecera(raw) {
 }
 
 function dibUI() {
-  $("gDH").setAttribute("aria-pressed", String(st.dib === "h")); $("gDT").setAttribute("aria-pressed", String(st.dib === "t")); $("gDF").setAttribute("aria-pressed", String(st.dib === "f")); $("gMag").setAttribute("aria-pressed", String(st.iman));
+  $("gDH").setAttribute("aria-pressed", String(st.dib === "h")); $("gDT").setAttribute("aria-pressed", String(st.dib === "t")); $("gDF").setAttribute("aria-pressed", String(st.dib === "f")); ["gDR:r", "gDV:v", "gDE:e"].forEach((x) => { const [id, k] = x.split(":"); $(id).setAttribute("aria-pressed", String(st.dib === k)); }); $("gMag").setAttribute("aria-pressed", String(st.iman));
   $("gchartBox").classList.toggle("drawing", !!st.dib);
-  if (st.dib) $("gDrawMsg").textContent = (st.dib === "h" ? "Tocá el gráfico en el precio donde querés la línea horizontal." : st.dib === "f" ? (st.dibA ? "Ahora tocá el otro extremo (máximo o mínimo)." : "Tocá el primer extremo del tramo (un mínimo o un máximo).") : st.dibA ? "Ahora tocá el segundo punto de la línea." : "Tocá el primer punto de la línea de tendencia.") + (st.iman ? " Imán activo: se pega a la vela." : "");
+  if (st.dib) $("gDrawMsg").textContent = (st.dib === "e" ? "Borrador: tocá el dibujo que querés borrar." : st.dib === "r" ? "Tocá dónde empieza el rayo: sigue hacia la derecha." : st.dib === "v" ? "Tocá la fecha donde querés la línea vertical." : st.dib === "h" ? "Tocá el gráfico en el precio donde querés la línea horizontal." : st.dib === "f" ? (st.dibA ? "Ahora tocá el otro extremo (máximo o mínimo)." : "Tocá el primer extremo del tramo (un mínimo o un máximo).") : st.dibA ? "Ahora tocá el segundo punto de la línea." : "Tocá el primer punto de la línea de tendencia.") + (st.iman ? " Imán activo: se pega a la vela." : "");
 }
 
 // ---------- favoritos ----------
@@ -661,6 +683,10 @@ function toolbar() {
   $("gCmpX").onclick = () => ponerCmp("");
   // dibujar
   $("gDH").onclick = () => { st.dib = st.dib === "h" ? null : "h"; st.dibA = null; if (!st.dib) $("gDrawMsg").textContent = ""; dibUI(); };
+  const herr = (id, k) => ($(id).onclick = () => { st.dib = st.dib === k ? null : k; st.dibA = null; if (!st.dib) $("gDrawMsg").textContent = ""; dibUI(); });
+  herr("gDR", "r"); herr("gDV", "v"); herr("gDE", "e");
+  $("gDC").innerHTML = COLORES_DIB.map((c) => `<button type="button" data-col="${c}" style="--c:${c}" aria-label="Color" aria-pressed="${c === st.colDib}"></button>`).join("");
+  $("gDC").querySelectorAll("[data-col]").forEach((b) => (b.onclick = () => { st.colDib = b.dataset.col; LS.set("graf.colDib", st.colDib); $("gDC").querySelectorAll("[data-col]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   $("gDF").onclick = () => { st.dib = st.dib === "f" ? null : "f"; st.dibA = null; if (!st.dib) $("gDrawMsg").textContent = ""; dibUI(); };
   $("gMag").onclick = () => { st.iman = !st.iman; LS.set("graf.iman", st.iman ? "1" : "0"); if (chart) chart.applyOptions({ crosshair: { mode: st.iman ? ((window.LightweightCharts.CrosshairMode && window.LightweightCharts.CrosshairMode.MagnetOHLC) ?? 1) : 0 } }); dibUI(); };
   $("gDU").onclick = () => { const a = getDib(); if (!a.length) return; a.pop(); setDib(a); $("gDrawMsg").textContent = "Último dibujo borrado."; dibujar(); };
