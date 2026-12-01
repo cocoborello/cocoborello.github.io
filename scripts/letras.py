@@ -37,6 +37,8 @@ def main():
             # solo letras capitalizables a tasa fija (S… = LECAP, T… = BONCAP); se descartan las que siguen al dólar o a la inflación
             if not t or not re.match(r"^[ST]\d{2}[A-Z]\d$", t) or not (p and tea is not None and dias and dias > 0 and venc):
                 continue
+            if (num(x.get("temPorcentaje")) or 0) < 0.5:  # tasa casi nula: no es una letra a tasa fija comparable
+                continue
             vf = p * (1 + tea / 100) ** (dias / 365)
             out["letras"].append({"t": t, "venc": venc, "vf": round(vf, 4), "p": p, "tea": tea / 100, "tem": (num(x.get("temPorcentaje")) or 0) / 100,
                                   "tna": (num(x.get("tnaPorcentaje")) or 0) / 100, "dias": int(dias), "vol": num(x.get("volumenEfectivoArs"))})

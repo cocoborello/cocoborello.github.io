@@ -1,7 +1,7 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612012041";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON } from "./bonos.js?v=202612012041";
+import { mapaCalor } from "./mapacalor.js?v=202612012049";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612012049";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,7 +19,15 @@ const serie = (k) => SERIES[k] || (SERIES[k] = fetch(`data/arg/${k}.json`, { cac
 const cargar = () => cargando || (cargando = Promise.all([
   fetch("data/argentina.json?v=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
   fetch("data/ons.json?v=" + new Date().toISOString().slice(0, 10), { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-]).then(([j, o]) => {
+  fetch("data/rentafija.json?v=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+]).then(([j, o, rf]) => {
+  if (j) {
+    // BOPREAL: van con los bonos en dólares (precio inicial del archivo; después, en vivo)
+    const pb = Object.fromEntries(((rf && rf.bopreal) || []).map((x) => [x.t, x]));
+    j.bonos = (j.bonos || []).concat(BOPREAL.map((b) => ({ t: b.t, n: b.n, tipo: "BOPREAL", p: pb[b.t] ? pb[b.t].p : null, ch: pb[b.t] ? pb[b.t].ch : null, vol: pb[b.t] ? pb[b.t].vol : null })));
+    j.letras = ((rf && rf.letras) || []).map((l) => ({ ...l }));
+    j.rfAct = rf && rf.actualizado;
+  }
   if (j) { j.ons = ((o && o.ons) || []).map((x) => { registrarON(x); return { ...x, n: emisorCorto(x.emisor) + (x.clase ? " · " + x.clase : ""), p: x.p ?? null, ch: x.ch ?? null, vol: x.vol ?? null }; }); A = j; }
   return A;
 }).finally(() => { cargando = null; }));
@@ -128,7 +136,7 @@ let ORD = "ch";
 const pc1 = (x) => (x == null || !isFinite(x) ? "—" : nf(x * 100, 1) + "%");
 const usd = (x, d = 0) => (x == null || !isFinite(x) ? "—" : "US$ " + nf(x, d));
 let ORDB = LS.get("ag.ordb") || "tir";
-function analisisBonos() { const liq = liquidacion(); return (A.bonos || []).map((b) => ({ b, a: analizar(b.t, b.p, liq) })).filter((x) => x.a); }
+function analisisBonos() { const liq = liquidacion(); return (A.bonos || []).filter((b) => b.p > 0).map((b) => ({ b, a: analizar(b.t, b.p, liq) })).filter((x) => x.a); }
 function bonos() {
   const T = analisisBonos(); if (!T.length) return "";
   const tipo = LS.get("ag.bonos") || "Todos", L = T.filter((x) => tipo === "Todos" || x.b.tipo === tipo);
@@ -136,7 +144,7 @@ function bonos() {
   L.sort((p, q) => (k(p) < k(q) ? -1 : k(p) > k(q) ? 1 : 0));
   const th = (c, l, t) => `<th class="n"><button type="button" class="ag-ord${ORDB === c ? " on" : ""}" data-ordb="${c}" title="${t}">${l}</button></th>`;
   return `<section class="card" id="ag-bonos"><div class="card-h"><div><h2>Renta fija en dólares</h2><span class="sub">Globales y Bonares · en vivo · cada 100 nominales</span></div><span class="chip live">Liquidación ${fd(T[0].a.liq).slice(0, 5)}</span></div>
-    <div class="seg-p" role="group" aria-label="Tipo de bono">${["Todos", "Globales", "Bonares"].map((t) => `<button type="button" data-bt="${t}" aria-pressed="${t === tipo}">${t}</button>`).join("")}</div>
+    <div class="seg-p" role="group" aria-label="Tipo de bono">${["Todos", "Globales", "Bonares", "BOPREAL"].map((t) => `<button type="button" data-bt="${t}" aria-pressed="${t === tipo}">${t}</button>`).join("")}</div>
     <div class="tbl-wrap"><table class="mtab rf"><thead><tr><th>Bono</th><th class="n">Precio</th>${th("tir", "TIR", "Ordenar por TIR")}${th("par", "Paridad", "Ordenar por paridad")}${th("dur", "Duration", "Ordenar por duration")}<th class="n">Próximo pago</th><th class="n">Hoy</th></tr></thead><tbody>
     ${L.map(({ b, a }) => `<tr><td><button type="button" class="tkl" data-bono="${esc(b.t)}">${esc(b.t)}</button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n"><b>${pc1(a.tir)}</b></td><td class="n">${pc1(a.paridad)}</td><td class="n">${nf(a.mod, 2)}</td><td class="n"><small>${fd(a.prox.f).slice(0, 5)}/${a.prox.f.slice(2, 4)} · US$ ${nf(a.prox.int + a.prox.am, 2)}</small></td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td></tr>`).join("")}</tbody></table></div>
     <details class="fold rf-ayuda"><summary><span>¿Qué es cada dato?</span></summary><ul>
@@ -144,7 +152,8 @@ function bonos() {
       <li><b>Paridad:</b> el precio contra lo que el bono "vale" según lo que debe (valor técnico). 70 % = pagás 70 centavos por cada dólar que te deben.</li>
       <li><b>Duration:</b> cuánto se mueve el precio si cambia la tasa. Duration 4 = si la TIR baja 1 punto, el bono sube cerca de 4 %.</li>
       <li><b>Interés corrido:</b> el interés que el bono acumuló desde el último pago; ya está incluido en el precio.</li>
-      <li><b>Globales</b> (GD): ley de Nueva York. <b>Bonares</b> (AL, AE): ley argentina. Pagan los mismos montos, pero los Globales suelen rendir menos por su mayor protección legal.</li></ul></details>
+      <li><b>Globales</b> (GD): ley de Nueva York. <b>Bonares</b> (AL, AE): ley argentina. Pagan los mismos montos, pero los Globales suelen rendir menos por su mayor protección legal.</li>
+      <li><b>BOPREAL</b>: bonos en dólares del Banco Central. La Serie 1 paga 5 % y devuelve el capital en abril y octubre de 2027; la Serie 4, 3 % y todo en octubre de 2028. Pagan en abril y octubre: sirven para completar la renta de los meses en que no pagan los Globales ni los Bonares. La Serie 1 rinde muy poco porque cotiza cerca de lo que queda por cobrar: el mercado paga sus opciones de rescate anticipado en pesos.</li></ul></details>
     <p class="note">Tocá un bono para ver su flujo de fondos, la sensibilidad a la tasa y su precio en el tiempo. Precios de BYMA en dólares (especie D), con unos minutos de demora. No es una recomendación de compra.</p></section>`;
 }
 // ---------- obligaciones negociables en dólares ----------
@@ -184,14 +193,14 @@ function curva() {
   for (let v = y0; v <= y1; v += Math.max(1, Math.round((y1 - y0) / 5))) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width=".7"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}%</text>`;
   for (let v = 0; v <= x1; v++) g += `<text x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle" font-size="11" fill="var(--mut)">${v}</text>`;
   g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="var(--mut)">duration (años)</text>`;
-  [["Globales", "var(--accent)"], ["Bonares", "#f5b942"]].forEach(([tp, col]) => {
+  [["Globales", "var(--accent)"], ["Bonares", "#f5b942"], ["BOPREAL", "#c084fc"]].forEach(([tp, col]) => {
     const P = T.filter((x) => x.b.tipo === tp).sort((p, q) => p.a.mod - q.a.mod); if (!P.length) return;
     g += `<polyline points="${P.map((x) => X(x.a.mod).toFixed(1) + "," + Y(x.a.tir * 100).toFixed(1)).join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="${tp === "Bonares" ? "5 4" : ""}"/>`;
     P.forEach((x) => { g += `<circle cx="${X(x.a.mod)}" cy="${Y(x.a.tir * 100)}" r="5" fill="${col}" stroke="var(--surface)" stroke-width="1.5" style="cursor:pointer" data-bono="${esc(x.b.t)}"><title>${esc(x.b.t)}: TIR ${pc1(x.a.tir)} · duration ${nf(x.a.mod, 2)}</title></circle><text x="${X(x.a.mod) + 7}" y="${Y(x.a.tir * 100) - 6}" font-size="11" font-weight="700" fill="var(--ink)">${esc(x.b.t.replace(/D$/, ""))}</text>`; });
   });
   // obligaciones negociables: puntos chicos, sin línea (las que entran en la escala)
   analisisONs().filter((x) => x.a && x.a.mod <= x1 && x.a.tir * 100 >= y0 && x.a.tir * 100 <= y1).forEach((x) => { g += `<circle cx="${X(x.a.mod)}" cy="${Y(x.a.tir * 100)}" r="3.5" fill="var(--mut)" fill-opacity=".7" style="cursor:pointer" data-bono="${esc(x.b.t)}"><title>${esc(x.b.t)} ${esc(x.b.n)}: TIR ${pc1(x.a.tir)} · duration ${nf(x.a.mod, 2)}</title></circle>`; });
-  box.innerHTML = g + `</svg><div class="legend"><span><i style="background:var(--accent)"></i>Globales (ley Nueva York)</span><span><i style="background:#f5b942"></i>Bonares (ley argentina)</span><span><i style="background:var(--mut)"></i>Obligaciones negociables</span></div>`;
+  box.innerHTML = g + `</svg><div class="legend"><span><i style="background:var(--accent)"></i>Globales (ley Nueva York)</span><span><i style="background:#f5b942"></i>Bonares (ley argentina)</span><span><i style="background:#c084fc"></i>BOPREAL</span><span><i style="background:var(--mut)"></i>Obligaciones negociables</span></div>`;
   box.querySelectorAll("[data-bono]").forEach((c) => (c.onclick = () => detalle(c.dataset.bono, true)));
   const par = {}; T.forEach((x) => { const s = x.a.serie; (par[s] = par[s] || {})[x.b.tipo] = x; });
   const fil = Object.values(par).filter((p) => p.Globales && p.Bonares).map((p) => `<span><b>${esc(p.Bonares.b.t.replace(/D$/, ""))}</b> rinde <b class="${p.Bonares.a.tir >= p.Globales.a.tir ? "pos" : "neg"}">${nf((p.Bonares.a.tir - p.Globales.a.tir) * 100, 2)} pts</b> más que el ${esc(p.Globales.b.t.replace(/D$/, ""))}</span>`);
@@ -199,7 +208,7 @@ function curva() {
 }
 function instrumentos() {
   const liq = liquidacion(), L = [];
-  (A.bonos || []).forEach((b) => { const a = analizar(b.t, b.p, liq); if (a) L.push({ t: b.t, n: b.n, p: b.p, a, g: "Bonos del Estado" }); });
+  (A.bonos || []).filter((b) => b.p > 0).forEach((b) => { const a = analizar(b.t, b.p, liq); if (a) L.push({ t: b.t, n: b.n, p: b.p, a, g: b.tipo === "BOPREAL" ? "BOPREAL (Banco Central)" : "Bonos del Estado" }); });
   (A.ons || []).filter((b) => b.ok && b.p > 0).forEach((b) => { const a = analizar(b.t, b.p, liq); if (a) L.push({ t: b.t, n: b.n, p: b.p, a, g: "Obligaciones negociables" }); });
   return L;
 }
@@ -214,7 +223,7 @@ function rentaHTML() {
 }
 function rentaArmar(filas) {
   const box = $("agRentaF"); if (!box) return;
-  const I = instrumentos(), opt = (sel) => `<option value="">Elegí…</option>${["Bonos del Estado", "Obligaciones negociables"].map((g) => `<optgroup label="${g}">${I.filter((x) => x.g === g).map((x) => `<option value="${esc(x.t)}"${x.t === sel ? " selected" : ""}>${esc(x.t)} · ${esc(x.n)} · TIR ${pc1(x.a.tir)}</option>`).join("")}</optgroup>`).join("")}`;
+  const I = instrumentos(), opt = (sel) => `<option value="">Elegí…</option>${["Bonos del Estado", "BOPREAL (Banco Central)", "Obligaciones negociables"].map((g) => `<optgroup label="${g}">${I.filter((x) => x.g === g).map((x) => `<option value="${esc(x.t)}"${x.t === sel ? " selected" : ""}>${esc(x.t)} · ${esc(x.n)} · TIR ${pc1(x.a.tir)}</option>`).join("")}</optgroup>`).join("")}`;
   box.innerHTML = filas.map(([t, m], k) => `<div class="rf-fila"><select data-rt="${k}" aria-label="Bono u obligación negociable ${k + 1}">${opt(t)}</select><input inputmode="decimal" data-rm="${k}" placeholder="US$" value="${esc(m || "")}" aria-label="Monto en dólares ${k + 1}"><button type="button" class="btn ghost sm" data-rq="${k}" aria-label="Quitar fila ${k + 1}">×</button></div>`).join("");
   const leer = () => [...box.querySelectorAll(".rf-fila")].map((f) => [f.querySelector("select").value, f.querySelector("input").value]);
   box.querySelectorAll("select,input").forEach((e) => e.addEventListener(e.tagName === "SELECT" ? "change" : "input", () => { LS.set("ag.renta2", JSON.stringify(leer())); renta(); }));
@@ -246,6 +255,33 @@ function renta() {
     <div class="rf-cal" role="img" aria-label="Calendario de cobros de los próximos 24 meses">${M.map(([k, v]) => `<div class="rf-m${v.int + v.am ? "" : " rf-vacio"}" title="${MES[+k.slice(5) - 1]} ${k.slice(0, 4)}: interés ${usd(v.int, 2)} + capital ${usd(v.am, 2)}"><span class="rf-v">${v.int + v.am ? usd(v.int + v.am) : "—"}</span><i class="rf-b"><i class="rf-bi" style="height:${((v.int / mx) * 100).toFixed(1)}%"></i><i class="rf-ba" style="height:${((v.am / mx) * 100).toFixed(1)}%"></i></i><small>${MES[+k.slice(5) - 1]} ${k.slice(2, 4)}</small></div>`).join("")}</div>
     <div class="legend"><span><i style="background:var(--accent)"></i>Interés</span><span><i style="background:var(--pos)"></i>Devolución de capital</span></div>
     <p class="note">Nominales que comprarías: ${pos.map((p) => `${esc(p.t)} ${nf(p.vn, 0)}`).join(" · ")}. ${cob12 < 12 ? "Para cobrar todos los meses, sumá instrumentos que paguen en los meses vacíos (o tocá «Sugerir una renta para todos los meses»). " : ""}Cálculo con el precio de ahora, sin comisiones; los meses de pago marcados con * en la tabla de ON son estimados.</p>`;
+}
+// ---------- renta fija en pesos: LECAP y BONCAP (tasa fija, pagan todo al vencimiento) ----------
+function letrasAnalisis() { const liq = liquidacion(); return (A.letras || []).filter((l) => !(l.tem < 0.005)).map((l) => letra(l, l.p, liq)).filter((x) => x && x.tem > 0.003 && x.tem < 0.15).sort((a, b) => a.dias - b.dias); }
+function letrasHTML() {
+  const L = letrasAnalisis(); if (!L.length) return "";
+  const pf = (A.plazoFijo || [])[0], inf = (A.inflacion || []).slice(-1)[0], mej = L.reduce((m, x) => (x.tem > m.tem ? x : m), L[0]);
+  const pfm = pf ? pf.tna / 100 / 12 : null, infm = inf ? inf[1] / 100 : null;
+  const comp = `<div class="rf-tiles"><div><span>Mejor LECAP / BONCAP (${esc(mej.t)})</span><b class="pos">${pc1(mej.tem)} por mes</b></div>${pfm != null ? `<div><span>Plazo fijo (mejor banco)</span><b>${pc1(pfm)} por mes</b></div>` : ""}${infm != null ? `<div><span>Última inflación (${fd(inf[0]).slice(3)})</span><b>${pc1(infm)} por mes</b></div>` : ""}</div>
+    ${pfm != null && infm != null ? `<p class="sub">${mej.tem > infm ? `La mejor letra <b class="pos">le gana a la última inflación</b> por ${nf((mej.tem - infm) * 100, 2)} puntos por mes` : `La mejor letra <b class="neg">rinde menos que la última inflación</b>`} y ${mej.tem > pfm ? `<b class="pos">rinde más que el plazo fijo</b>` : `<b class="neg">rinde menos que el plazo fijo</b>`}. Si la inflación de los próximos meses baja, una tasa fija de hoy queda mejor; si sube, queda peor.</p>` : ""}`;
+  return `<section class="card" id="ag-pesos"><div class="card-h"><div><h2>Renta fija en pesos</h2><span class="sub">LECAP y BONCAP: tasa fija, cobrás todo al vencimiento · en vivo</span></div></div>
+    ${comp}
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabla de LECAP y BONCAP"><table class="mtab rf"><thead><tr><th>Letra</th><th class="n">Vence</th><th class="n">Días</th><th class="n">Precio</th><th class="n">Pago final</th><th class="n">TEM</th><th class="n">TNA</th><th class="n">TEA</th></tr></thead><tbody>
+    ${L.map((x) => `<tr><td><b>${esc(x.t)}</b><small class="sub"> ${x.t[0] === "S" ? "LECAP" : "BONCAP"}</small></td><td class="n">${fd(x.venc)}</td><td class="n">${x.dias}</td><td class="n">$ ${nf(x.precio, 2)}</td><td class="n">$ ${nf(x.vf, 2)}</td><td class="n"><b>${pc1(x.tem)}</b></td><td class="n">${pc1(x.tna)}</td><td class="n">${pc1(x.tea)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="rf-calc"><label>Si invertís $ <input inputmode="decimal" id="agLetM" value="${esc(LS.get("ag.letm") || "1.000.000")}" aria-label="Monto en pesos a invertir"></label><label>en <select id="agLetT" aria-label="Letra">${L.map((x) => `<option value="${esc(x.t)}"${x.t === (LS.get("ag.lett") || mej.t) ? " selected" : ""}>${esc(x.t)} (vence ${fd(x.venc)})</option>`).join("")}</select></label><div id="agLetR"></div></div>
+    <details class="fold rf-ayuda"><summary><span>¿Qué es cada dato?</span></summary><ul>
+      <li><b>LECAP</b> (empiezan con S) y <b>BONCAP</b> (con T): letras y bonos del Tesoro en pesos a tasa fija. No pagan nada en el medio: al vencimiento cobrás el "pago final" cada 100 nominales.</li>
+      <li><b>TEM</b>: lo que ganás por mes, ya capitalizado. Es la tasa para comparar con la inflación mensual y con el plazo fijo.</li>
+      <li><b>TNA</b>: la tasa anual "de cartel", como la del plazo fijo. <b>TEA</b>: lo que ganás en un año reinvirtiendo.</li></ul></details>
+    <p class="note">Pago final calculado con la tasa que publica ArgentinaDatos; las tasas se recalculan con el precio de BYMA de cada minuto (data912). Liquidación contado. No es una recomendación.</p></section>`;
+}
+function letrasCalc() {
+  const box = $("agLetR"); if (!box) return;
+  const m = parseFloat(String($("agLetM").value || "").replace(/\./g, "").replace(",", ".")), x = letrasAnalisis().find((y) => y.t === $("agLetT").value);
+  LS.set("ag.letm", $("agLetM").value); if (x) LS.set("ag.lett", x.t);
+  if (!(m > 0) || !x) { box.innerHTML = ""; return; }
+  const cobras = (m / x.precio) * x.vf;
+  box.innerHTML = `<p class="rf-res">El ${fd(x.venc)} cobrás <b class="pos">$ ${nf(cobras, 0)}</b>: ganás <b>$ ${nf(cobras - m, 0)}</b> (${pc1(x.directa)} en ${x.dias} días, ${pc1(x.tem)} por mes).</p>`;
 }
 function tasas() {
   const inf = (A.inflacion || []).slice(-12), pf = A.plazoFijo || [];
@@ -310,9 +346,9 @@ const jget = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json()
 const numV = (x) => { const v = Number(x); return isFinite(v) && v > 0 ? v : null; };
 async function enVivo() {
   if (!A) return false;
-  const [dol, acc, bon, rp, corp] = await Promise.all([
+  const [dol, acc, bon, rp, corp, notas] = await Promise.all([
     jget("https://dolarapi.com/v1/dolares"), jget("https://data912.com/live/arg_stocks"),
-    jget("https://data912.com/live/arg_bonds"), jget("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais/ultimo"), jget("https://data912.com/live/arg_corp"),
+    jget("https://data912.com/live/arg_bonds"), jget("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais/ultimo"), jget("https://data912.com/live/arg_corp"), jget("https://data912.com/live/arg_notes"),
   ]);
   let cambio = false, ok = false;
   const set = (o, k, v) => { if (v != null && o[k] !== v) { o[k] = v; cambio = true; } };
@@ -334,6 +370,8 @@ async function enVivo() {
     });
   };
   byma(acc, A.panel || []); byma(bon, A.bonos || []); byma(corp, A.ons || []);
+  if (Array.isArray(corp)) byma(corp, (A.bonos || []).filter((b) => b.tipo === "BOPREAL"));
+  const todasLetras = [].concat(Array.isArray(notas) ? notas : [], Array.isArray(bon) ? bon : []); if (todasLetras.length) byma(todasLetras, A.letras || []);
   // el índice propio del panel líder se mueve con el promedio de sus acciones
   if (Array.isArray(acc) && A.mervalFuente === "panel" && A.merval && A.merval.v) {
     const chs = (A.panel || []).map((x) => x.ch).filter((x) => x != null && isFinite(x));
@@ -352,7 +390,7 @@ function relojVivo() {
   vivoT = setInterval(async () => {
     const pan = $("p-arg"); if (!pan || pan.hidden || document.hidden || !A) return;
     const dlg = $("agDet"); if (dlg && dlg.open) return; // no mover nada mientras se mira el detalle
-    const ae = document.activeElement; if (ae && (ae.closest && (ae.closest("#ag-renta") || ae.id === "agOnQ"))) { if (await enVivo()) { renta(); onsTabla(); } return; }
+    const ae = document.activeElement; if (ae && (ae.closest && (ae.closest("#ag-renta") || ae.closest("#ag-pesos") || ae.id === "agOnQ"))) { if (await enVivo()) { renta(); onsTabla(); letrasCalc(); } return; }
     if (await enVivo()) render(); else { const e = $("agVivo"); if (e && VIVO) e.textContent = horaVivo(); }
   }, 60_000);
 }
@@ -368,7 +406,7 @@ async function render() {
     ${tiras()}
     <div class="ini-grid"><div class="ini-col">
       <section class="card" id="ag-merval"><div class="card-h"><h2>${A.mervalFuente === "panel" ? "Panel líder" : "Merval"}</h2><div class="seg-p" role="group" aria-label="Moneda del Merval"><button type="button" data-mm="ars" aria-pressed="${(LS.get("ag.mm") || "ars") === "ars"}">En pesos</button><button type="button" data-mm="usd" aria-pressed="${LS.get("ag.mm") === "usd"}">En dólares CCL</button></div></div><div id="agGMer"></div></section>
-      ${panel()}${bonos()}${curvaHTML()}${onsHTML()}${rentaHTML()}
+      ${panel()}${bonos()}${curvaHTML()}${onsHTML()}${rentaHTML()}${letrasHTML()}
     </div><div class="ini-col">
       <section class="card" id="ag-riesgo"><div class="card-h"><h2>Riesgo país</h2><span class="sub">puntos básicos (pb): cuanto más bajo, mejor</span></div><div id="agGRp"></div></section>
       ${dolares()}${tasas()}${noticias()}
@@ -398,6 +436,7 @@ function cablear(box) {
   box.querySelectorAll("[data-ordb]").forEach((b) => (b.onclick = () => { ORDB = b.dataset.ordb; LS.set("ag.ordb", ORDB); render(); }));
   const q = $("agOnQ"); if (q) q.addEventListener("input", () => { FILTRO_ON = q.value; onsTabla(); });
   curva(); onsTabla(); rentaArmar(rentaFilas()); renta();
+  ["agLetM", "agLetT"].forEach((id) => { const e = $(id); if (e) e.addEventListener(id === "agLetT" ? "change" : "input", letrasCalc); }); letrasCalc();
 }
 window.__argentina = render;
 window.__argDatos = () => cargar().then(() => A);

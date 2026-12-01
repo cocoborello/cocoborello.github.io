@@ -25,7 +25,7 @@ const SERIES = {
   "46": { venc: "2046-07-09", amort: cuotas("2025-01-09", 44), cupon: [["2020-09-04", 0.00125], ["2021-07-09", 0.01125], ["2022-07-09", 0.015], ["2023-07-09", 0.03625], ["2024-07-09", 0.04125], ["2027-07-09", 0.04375], ["2028-07-09", 0.05]] },
 };
 export const serieDe = (t) => { if (SERIES["ON:" + t]) return "ON:" + t; const m = /^(?:GD|AL|AE)(\d{2})/.exec(String(t || "")); return m && SERIES[m[1]] ? m[1] : null; };
-export const leyDe = (t) => (SERIES["ON:" + t] ? "obligación negociable" : /^GD/.test(t) ? "Nueva York" : "Argentina");
+export const leyDe = (t) => (SERIES["ON:" + t] ? SERIES["ON:" + t].etiqueta || "obligación negociable" : /^GD/.test(t) ? "Nueva York" : "Argentina");
 
 // obligaciones negociables (data/ons.json, armado con la ficha técnica de BYMA): tasa fija, pagos cada 12/frec meses
 // contados hacia atrás desde el vencimiento, amortización según la ficha
@@ -35,7 +35,7 @@ export function registrarON(o) {
   const paso = Math.round(12 / o.frec), fechas = new Set();
   for (let f = o.venc, i = 0; f > o.emision && i < 400; i++, f = masMeses(o.venc, -paso * i)) fechas.add(f);
   (o.amort || []).forEach(([f]) => fechas.add(f));
-  SERIES["ON:" + o.t] = { venc: o.venc, amort: o.amort, cupon: [[o.emision, o.tasa]], fechas: [...fechas].sort(), inicio: o.emision };
+  SERIES["ON:" + o.t] = { venc: o.venc, amort: o.amort, cupon: [[o.emision, o.tasa]], fechas: [...fechas].sort(), inicio: o.emision, etiqueta: o.etiqueta };
   delete CACHE["ON:" + o.t];
   return true;
 }
@@ -96,4 +96,21 @@ export function tirCartera(posiciones, liq = liquidacion()) {
   const F = []; posiciones.forEach((p) => p.a.fut.forEach((x) => F.push({ f: x.f, int: (x.int * p.vn) / 100, am: (x.am * p.vn) / 100 })));
   let lo = -0.5, hi = 3; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (vp(F, liq, m) > costo) lo = m; else hi = m; }
   return (lo + hi) / 2;
+}
+
+// BOPREAL (Banco Central), especie en dólares MEP (D). Ficha técnica de BYMA:
+//   Serie 1 (A, B, C y D): 5 % anual, paga el 30/4 y el 31/10; amortiza 50 % el 30/4/2027 y 50 % el 31/10/2027.
+//     Los tramos A, B y C además se pueden rescatar antes en pesos (opción del tenedor); acá se calcula hasta el vencimiento.
+//   Serie 4 A: 3 % anual, paga el 30/4 y el 31/10; todo al vencimiento, el 31/10/2028.
+export const BOPREAL = [
+  ...["A", "B", "C", "D"].map((k) => ({ t: `BP${k}7D`, n: `BOPREAL Serie 1 ${k}`, emision: "2024-04-30", venc: "2027-10-31", tasa: 0.05, frec: 2, amort: [["2027-04-30", 50], ["2027-10-31", 50]], ok: true, etiqueta: "Banco Central (BOPREAL)" })),
+  { t: "BPA8D", n: "BOPREAL Serie 4 A", emision: "2025-06-24", venc: "2028-10-31", tasa: 0.03, frec: 2, amort: [["2028-10-31", 100]], ok: true, etiqueta: "Banco Central (BOPREAL)" },
+];
+BOPREAL.forEach((o) => registrarON(o));
+
+// LECAP / BONCAP (pesos): pagan todo junto al vencimiento. Con el pago final cada 100 nominales y el precio de hoy:
+export function letra(l, precio, liq = liquidacion()) {
+  const dias = Math.round((D(l.venc) - D(liq)) / 864e5); if (!(dias > 0) || !(precio > 0) || !(l.vf > 0)) return null;
+  const r = l.vf / precio;
+  return { t: l.t, venc: l.venc, dias, precio, vf: l.vf, tna: (r - 1) * 365 / dias, tea: Math.pow(r, 365 / dias) - 1, tem: Math.pow(r, 30 / dias) - 1, directa: r - 1 };
 }

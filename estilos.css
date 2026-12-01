@@ -1280,3 +1280,8 @@ body.mc-bloq { overflow: hidden; }
 .rf-vacio .rf-v { color: var(--mut); }
 @media (max-width: 520px) { .rf-fila { grid-template-columns: 1fr 96px auto; } }
 .rf td:first-child small { display: block; white-space: normal; max-width: 190px; line-height: 1.25; margin-top: 2px; }
+.rf-calc { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 12px 0 4px; font-size: 14px; }
+.rf-calc input, .rf-calc select { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 15px var(--f-num); min-width: 0; max-width: 100%; }
+.rf-calc input { width: 140px; }
+.rf-calc #agLetR { flex-basis: 100%; }
+.rf-res { margin: 4px 0; font-size: 15px; }
