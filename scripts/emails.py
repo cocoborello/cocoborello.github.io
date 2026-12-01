@@ -359,6 +359,42 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
     return cuerpo, texto
 
 
+def resumen_auto(news, precios):
+    """Resumen armado sin IA, con los precios del último cierre y los titulares del día.
+    Se usa cuando la tarea de Claude no escribió data/resumen.json de hoy, así el email sale igual."""
+    fechas, cierres = precios.get("fechas") or [], precios.get("cierres") or {}
+    def var(t):
+        c = cierres.get(t) or []
+        v = [x for x in c[-2:] if x]
+        return (v[-1] / v[-2] - 1) if len(v) == 2 and len(c) >= 2 and c[-1] and c[-2] else None
+    def pc(x):
+        if x is None:
+            return "—"
+        x = round(x * 100, 1)
+        return ("+" if x > 0 else "−" if x < 0 else "") + f"{abs(x):.1f}".replace(".", ",") + "%"
+    spy, qqq, dia = var("SPY"), var("QQQ"), var("DIA")
+    ult = fechas[-1] if fechas else hoy_ar()
+    movs = sorted(((t, var(t)) for t in cierres if t not in ("SPY", "QQQ", "DIA") and tickers_validos([t])), key=lambda x: x[1] if x[1] is not None else 0)
+    movs = [m for m in movs if m[1] is not None]
+    suben, bajan = movs[-3:][::-1], movs[:3]
+    tono = "subió" if (spy or 0) > 0.002 else "bajó" if (spy or 0) < -0.002 else "quedó casi sin cambios"
+    titulo = f"El S&P 500 {tono} {pc(spy)} y el Nasdaq-100 {pc(qqq)}" if spy is not None else "Resumen del mercado"
+    tit = [n.get("ti", "") for n in (news.get("mercado") or [])[:3] if n.get("ti")]
+    arg = [n.get("ti", "") for n in (news.get("argentina") or [])[:2] if n.get("ti")]
+    par = [f"En el cierre del {fdate(ult)}, el S&P 500 {tono} {pc(spy)}, el Nasdaq-100 se movió {pc(qqq)}"
+           + (f" y el Dow Jones {pc(dia)}" if dia is not None else "") + "."]
+    if tit:
+        par.append("Lo que más se leyó en el mercado: " + "; ".join(tit) + ".")
+    if arg:
+        par.append("En Argentina: " + "; ".join(arg) + ".")
+    claves = [f"S&P 500 {pc(spy)} · Nasdaq-100 {pc(qqq)}"]
+    if suben:
+        claves.append("Las que más subieron: " + ", ".join(f"{t} {pc(v)}" for t, v in suben))
+    if bajan:
+        claves.append("Las que más bajaron: " + ", ".join(f"{t} {pc(v)}" for t, v in bajan))
+    return {"fecha": hoy_ar(), "titulo": titulo[:80], "resumen": par, "claves": claves, "auto": True}
+
+
 def main():
     if os.environ.get("SOLO_DEMANDA") == "1":
         # solo actualizar la lista anónima de tickers que piden los suscriptos (antes de que la IA busque noticias)
@@ -377,10 +413,12 @@ def main():
                "resumen": ["Este es un email de prueba para revisar el diseño y que el envío funcione. Desde el próximo día hábil, acá vas a leer lo que pasó en el mercado, escrito por IA en pocas líneas.",
                            "Los precios del panel de abajo son reales: son los del último cierre de Wall Street."],
                "claves": ["Email de prueba", "Precios reales del último cierre", "El resumen con IA llega cada día hábil a la noche"]}
-    if not res.get("resumen"):
-        sys.exit("No hay resumen del día (data/resumen.json); no se manda nada.")
-    if res.get("fecha") != hoy_ar() and not forzar and not solo:
-        print(f"El resumen es del {res.get('fecha')} y hoy es {hoy_ar()}: no se manda (evita repetir).")
+    if not res.get("resumen") or (res.get("fecha") != hoy_ar() and not forzar):
+        # la tarea de Claude no escribió el resumen de hoy: se arma uno automático con precios y titulares
+        print("Sin resumen de la IA para hoy: se arma uno automático con los precios y las noticias.")
+        res = resumen_auto(news, precios)
+    if not (precios.get("fechas") or []) and not solo:
+        print("Sin precios todavía: no se manda nada.")
         return
     ya = leer("email-enviado.json", {}).get("fecha")
     if ya == hoy_ar() and not solo and not forzar:
