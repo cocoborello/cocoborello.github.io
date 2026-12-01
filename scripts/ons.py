@@ -64,7 +64,7 @@ def numero(palabra):
 
 def interes(txt):
     """(tasa anual, pagos por año) o (None, motivo)."""
-    t = (txt or "").lower()
+    t = re.sub(r"\s+", " ", (txt or "").lower())
     if not t:
         return None, "sin dato de interés"
     if re.search(r"badlar|variable|sofr|tamar|cer\b|uva|margen", t):
@@ -74,14 +74,13 @@ def interes(txt):
         return None, "sin tasa"
     tasa = float(m.group(1).replace(",", ".")) / 100
     frec = next((n for k, n in FREC if k in t), None)
-    if frec is None:
-        return None, "sin frecuencia de pago"
-    return (tasa, frec), None
+    # la mayoría de las fichas solo dice "FIJO DE 7%": casi todas las ON en dólares pagan cada 6 meses
+    return (tasa, frec or 2, frec is None), None
 
 
 def amortizacion(txt, venc):
     """lista [[fecha, %]] o (None, motivo)."""
-    t = (txt or "").lower().replace("í", "i").replace("ú", "u")
+    t = re.sub(r"\s+", " ", (txt or "").lower().replace("í", "i").replace("ú", "u"))
     t = t.split("la totalidad de las condiciones")[0]
     if not t.strip():
         return None, "sin forma de amortización"
@@ -147,22 +146,27 @@ def main():
         if len(out) >= n:
             break
         if base in previo and previo[base].get("ficha_ok"):
-            out.append({**previo[base], "t": x["symbol"]})
-            continue
-        f = ficha(base)
-        if not f:
-            continue
-        venc = (f.get("fechaVencimiento") or "")[:10]
-        if not venc or venc < dt.date.today().isoformat():
-            continue
-        o = {"t": x["symbol"], "base": base, "emisor": (f.get("emisor") or "").strip(), "clase": (f.get("denominacion") or "").strip(),
-             "emision": (f.get("fechaEmision") or "")[:10], "venc": venc, "moneda": f.get("moneda") or "",
-             "interes_txt": (f.get("interes") or "").strip()[:200], "amort_txt": (f.get("formaAmortizacion") or "").split("La totalidad")[0].strip()[:300],
-             "isin": f.get("codigoIsin") or "", "ficha_ok": True}
+            o = {k: v for k, v in previo[base].items() if k not in ("tasa", "frec", "frec_est", "amort", "ok", "motivo")}
+            o["t"] = x["symbol"]
+            if o["venc"] < dt.date.today().isoformat():
+                continue
+        else:
+            f = ficha(base)
+            if not f:
+                continue
+            venc = (f.get("fechaVencimiento") or "")[:10]
+            if not venc or venc < dt.date.today().isoformat():
+                continue
+            o = {"t": x["symbol"], "base": base, "emisor": (f.get("emisor") or "").strip(), "clase": (f.get("denominacion") or "").strip(),
+                 "emision": (f.get("fechaEmision") or "")[:10], "venc": venc, "moneda": f.get("moneda") or "",
+                 "interes_txt": (f.get("interes") or "").strip()[:200], "amort_txt": (f.get("formaAmortizacion") or "").split("La totalidad")[0].strip()[:300],
+                 "isin": f.get("codigoIsin") or "", "ficha_ok": True}
+        venc = o["venc"]
+        o.update(p=x.get("c"), ch=(x["pct_change"] / 100 if isinstance(x.get("pct_change"), (int, float)) else None), vol=x.get("v"))  # último precio (la app lo actualiza en vivo)
         i, mot = interes(o["interes_txt"])
         a, mot2 = amortizacion(o["amort_txt"], venc) if i else (None, None)
         if i and a:
-            o.update(tasa=i[0], frec=i[1], amort=a, ok=True)
+            o.update(tasa=i[0], frec=i[1], frec_est=i[2], amort=a, ok=True)
         else:
             o.update(ok=False, motivo=mot or mot2)
         out.append(o)

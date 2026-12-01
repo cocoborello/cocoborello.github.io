@@ -24,8 +24,21 @@ const SERIES = {
   "41": { venc: "2041-07-09", amort: cuotas("2028-01-09", 28), cupon: [["2020-09-04", 0.00125], ["2021-07-09", 0.025], ["2022-07-09", 0.035], ["2029-07-09", 0.04875]] },
   "46": { venc: "2046-07-09", amort: cuotas("2025-01-09", 44), cupon: [["2020-09-04", 0.00125], ["2021-07-09", 0.01125], ["2022-07-09", 0.015], ["2023-07-09", 0.03625], ["2024-07-09", 0.04125], ["2027-07-09", 0.04375], ["2028-07-09", 0.05]] },
 };
-export const serieDe = (t) => { const m = /^(?:GD|AL|AE)(\d{2})/.exec(String(t || "")); return m && SERIES[m[1]] ? m[1] : null; };
-export const leyDe = (t) => (/^GD/.test(t) ? "Nueva York" : "Argentina");
+export const serieDe = (t) => { if (SERIES["ON:" + t]) return "ON:" + t; const m = /^(?:GD|AL|AE)(\d{2})/.exec(String(t || "")); return m && SERIES[m[1]] ? m[1] : null; };
+export const leyDe = (t) => (SERIES["ON:" + t] ? "obligación negociable" : /^GD/.test(t) ? "Nueva York" : "Argentina");
+
+// obligaciones negociables (data/ons.json, armado con la ficha técnica de BYMA): tasa fija, pagos cada 12/frec meses
+// contados hacia atrás desde el vencimiento, amortización según la ficha
+function masMeses(iso, n) { const d = D(iso), dia = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); const fin = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(dia, fin)); return ISO(d); }
+export function registrarON(o) {
+  if (!o || !o.ok || !o.t || !o.venc || !o.emision || !(o.tasa >= 0) || !o.frec) return false;
+  const paso = Math.round(12 / o.frec), fechas = new Set();
+  for (let f = o.venc, i = 0; f > o.emision && i < 400; i++, f = masMeses(o.venc, -paso * i)) fechas.add(f);
+  (o.amort || []).forEach(([f]) => fechas.add(f));
+  SERIES["ON:" + o.t] = { venc: o.venc, amort: o.amort, cupon: [[o.emision, o.tasa]], fechas: [...fechas].sort(), inicio: o.emision };
+  delete CACHE["ON:" + o.t];
+  return true;
+}
 
 const tasaEn = (S, inicioPeriodo) => { let r = S.cupon[0][1]; S.cupon.forEach(([f, x]) => { if (f <= inicioPeriodo) r = x; }); return r; };
 // 30/360 (convención de estos bonos)
@@ -36,8 +49,8 @@ const CACHE = {};
 export function flujos(serie) {
   if (CACHE[serie]) return CACHE[serie];
   const S = SERIES[serie], am = Object.fromEntries(S.amort), out = [];
-  let res = 100, prev = "2020-09-04";
-  for (const f of semestres("2021-01-09", 60)) {
+  let res = 100, prev = S.inicio || "2020-09-04";
+  for (const f of S.fechas || semestres("2021-01-09", 60)) {
     if (f > S.venc) break;
     const r = tasaEn(S, prev), int = res * r * dias360(prev, f) / 360, a = am[f] || 0;
     out.push({ f, int, am: a, res, tasa: r });
@@ -58,7 +71,7 @@ export function analizar(t, precio, liq = liquidacion()) {
   const serie = serieDe(t); if (!serie || !(precio > 0)) return null;
   const S = SERIES[serie], todos = flujos(serie), fut = todos.filter((x) => x.f > liq);
   if (!fut.length) return null;
-  const ult = todos.filter((x) => x.f <= liq).pop(), desde = ult ? ult.f : "2020-09-04";
+  const ult = todos.filter((x) => x.f <= liq).pop(), desde = ult ? ult.f : S.inicio || "2020-09-04";
   const residual = fut[0].res, tasa = tasaEn(S, desde);
   const corrido = residual * tasa * dias360(desde, liq) / 360, vt = residual + corrido;
   // TIR por bisección

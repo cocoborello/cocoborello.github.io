@@ -1271,3 +1271,12 @@ body.mc-bloq { overflow: hidden; }
 .rf-bi { display: block; background: var(--accent); }
 .rf-ba { display: block; background: var(--pos); }
 .rf-m small { font-size: 11px; color: var(--mut); white-space: nowrap; }
+/* obligaciones negociables y armá tu renta con filas */
+.rf-bus input { width: 100%; max-width: 380px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 15px var(--f); margin: 8px 0 4px; }
+.rf-filas { display: grid; gap: 8px; margin: 10px 0 8px; }
+.rf-fila { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; gap: 8px; align-items: center; }
+.rf-fila select, .rf-fila input { min-width: 0; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 14px var(--f); }
+.rf-fila input { font: 600 15px var(--f-num); }
+.rf-vacio .rf-v { color: var(--mut); }
+@media (max-width: 520px) { .rf-fila { grid-template-columns: 1fr 96px auto; } }
+.rf td:first-child small { display: block; white-space: normal; max-width: 190px; line-height: 1.25; margin-top: 2px; }
