@@ -1,0 +1,33 @@
+# Diagnóstico temporal: BOPREAL y LECAP (precios en data912 y fichas técnicas de BYMA).
+name: Diagnóstico de fuentes
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  letras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: |
+          for e in arg_notes arg_bonds arg_corp; do curl -s -m 25 "https://data912.com/live/$e" -o /tmp/$e.json; done
+          python3 - <<'PY'
+          import json, re, requests
+          H={"User-Agent":"Mozilla/5.0","Content-Type":"application/json"}
+          F="https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/bnown/fichatecnica/especies/general"
+          todo={}
+          for e in ("arg_notes","arg_bonds","arg_corp"):
+              try: a=json.load(open(f"/tmp/{e}.json"))
+              except Exception as x: print(e,"error",x); continue
+              print("==",e,len(a))
+              todo[e]=a
+          notes=todo.get("arg_notes",[])
+          print("notes ejemplo:",[(x["symbol"],x.get("c"),x.get("v")) for x in sorted(notes,key=lambda x:-(x.get("v") or 0))[:25]])
+          bp=[x for e in todo.values() for x in e if str(x.get("symbol","")).startswith("BP")]
+          print("BOPREAL:",[(x["symbol"],x.get("c"),x.get("v")) for x in bp])
+          muestra=[x["symbol"] for x in sorted(notes,key=lambda x:-(x.get("v") or 0))[:3]]+sorted({x["symbol"] for x in bp})[:6]
+          for s in muestra:
+              try:
+                  d=(requests.post(F,headers=H,json={"symbol":s},timeout=25).json() or {}).get("data") or []
+                  print("--",s,json.dumps({k:d[0].get(k) for k in ("emisor","denominacion","fechaEmision","fechaVencimiento","interes","formaAmortizacion","moneda","tipoEspecie")},ensure_ascii=False)[:700] if d else "sin ficha")
+              except Exception as x: print("--",s,"error",x)
+          PY
