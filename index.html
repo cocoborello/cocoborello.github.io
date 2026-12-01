@@ -33,24 +33,60 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Extra+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css?v=202612012049">
-<script src="prefs.js?v=202612012049"></script>
+<link rel="stylesheet" href="estilos.css?v=202612012056">
+<script src="prefs.js?v=202612012056"></script>
 </head>
 <body>
 <!-- Animación de apertura: una vez por sesión, ~1,3 s; se saltea con "reducir movimiento" o al tocar -->
-<div id="splash" class="splash" aria-hidden="true"><div class="sp-in">
-  <svg class="sp-chart" viewBox="0 0 320 120"><path class="sp-area" d="M0 104 L28 96 L52 100 L80 84 L104 88 L132 66 L160 72 L188 50 L214 56 L242 34 L270 40 L298 18 L320 12 L320 120 L0 120Z"/><path class="sp-line" d="M0 104 L28 96 L52 100 L80 84 L104 88 L132 66 L160 72 L188 50 L214 56 L242 34 L270 40 L298 18 L320 12"/></svg>
-  <div class="sp-bull"><i class="sp-ring r1"></i><i class="sp-ring r2"></i><span class="sp-dust"><i></i><i></i><i></i><i></i><i></i><i></i></span><div class="sp-logo"><img src="logo-192.webp" alt="" width="168" height="168"><i class="sp-glint"></i></div></div>
-  <b class="sp-t">Coco Borello</b><span class="sp-s">Tu cartera, clara y en dólares</span><span class="sp-toca">Tocá para entrar</span>
+<div id="splash" class="toro" aria-hidden="true"><div class="tr-esc">
+  <svg class="tr-flecha" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"><defs><filter id="trBrillo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <polyline class="tr-linea" points="200,262 228,226 244,240 272,190 290,204 320,140 336,152 368,74" filter="url(#trBrillo)"/>
+    <polygon class="tr-punta" points="384,48 352,70 378,88" filter="url(#trBrillo)"/></svg>
+  <div class="tr-toro">
+    <svg viewBox="0 0 200 210" class="tr-svg" role="presentation"><defs>
+      <linearGradient id="trMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0e4"/><stop offset=".45" stop-color="#3d7f99"/><stop offset="1" stop-color="#173246"/></linearGradient>
+      <linearGradient id="trCuerno" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d9d2bf"/><stop offset="1" stop-color="#fffaf0"/></linearGradient>
+      <radialGradient id="trOjo"><stop offset="0" stop-color="#eafff5"/><stop offset=".35" stop-color="#2ee59d"/><stop offset="1" stop-color="#2ee59d" stop-opacity="0"/></radialGradient></defs>
+      <g class="tr-cuerpo">
+        <path d="M30 128 Q100 92 170 128 L176 168 Q100 186 24 168 Z" fill="url(#trMetal)" stroke="#9fe7ff" stroke-opacity=".35"/>
+        <path d="M70 126 L100 150 L130 126" fill="none" stroke="#0e2333" stroke-opacity=".5" stroke-width="2"/>
+        <g class="tr-pata tr-pi"><rect x="66" y="156" width="20" height="36" rx="5" fill="url(#trMetal)"/><rect x="63" y="186" width="26" height="12" rx="3" fill="#0d1b26"/></g>
+        <g class="tr-pata tr-pd"><rect x="114" y="156" width="20" height="36" rx="5" fill="url(#trMetal)"/><rect x="111" y="186" width="26" height="12" rx="3" fill="#0d1b26"/></g>
+        <g class="tr-cabeza">
+          <path d="M72 52 C52 50 34 38 26 14 C40 30 54 38 78 42 Z" fill="url(#trCuerno)"/>
+          <path d="M128 52 C148 50 166 38 174 14 C160 30 146 38 122 42 Z" fill="url(#trCuerno)"/>
+          <ellipse cx="58" cy="70" rx="15" ry="8" transform="rotate(-18 58 70)" fill="#2b5c73"/>
+          <ellipse cx="142" cy="70" rx="15" ry="8" transform="rotate(18 142 70)" fill="#2b5c73"/>
+          <path d="M70 46 Q100 32 130 46 L138 92 Q130 132 100 144 Q70 132 62 92 Z" fill="url(#trMetal)" stroke="#9fe7ff" stroke-opacity=".45"/>
+          <path d="M88 48 L100 60 L112 48 M94 44 L100 52 L106 44" fill="none" stroke="#cfefff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+          <path d="M76 76 L94 82 M124 76 L106 82" stroke="#0a1620" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="86" cy="88" r="10" fill="url(#trOjo)" class="tr-ojo"/><circle cx="114" cy="88" r="10" fill="url(#trOjo)" class="tr-ojo"/>
+          <ellipse cx="100" cy="124" rx="24" ry="15" fill="#13293a"/>
+          <ellipse cx="91" cy="124" rx="4" ry="5" fill="#050b11"/><ellipse cx="109" cy="124" rx="4" ry="5" fill="#050b11"/>
+          <path d="M92 134 Q100 146 108 134" fill="none" stroke="#e8c15a" stroke-width="3.5" stroke-linecap="round"/>
+        </g>
+        <g class="tr-vapor"><circle cx="88" cy="136" r="3.5"/><circle cx="112" cy="136" r="3.5"/></g>
+      </g>
+      <g class="tr-grietas"><path d="M124 200 L104 208 M124 200 L146 207 M124 200 L118 210 M124 200 L136 210"/></g>
+    </svg>
+    <i class="tr-onda"></i><span class="tr-polvo"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  </div>
+  <b class="tr-nombre">Coco Borello</b><span class="tr-lema">Tu cartera, clara y en dólares</span><span class="tr-toca">Tocá para que pise</span>
 </div></div>
 <script>(function(){var s=document.getElementById("splash"),K="cc.splashOff";
-/* La apertura aparece cada vez que se abre la app y también al volver a ella después de 5 minutos (en Android,
-   volver retoma la misma pestaña sin recargar). Los celulares solo dejan vibrar después de un toque (el iPhone, nunca),
-   por eso espera el toque: al tocar, el toro "pisa", vibra y se entra. Si no se toca, entra sola a los 7 segundos. */
+/* Apertura: un toro de frente rasca el piso; al tocar levanta la pata y pisa fuerte (la pantalla tiembla y el
+   celular vibra), y de la pisada sale la flecha verde del logo hacia arriba. Los celulares solo dejan vibrar después
+   de un toque (el iPhone, nunca): por eso espera el toque; si no se toca, pisa solo a los 5 segundos.
+   Aparece cada vez que se abre la app y al volver a ella después de 5 minutos. */
 try{if(localStorage.getItem(K)==="1"){s.remove();return;}}catch(e){}
-var t=0,fin=function(){if(s.hidden)return;s.classList.add("sp-out");setTimeout(function(){s.hidden=true;s.classList.remove("sp-out","sp-pisa");},380);};
-var mostrar=function(){s.hidden=false;clearTimeout(t);t=setTimeout(fin,7000);};mostrar();
-s.addEventListener("pointerdown",function(){clearTimeout(t);try{navigator.vibrate&&navigator.vibrate([30,70,30,70,70]);}catch(e){}s.classList.add("sp-pisa");try{sessionStorage.setItem("cc.vib","1");}catch(e){}setTimeout(fin,420);});
+var t=0,pisando=false,timers=[];
+var fin=function(){if(s.hidden)return;s.classList.add("tr-sale");timers.push(setTimeout(function(){s.hidden=true;s.className="toro";pisando=false;},300));};
+var pisar=function(toque){if(pisando)return;pisando=true;clearTimeout(t);s.classList.add("tr-pisa");
+  timers.push(setTimeout(function(){s.classList.add("tr-golpe");try{if(toque&&navigator.vibrate)navigator.vibrate([90,40,160]);}catch(e){}},260));
+  timers.push(setTimeout(function(){s.classList.add("tr-sube");},420));
+  timers.push(setTimeout(fin,1550));};
+var mostrar=function(){timers.forEach(clearTimeout);timers=[];s.className="toro";s.hidden=false;pisando=false;clearTimeout(t);t=setTimeout(function(){pisar(false);},5000);};mostrar();
+s.addEventListener("pointerdown",function(){try{sessionStorage.setItem("cc.vib","1");}catch(e){}pisar(true);});
 var oculta=0;document.addEventListener("visibilitychange",function(){if(document.hidden){oculta=Date.now();}else if(oculta&&Date.now()-oculta>3e5){mostrar();}});})();</script>
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <noscript><p style="padding:16px">Cartera Coco Borello: seguí la cartera de Coco contra el S&amp;P 500 y armá la tuya con métricas profesionales, gráficos y noticias del mercado en español. Para usar la app, activá JavaScript en tu navegador.</p></noscript>
@@ -499,15 +535,15 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<script type="module" src="app.js?v=202612012049"></script>
-<script type="module" src="auth.js?v=202612012049"></script>
-<script type="module" src="importar.js?v=202612012049"></script>
-<script type="module" src="soporte.js?v=202612012049"></script>
-<script src="instalar.js?v=202612012049"></script>
-<script type="module" src="asistente.js?v=202612012049"></script>
-<script type="module" src="argentina.js?v=202612012049"></script>
-<script type="module" src="inicio.js?v=202612012049"></script>
-<script type="module" src="graficos.js?v=202612012049"></script>
+<script type="module" src="app.js?v=202612012056"></script>
+<script type="module" src="auth.js?v=202612012056"></script>
+<script type="module" src="importar.js?v=202612012056"></script>
+<script type="module" src="soporte.js?v=202612012056"></script>
+<script src="instalar.js?v=202612012056"></script>
+<script type="module" src="asistente.js?v=202612012056"></script>
+<script type="module" src="argentina.js?v=202612012056"></script>
+<script type="module" src="inicio.js?v=202612012056"></script>
+<script type="module" src="graficos.js?v=202612012056"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

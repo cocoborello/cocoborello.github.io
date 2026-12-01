@@ -64,7 +64,7 @@ test.describe("animación de apertura", () => {
     await page.waitForTimeout(3000);
     await expect(page.locator("#splash")).toBeVisible(); // espera el toque (hasta 7 segundos)
     await page.locator("#splash").click();
-    await expect(page.locator("#splash")).toBeHidden({ timeout: 2000 });
+    await expect(page.locator("#splash")).toBeHidden({ timeout: 3000 });
     expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(0);
     await page.reload();
     await expect(page.locator("#splash")).toBeVisible(); // vuelve a aparecer al abrir de nuevo
