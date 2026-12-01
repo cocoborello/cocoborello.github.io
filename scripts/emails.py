@@ -350,7 +350,7 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
     <td valign="top" style="padding-left:10px"><div style="font:800 14px {FONT};color:{INK}">Coco Borello</div>
     <div style="font:12px {FONT};color:{MUT}">Análisis · Trading · Educación</div>
     <div style="font:12px {FONT};margin-top:4px"><a href="{APP}" style="color:{ACC};text-decoration:none;font-weight:700">App</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/@cocoborello" style="color:{ACC};text-decoration:none;font-weight:700">YouTube</a></div></td></tr></table>
-  <p style="margin:16px 0 0;font:12px/1.55 {FONT};color:{MUT}">Resumen escrito por IA a partir de noticias del día (Bigdata.com y comunicados de las empresas) y precios de cierre (Yahoo Finance). Puede tener errores. Es información, no una recomendación de compra o venta.</p>
+  <p style="margin:16px 0 0;font:12px/1.55 {FONT};color:{MUT}">Resumen armado automáticamente con los precios de cierre (Yahoo Finance) y los titulares del día de medios financieros. Es información, no una recomendación de compra o venta.</p>
   <p style="margin:10px 0 0;font:12px/1.55 {FONT};color:{MUT}">Te llega porque te suscribiste en la app de Coco Borello. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".</p>
 </td></tr>
 </table></td></tr></table></body></html>"""
@@ -410,9 +410,9 @@ def main():
     if not res.get("resumen") and solo:
         # email de prueba: todavía no hay resumen escrito por la IA
         res = {"fecha": precios.get("actualizado", hoy_ar()), "titulo": "PRUEBA · Así se va a ver tu resumen diario",
-               "resumen": ["Este es un email de prueba para revisar el diseño y que el envío funcione. Desde el próximo día hábil, acá vas a leer lo que pasó en el mercado, escrito por IA en pocas líneas.",
+               "resumen": ["Este es un email de prueba para revisar el diseño y que el envío funcione. Desde el próximo día hábil, acá vas a leer lo que pasó en el mercado en pocas líneas.",
                            "Los precios del panel de abajo son reales: son los del último cierre de Wall Street."],
-               "claves": ["Email de prueba", "Precios reales del último cierre", "El resumen con IA llega cada día hábil a la noche"]}
+               "claves": ["Email de prueba", "Precios reales del último cierre", "El resumen llega cada día hábil a la noche"]}
     if not res.get("resumen") or (res.get("fecha") != hoy_ar() and not forzar):
         # la tarea de Claude no escribió el resumen de hoy: se arma uno automático con precios y titulares
         print("Sin resumen de la IA para hoy: se arma uno automático con los precios y las noticias.")
