@@ -40,7 +40,7 @@ test("modo demo: cartera de ejemplo sin cuenta ni nube", async ({ page }) => {
   page.on("pageerror", (e) => errores.push(e.message));
   await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
   await page.goto("/index.html?demo");
-  await page.evaluate(() => localStorage.setItem("cc.splashT", String(Date.now())));
+  await page.evaluate(() => localStorage.setItem("cc.splashOff", "1"));
   await page.reload();
   await expect(page.locator(".demo-bar")).toContainText("Modo demo");
   await page.evaluate(() => window.__show("mia"));
@@ -73,4 +73,19 @@ test("calculadora de posición: cuenta CEDEAR con el ratio", async ({ page }, in
   // 100 US$ de riesgo / 10 por acción = 10 acciones; NVDA tiene ratio 24 → 240 CEDEAR
   await expect(page.locator("#cOut")).toContainText("CEDEAR a comprar");
   await expect(page.locator("#cOut")).toContainText("240");
+});
+
+test("precios en vivo: Mi cartera se recalcula con la cotización de la rueda", async ({ page }) => {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const vivo = { ts: new Date().toISOString().slice(0, 19) + "Z", fecha: hoy, abierto: true, p: { SPY: 999, AAPL: 999, MSFT: 999, NVDA: 999 }, a: {} };
+  const errores = await abrir(page, { rutas: (p) => p.route("**/datos/vivo.json*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(vivo) })) });
+  await sesion(page);
+  await page.evaluate((d) => window.__setMia([{ id: "a1", data: { t: "AAPL", f: "2026-06-01", px: 100, q: 2 } }]), null);
+  await page.waitForFunction(() => window.__vivo && window.__vivo.p.AAPL === 999);
+  const r = await page.evaluate(() => { const d = window.__datos(); const s = d.series.AAPL; return { ult: s[s.length - 1], hoy: d.hoy }; });
+  expect(r.ult).toEqual([hoy, 999]);
+  expect(r.hoy).toBe(hoy);
+  await solapa(page, "mia");
+  await expect(page.locator("#mUpd")).toContainText("En vivo");
+  expect(errores).toEqual([]);
 });

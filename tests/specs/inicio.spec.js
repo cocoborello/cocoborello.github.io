@@ -56,21 +56,19 @@ test("la barra de abajo navega en el celular", async ({ page }, info) => {
 
 test.describe("animación de apertura", () => {
   test.use({ reducedMotion: "no-preference" });
-  test("aparece una vez por sesión y se va sola", async ({ page }) => {
+  test("aparece cada vez que se abre, espera el toque y vibra", async ({ page }) => {
     await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
+    await page.addInitScript(() => { navigator.vibrate = (p) => { (window.__vibs = window.__vibs || []).push(p); return true; }; });
     await page.goto("/index.html");
     await expect(page.locator("#splash")).toBeVisible();
-    await expect(page.locator("#splash")).toHaveCount(0, { timeout: 4000 });
-    await page.reload();
-    await expect(page.locator("#splash")).toHaveCount(0); // dentro de los 10 minutos no se repite
-    // pasados 10 minutos vuelve a aparecer, y al tocarla vibra y entra enseguida
-    await page.evaluate(() => { localStorage.setItem("cc.splashT", String(Date.now() - 11 * 60e3)); window.__vibs = []; });
-    await page.addInitScript(() => { navigator.vibrate = (p) => { (window.__vibs = window.__vibs || []).push(p); return true; }; });
-    await page.reload();
-    await expect(page.locator("#splash")).toBeVisible();
+    await page.waitForTimeout(3000);
+    await expect(page.locator("#splash")).toBeVisible(); // espera el toque (hasta 7 segundos)
     await page.locator("#splash").click();
-    await expect(page.locator("#splash")).toHaveCount(0, { timeout: 2000 });
-    expect(await page.evaluate(() => window.__vibs.length)).toBeGreaterThan(0);
+    await expect(page.locator("#splash")).toBeHidden({ timeout: 2000 });
+    expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(0);
+    await page.reload();
+    await expect(page.locator("#splash")).toBeVisible(); // vuelve a aparecer al abrir de nuevo
+    await expect(page.locator("#splash")).toBeHidden({ timeout: 9000 }); // sin tocar, entra sola
   });
 });
 

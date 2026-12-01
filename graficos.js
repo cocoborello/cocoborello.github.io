@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202611301937";
-import { renderFundamental } from "./fundamental.js?v=202611301937";
-import { montarCapa } from "./capa.js?v=202611301937";
+import * as I from "./indicadores.js?v=202612011916";
+import { renderFundamental } from "./fundamental.js?v=202612011916";
+import { montarCapa } from "./capa.js?v=202612011916";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -524,7 +524,10 @@ async function dibujar() {
   // indicadores activos, con × para quitarlos (como en TradingView)
   const chipsI = MAS.map((m) => ({ k: "ma:" + m.id, l: `${m.k.toUpperCase()} ${m.n}`, col: m.c })).concat([...st.ind].map((k) => { const x = IND.find((y) => y.k === k); return x ? { k, l: x.l } : null; }).filter(Boolean))
     .concat(st.fib ? [{ k: "@fib", l: "Auto Fibonacci" }] : [], st.ell ? [{ k: "@ell", l: "Auto Elliott" }] : [], st.sr ? [{ k: "@sr", l: "Soportes y resistencias" }] : [], st.vol ? [{ k: "@vol", l: "Volumen" }] : []);
-  $("gIndC").innerHTML = chipsI.map((c) => { const oc = OCULTOS.has(c.k); return `<span class="ichip${oc ? " off" : ""}"><button type="button" class="ichip-n" data-icg="${esc(c.k)}" title="${CFG[c.k] || c.k.startsWith("ma:") ? "Configurar" : "Indicadores"}">${c.col ? `<i class="ichip-dot" style="background:${esc(c.col)}"></i>` : ""}${esc(c.l)}</button>${c.k[0] !== "@" ? `<button type="button" class="ichip-o" data-io="${esc(c.k)}" aria-label="${oc ? "Mostrar" : "Ocultar"} ${esc(c.l)}" title="${oc ? "Mostrar" : "Ocultar"}">${oc ? "◌" : "👁"}</button>` : ""}${CFG[c.k] || c.k.startsWith("ma:") ? `<button type="button" class="ichip-g" data-icg="${esc(c.k)}" aria-label="Configurar ${esc(c.l)}" title="Configurar">⚙</button>` : ""}<button type="button" class="ichip-x" data-iq="${esc(c.k)}" aria-label="Quitar ${esc(c.l)}" title="Quitar">×</button></span>`; }).join("");
+  const pleg = LS.get("graf.plegar") === "1";
+  $("gIndC").classList.toggle("plegado", pleg);
+  $("gIndC").innerHTML = (chipsI.length ? `<button type="button" class="ichip-pl" aria-expanded="${!pleg}" title="${pleg ? "Mostrar" : "Esconder"} la lista de indicadores" aria-label="${pleg ? "Mostrar" : "Esconder"} la lista de indicadores">${pleg ? `▾ ${chipsI.length} indicadores` : "▴"}</button>` : "") + chipsI.map((c) => { const oc = OCULTOS.has(c.k); return `<span class="ichip${oc ? " off" : ""}"><button type="button" class="ichip-n" data-icg="${esc(c.k)}" title="${CFG[c.k] || c.k.startsWith("ma:") ? "Configurar" : "Indicadores"}">${c.col ? `<i class="ichip-dot" style="background:${esc(c.col)}"></i>` : ""}${esc(c.l)}</button>${c.k[0] !== "@" ? `<button type="button" class="ichip-o" data-io="${esc(c.k)}" aria-label="${oc ? "Mostrar" : "Ocultar"} ${esc(c.l)}" title="${oc ? "Mostrar" : "Ocultar"}">${oc ? "◌" : "👁"}</button>` : ""}${CFG[c.k] || c.k.startsWith("ma:") ? `<button type="button" class="ichip-g" data-icg="${esc(c.k)}" aria-label="Configurar ${esc(c.l)}" title="Configurar">⚙</button>` : ""}<button type="button" class="ichip-x" data-iq="${esc(c.k)}" aria-label="Quitar ${esc(c.l)}" title="Quitar">×</button></span>`; }).join("");
+  { const pl = $("gIndC").querySelector(".ichip-pl"); if (pl) pl.onclick = (e) => { e.stopPropagation(); const p2 = LS.get("graf.plegar") !== "1"; LS.set("graf.plegar", p2 ? "1" : "0"); $("gIndC").classList.toggle("plegado", p2); pl.setAttribute("aria-expanded", String(!p2)); pl.textContent = p2 ? `▾ ${chipsI.length} indicadores` : "▴"; pl.title = pl.ariaLabel = `${p2 ? "Mostrar" : "Esconder"} la lista de indicadores`; }; }
   $("gIndC").querySelectorAll("[data-io]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const k = b.dataset.io; if (OCULTOS.has(k)) OCULTOS.delete(k); else OCULTOS.add(k); LS.set("graf.ocultos", JSON.stringify([...OCULTOS])); dibujar(); }));
   $("gIndC").querySelectorAll("[data-iq]").forEach((b) => (b.onclick = (e) => {
     e.stopPropagation(); const k = b.dataset.iq;

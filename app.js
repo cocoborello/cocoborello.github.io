@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202611301937";
+import { renderPro, alertasPropias } from "./pro.js?v=202612011916";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -877,8 +877,45 @@ function plataReal(A) {
   };
 }
 
-function allSeries() { const s = Object.assign({}, EXTRA, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return s; }
-function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY && D.actualizado].filter(Boolean).sort().pop() || today(); }
+function allSeries() { const s = Object.assign({}, EXTRA, PRS || {}); if (D && D.series) for (const k in D.series) if (!s[k] || s[k][s[k].length - 1][0] < D.series[k][D.series[k].length - 1][0]) s[k] = D.series[k]; return conVivo(s); }
+function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY && D.actualizado, VIVO && VIVO.fecha].filter(Boolean).sort().pop() || today(); }
+
+// ---------- precios en vivo ----------
+// El Action "Precios en vivo" deja cada 5 minutos el último precio de cada acción en vivo.json (rama datos).
+// Ese precio pasa a ser el punto de hoy de cada serie: Mi cartera, Cartera Coco, el Inicio y los gráficos se
+// recalculan con la cotización que está corriendo. Se vuelve a pedir cada minuto mientras la app está a la vista.
+let VIVO = null;
+function conVivo(s) {
+  if (!VIVO || !VIVO.p || !VIVO.fecha) return s;
+  for (const t in VIVO.p) {
+    const a = s[t], px = VIVO.p[t]; if (!a || !a.length || !(px > 0)) continue;
+    const u = a[a.length - 1];
+    if (u[0] === VIVO.fecha) { if (u[1] !== px) s[t] = a.slice(0, -1).concat([[VIVO.fecha, px]]); }
+    else if (u[0] < VIVO.fecha) s[t] = a.concat([[VIVO.fecha, px]]);
+  }
+  return s;
+}
+async function cargarVivo() {
+  try {
+    const r = await fetch(DATOS + "vivo.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return false;
+    const v = await r.json(); if (!v || !v.p || !v.fecha || (VIVO && VIVO.ts === v.ts)) return false;
+    VIVO = v; window.__vivo = v; document.dispatchEvent(new CustomEvent("vivo", { detail: v })); return true;
+  } catch (e) { return false; }
+}
+const horaVivo = () => { if (!VIVO || !VIVO.ts) return ""; const d = new Date(VIVO.ts); return isNaN(d) ? "" : d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }); };
+// etiqueta de la fecha de los precios: "En vivo · 15:05" con el mercado abierto, si no "Precios al dd/mm/aaaa"
+const chipPrecios = (hoy) => VIVO && VIVO.abierto && VIVO.fecha === hoy && (Date.now() - new Date(VIVO.ts)) < 40 * 60e3
+  ? `<span class="chip live" title="Cotización de la rueda de hoy, se actualiza sola cada pocos minutos">En vivo · ${horaVivo()} h</span>`
+  : `<span class="chip live" title="${VIVO && VIVO.fecha === hoy ? "Último precio de la rueda" : "Precio de cierre"}">Precios al ${fd(hoy)}${VIVO && VIVO.fecha === hoy && !VIVO.abierto ? " (cierre)" : ""}</span>`;
+setInterval(async () => {
+  if (document.hidden) return;
+  try { const n = await getJSON("data/noticias.json"); if (n && n.actualizado !== (NEWS && NEWS.actualizado)) { NEWS = n; renderNews(); reIni(); } } catch (e) { /* sin conexión */ }
+}, 10 * 60e3);
+setInterval(async () => {
+  if (document.hidden || !PR) return;
+  if (await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); }
+}, 60e3);
+document.addEventListener("visibilitychange", async () => { if (!document.hidden && PR && await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); } });
 function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || (AMP && AMP.nombres && AMP.nombres[t]) || ""; }
 
 // ---------- Cartera Coco ----------
@@ -888,7 +925,7 @@ function renderCoco() {
   LAST.coco = A;
   const ini = D.inicio || (E.length ? D.entradas.map((e) => e.f).sort()[0] : "");
   $("upd").innerHTML = E.length
-    ? `<span class="chip live" title="Se actualizan cada día hábil alrededor de las 19 h">Precios al ${fd(hoy)}</span> Desde el ${fd(ini)} · ${E.length} ${E.length === 1 ? "entrada" : "entradas"}`
+    ? `${chipPrecios(hoy)} Desde el ${fd(ini)} · ${E.length} ${E.length === 1 ? "entrada" : "entradas"}`
     : `<span class="chip live">En vivo</span> La cartera comienza el ${fd(D.inicio || "2026-11-30")}. Las primeras compras aparecen acá.`;
   let extra = null;
   if (!$("dCoco")._built) extra = $("cocoExtra").content.cloneNode(true);
@@ -1045,7 +1082,7 @@ function renderMia() {
   const S = allSeries(), hoy = hoyMia(), ents = MIAv().map((m) => ({ ...m, n: nombre(m.t) })), A = analyze(ents, S, hoy);
   LAST.mia = A;
   const nT = new Set(A.ab.map((x) => x.e.t)).size;
-  $("mUpd").innerHTML = (A.E.length ? `<span class="chip live">Precios al ${fd(hoy)}</span> ${nT} ${nT === 1 ? "activo" : "activos"} en cartera · ${MIA.length} ${MIA.length === 1 ? "operación" : "operaciones"}` : "Agregá tu primera compra o importá el archivo de tu broker.");
+  $("mUpd").innerHTML = (A.E.length ? `${chipPrecios(hoy)} ${nT} ${nT === 1 ? "activo" : "activos"} en cartera · ${MIA.length} ${MIA.length === 1 ? "operación" : "operaciones"}` : "Agregá tu primera compra o importá el archivo de tu broker.");
   const nd = countDups();
   $("mDup").hidden = !nd;
   if (nd) $("mDup").innerHTML = `<b>Tenés ${nd} compras partidas</b> (mismo activo y mismo día, como los boletos que Balanz separa). Unificarlas no cambia el resultado: suma las cantidades y promedia el precio. <button class="btn primary sm" id="mDupGo" type="button">Unificar compras</button>`;
@@ -1181,11 +1218,16 @@ const TONO_P = /\b(sube|suben|subió|alza|avanza|repunta|rebota|récord|record|m
 const TONO_N = /\b(cae|caen|cayó|baja|bajan|bajó|desploma|derrumbe|hunde|pierde|pérdidas?|retrocede|recorte|despidos|crisis|temor|incertidumbre|débil|advierte|multa|sanciones|aranceles|quiebra|recesión|falls?|drops?|plunges?|slumps?|tumbles?|sinks?|downgrade|weak|warns?|layoffs|selloff)\b/i;
 const tonoDe = (n) => n.s || (TONO_P.test(n.ti) && !TONO_N.test(n.ti) ? "pos" : TONO_N.test(n.ti) && !TONO_P.test(n.ti) ? "neg" : "neu");
 const TONO_TXT = { pos: ["▲", "Positiva"], neg: ["▼", "Negativa"], neu: ["●", "Neutral"] };
-const hace = (f) => { const d = Math.round((new Date(today()) - new Date(f)) / 864e5); return d <= 0 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`; };
+// cuándo salió: "hoy 11:05", "ayer 18:30" o "28/11 10:00" (hora de tu celular); sin hora, "hoy", "ayer" o "hace N días"
+const hace = (f, h) => {
+  if (h) { const t = new Date(h); if (!isNaN(t)) { const loc = (x) => x.toLocaleDateString("en-CA"), hh = t.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }), y = new Date(Date.now() - 864e5);
+    const min = Math.round((Date.now() - t) / 6e4); if (min >= 0 && min < 60) return min <= 1 ? "recién" : `hace ${min} min`;
+    return loc(t) === loc(new Date()) ? `hoy ${hh}` : loc(t) === loc(y) ? `ayer ${hh}` : `${t.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })} ${hh}`; } }
+  const d = Math.round((new Date(today()) - new Date(f)) / 864e5); return d <= 0 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`; };
 function newsHTML(list, emptyMsg) {
   if (!list.length) return `<div class="empty">${esc(emptyMsg)}</div>`;
   return list.map((n) => { const u = /^https:\/\//.test(n.u || "") ? n.u : null, s2 = tonoDe(n), [ic, tx] = TONO_TXT[s2];
-    return `<article class="nw t-${s2}"><div class="meta"><span class="sn ${s2}" title="Noticia ${tx.toLowerCase()}">${ic} ${tx}</span>${n.t ? `<button type="button" class="tk" data-fund="${esc(n.t)}">${esc(n.t)}</button>` : ""}<span class="src">${esc(n.fu || "")}</span><span>· ${esc(hace(n.f || ""))}</span></div>
+    return `<article class="nw t-${s2}"><div class="meta"><span class="sn ${s2}" title="Noticia ${tx.toLowerCase()}">${ic} ${tx}</span>${n.t ? `<button type="button" class="tk" data-fund="${esc(n.t)}">${esc(n.t)}</button>` : ""}<span class="src">${esc(n.fu || "")}</span><span>· ${esc(hace(n.f || "", n.h))}</span></div>
     <h3>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>` : esc(n.ti)}</h3>${n.r ? `<p>${esc(n.r)}</p>` : ""}</article>`; }).join("");
 }
 const XCUENTAS = [["DeItaone", "Walter Bloomberg", "Titulares del mercado al instante"], ["unusual_whales", "Unusual Whales", "Flujo de opciones y movimientos raros"], ["KobeissiLetter", "The Kobeissi Letter", "Macro y mercados, explicado"],
@@ -1223,7 +1265,7 @@ function renderNews() {
   // nota destacada: la más reciente del mercado (o de tu cartera)
   const top = [...mia.filter((n) => tonoDe(n) !== "neu"), ...mer, ...mac][0];
   $("nTop").innerHTML = top && FILT === "todas" ? (() => { const s2 = tonoDe(top), [ic, tx] = TONO_TXT[s2], u = /^https:\/\//.test(top.u || "") ? top.u : null;
-    return `<article class="card nw-top t-${s2}"><div class="meta"><span class="lbl">Destacada</span><span class="sn ${s2}">${ic} ${tx}</span>${top.t ? `<span class="tk">${esc(top.t)}</span>` : ""}<span class="src">${esc(top.fu || "")} · ${esc(hace(top.f))}</span></div>
+    return `<article class="card nw-top t-${s2}"><div class="meta"><span class="lbl">Destacada</span><span class="sn ${s2}">${ic} ${tx}</span>${top.t ? `<span class="tk">${esc(top.t)}</span>` : ""}<span class="src">${esc(top.fu || "")} · ${esc(hace(top.f, top.h))}</span></div>
       <h2>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(top.ti)}</a>` : esc(top.ti)}</h2>${top.r ? `<p>${esc(top.r)}</p>` : ""}${u ? `<a class="btn primary sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Leer la nota</a>` : ""}</article>`; })() : "";
   const resumenTono = (L) => { const p2 = L.filter((n) => tonoDe(n) === "pos").length, n2 = L.filter((n) => tonoDe(n) === "neg").length; return L.length ? `▲ ${p2} · ▼ ${n2}` : ""; };
   $("nMiaT").textContent = resumenTono(mia); $("nCocoT").textContent = resumenTono(cocoN);
@@ -1343,7 +1385,7 @@ const serieDolar = (k, btn) => (!btn && window.PREF && PREF.serieP && PREF.serie
 function load(btn) {
   if (btn) { btn.disabled = true; $("refMsg").textContent = "Buscando los últimos precios…"; }
   const prev = hoyMia();
-  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), serieDolar("mep", btn), serieDolar("ccl", btn)]).then(([c, p, n, dv, rs, cal, mh, ch]) => {
+  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), serieDolar("mep", btn), serieDolar("ccl", btn), cargarVivo()]).then(([c, p, n, dv, rs, cal, mh, ch]) => {
     const hist = (x) => (x.status === "fulfilled" && Array.isArray(x.value) ? x.value.filter((y) => y.venta > 0).map((y) => [String(y.fecha).slice(0, 10), +y.venta]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) : null);
     MEPH = hist(mh) || MEPH; CCLH = hist(ch) || CCLH;
     if (cal.status === "fulfilled" && cal.value && cal.value.ev) CAL = cal.value;
@@ -1356,7 +1398,7 @@ function load(btn) {
     }
     if (n.status === "fulfilled") NEWS = n.value;
     fillDatalist(); renderCoco(); renderMia(); renderNews(); reIni();
-    if (btn) $("refMsg").textContent = hoyMia() !== prev ? `Listo: precios al cierre del ${fd(hoyMia())}.` : `Ya tenés lo último: precios al cierre del ${fd(hoyMia())}.`;
+    if (btn) $("refMsg").textContent = VIVO && VIVO.fecha === hoyMia() && VIVO.abierto ? `Listo: precios en vivo de las ${horaVivo()} h.` : hoyMia() !== prev ? `Listo: precios al ${fd(hoyMia())}.` : `Ya tenés lo último: precios al ${fd(hoyMia())}.`;
   }).finally(() => { if (btn) btn.disabled = false; });
 }
 $("refresh").addEventListener("click", (e) => load(e.currentTarget));

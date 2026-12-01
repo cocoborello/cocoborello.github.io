@@ -5,12 +5,13 @@ const FIXT = (f) => path.join(__dirname, "..", "fixtures", f);
 
 // Abre la app. Todo lo que no sea el servidor local se corta (Firebase, TradingView, fuentes, Binance…),
 // así las pruebas no dependen de internet ni tocan datos reales.
-async function abrir(page, { ls = {}, hash = "" } = {}) {
+async function abrir(page, { ls = {}, hash = "", rutas = null } = {}) {
   const errores = [];
   page.on("pageerror", (e) => errores.push(e.message));
   await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
+  if (rutas) await rutas(page); // respuestas simuladas de servicios externos (tienen prioridad sobre el corte)
   await page.goto("/index.html" + hash);
-  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); localStorage.setItem("cc.splashT", String(Date.now())); }, ls); // la apertura tiene su propia prueba
+  await page.evaluate((o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); localStorage.setItem("cc.splashOff", "1"); }, ls); // la apertura tiene su propia prueba
   await page.reload();
   await page.waitForFunction(() => window.__mia && window.PREF);
   return errores;

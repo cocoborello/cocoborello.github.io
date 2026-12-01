@@ -59,6 +59,17 @@ def fecha_de(txt):
     return dt.date.fromisoformat(m.group(1)) if m else None
 
 
+def hora_de(txt):
+    """Fecha y hora de publicación en UTC ("2026-12-01T14:05Z"), para mostrar a qué hora salió la noticia."""
+    try:
+        d = email.utils.parsedate_to_datetime(txt)
+        if d.tzinfo is None:
+            return None
+        return d.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    except (TypeError, ValueError):
+        return None
+
+
 def feed(url, n=10, fuente=None, google=False):
     try:
         r = requests.get(url, headers=UA, timeout=20)
@@ -84,7 +95,8 @@ def feed(url, n=10, fuente=None, google=False):
             continue
         if desc and (desc.lower().startswith(ti.lower()[:40]) or len(desc) < 30):
             desc = ""
-        out.append({"f": f.isoformat(), "ti": ti[:180], "r": desc[:260], "fu": (fu or urllib.parse.urlparse(link).netloc.replace("www.", ""))[:40], "u": link})
+        h = hora_de(it.findtext("pubDate") or "")
+        out.append({"f": f.isoformat(), **({"h": h} if h else {}), "ti": ti[:180], "r": desc[:260], "fu": (fu or urllib.parse.urlparse(link).netloc.replace("www.", ""))[:40], "u": link})
         if len(out) >= n:
             break
     return out
@@ -125,7 +137,7 @@ def con_tono(L):
 
 def unicos(L, n):
     vistos, out = set(), []
-    for x in sorted(L, key=lambda y: y["f"], reverse=True):
+    for x in sorted(L, key=lambda y: y.get("h") or y["f"], reverse=True):
         k = re.sub(r"[^a-z0-9]", "", x["ti"].lower())[:60]
         if k in vistos:
             continue

@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202611301937";
+import { PUSH_KEY } from "./firebase-config.js?v=202612011916";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -80,7 +80,7 @@ function armarVivo() {
   const box = $("iniLive"); if (!box) return;
   if (!vivoArmado) {
     vivoArmado = true;
-    box.innerHTML = `<section class="ini-sec"><div class="ini-h"><h2>El mercado en vivo</h2><span class="sub" id="mkEstado"></span></div>
+    box.innerHTML = `${cintaHTML()}<section class="ini-sec"><div class="ini-h"><h2>El mercado en vivo</h2><span class="sub" id="mkEstado"></span></div>
       <div class="mk-tv" id="mkTV"></div>
       <div class="mk-row mk-vivo">
         ${[["BTC", "Bitcoin", "btc"], ["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["", "Dólar blue", "blue"], ["", "Dólar oficial", "oficial"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}<i class="mk-live" aria-hidden="true"></i></span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
@@ -89,8 +89,39 @@ function armarVivo() {
   }
   widgetTV();
   const ab = mercadoAbierto(); $("mkEstado").innerHTML = `<i class="dot ${ab ? "on" : ""}"></i>${ab ? "Wall Street abierto" : "Wall Street cerrado"} · se actualiza solo`;
-  conectarBTC(); dolares();
+  conectarBTC(); dolares(); pintarCinta();
 }
+
+// ---------- cinta de cotizaciones (se mueve de derecha a izquierda, como un teleprompter) ----------
+// Dólar MEP y CCL (DolarApi), las 10 acciones más grandes, índices y commodities (Action "Precios en vivo")
+// y bitcoin (Binance). Se arma una vez y solo cambian los números, así la animación no se corta.
+const CINTA = [["$MEP", "Dólar MEP"], ["$CCL", "Dólar CCL"],
+  ["NVDA", "NVIDIA"], ["AAPL", "Apple"], ["MSFT", "Microsoft"], ["GOOGL", "Alphabet"], ["AMZN", "Amazon"], ["META", "Meta"], ["AVGO", "Broadcom"], ["TSLA", "Tesla"], ["BRK.B", "Berkshire"], ["JPM", "JPMorgan"],
+  ["^GSPC", "S&P 500"], ["^IXIC", "Nasdaq"], ["^DJI", "Dow Jones"], ["^RUT", "Russell 2000"], ["^VIX", "VIX"],
+  ["GC=F", "Oro"], ["SI=F", "Plata"], ["CL=F", "Petróleo WTI"], ["BZ=F", "Brent"], ["HG=F", "Cobre"], ["NG=F", "Gas natural"], ["BTC", "Bitcoin"]];
+function cintaHTML() {
+  const it = CINTA.map(([k, n]) => `<span class="ct-i" data-ck="${esc(k)}"><b>${esc(n)}</b> <span class="ct-v">…</span> <span class="ct-c"></span></span>`).join("");
+  return `<div class="cinta" role="marquee" aria-label="Cotizaciones del día"><div class="cinta-in">${it}<span aria-hidden="true" class="cinta-dup">${it}</span></div></div>`;
+}
+function pintarCinta() {
+  const V = window.__vivo || {}, P = V.p || {}, A0 = V.a || {}, L = window.__dolaresVivo || [], d = window.__datos ? window.__datos() : {};
+  const ant = (h) => { const hoy = new Date().toISOString().slice(0, 10), f = (h || []).filter(([x]) => x < hoy); return f.length ? f[f.length - 1][1] : null; };
+  const val = {};
+  const dol = (c) => (L.find((x) => x.casa === c) || {}).venta;
+  if (dol("bolsa")) val["$MEP"] = [dol("bolsa"), ant(d.mepH), (v) => "$ " + nf(v, 0)];
+  if (dol("contadoconliqui")) val["$CCL"] = [dol("contadoconliqui"), ant(d.cclH), (v) => "$ " + nf(v, 0)];
+  CINTA.forEach(([k]) => { if (k[0] === "$" || k === "BTC") return; if (P[k] > 0) val[k] = [P[k], A0[k], (v) => (k[0] === "^" ? nf(v, v > 1000 ? 0 : 2) : "US$ " + nf(v, v > 1000 ? 0 : 2))]; });
+  if (CR.BTC && CR.BTC.p) val.BTC = [CR.BTC.p, CR.BTC.p / (1 + (CR.BTC.ch || 0)), (v) => "US$ " + nf(v, 0)];
+  else if (P["BTC-USD"]) val.BTC = [P["BTC-USD"], A0["BTC-USD"], (v) => "US$ " + nf(v, 0)];
+  document.querySelectorAll(".cinta .ct-i").forEach((el) => {
+    const x = val[el.dataset.ck]; if (!x) return;
+    const [v, a, f] = x, ch = a ? v / a - 1 : null;
+    el.querySelector(".ct-v").textContent = f(v);
+    const c = el.querySelector(".ct-c"); c.className = "ct-c " + cls(ch); c.textContent = ch == null ? "" : (ch > 0 ? "▲ " : ch < 0 ? "▼ " : "") + pc(ch);
+  });
+  document.querySelectorAll(".cinta .ct-i").forEach((el) => { el.hidden = !val[el.dataset.ck]; });
+}
+document.addEventListener("vivo", () => pintarCinta());
 function widgetTV() {
   const tema = oscuro() ? "dark" : "light", box = $("mkTV"); if (!box || temaTV === tema) return;
   temaTV = tema; box.innerHTML = "";
@@ -126,7 +157,7 @@ async function dolares() {
       const ant = (h) => { const f = (h || []).filter(([x]) => { const w = new Date(x + "T12:00:00Z").getUTCDay(); return w && w !== 6 && x < new Date().toISOString().slice(0, 10); }); return f.length ? f[f.length - 1][1] : null; };
       refDol.bolsa = ant(d.mepH); refDol.contadoconliqui = ant(d.cclH);
       L.forEach((x) => { const k = x.casa; if (!$("mk-" + k) || !(x.venta > 0)) return; const ref = refDol[k]; pintarMk(k, x.venta, ref ? x.venta / ref - 1 : null, (v) => "$ " + nf(v, 0)); });
-      window.__dolaresVivo = L;
+      window.__dolaresVivo = L; pintarCinta();
     }
   } catch (e) { /* sin conexión: queda lo último */ }
   dolT = setTimeout(dolares, 60e3);
