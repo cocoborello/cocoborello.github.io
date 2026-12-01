@@ -1,0 +1,16 @@
+# Diagnóstico temporal: fuentes de obligaciones negociables (precios y condiciones).
+name: Diagnóstico de fuentes
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          O="Origin: https://cocoborello.github.io"
+          echo "=== data912 corp"; curl -s -m 20 -D - -o /tmp/c.json -H "$O" "https://data912.com/live/arg_corp" | grep -iE "^HTTP/|access-control-allow-origin" | tr -d '\r'
+          python3 -c "import json;a=json.load(open('/tmp/c.json'));print(len(a));a=sorted(a,key=lambda x:-(x.get('v') or 0));print([(x['symbol'],x.get('c'),x.get('v')) for x in a[:60]])" || head -c 300 /tmp/c.json
+          echo "=== byma fichatecnica"; curl -s -m 20 -X POST -H "Content-Type: application/json" -H "User-Agent: Mozilla/5.0" -d '{"symbol":"YMCXO"}' "https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/bnown/fichatecnica/especies/general" | head -c 1500; echo
+          echo "=== byma ON list"; curl -s -m 20 -X POST -H "Content-Type: application/json" -H "User-Agent: Mozilla/5.0" -d '{"excludeZeroPxAndQty":true,"T2":true,"T1":false,"T0":false,"Content-Type":"application/json"}' "https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/negociable-obligations" | head -c 1500; echo
