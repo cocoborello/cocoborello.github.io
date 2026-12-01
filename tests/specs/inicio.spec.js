@@ -76,11 +76,11 @@ test("solapa Argentina: dólares, panel líder, bonos y gráficos", async ({ pag
   const errores = await abrir(page);
   await solapa(page, "arg");
   await expect(page.locator("#ag-dolares")).toContainText("Oficial");
-  await expect(page.locator(".ag-hm-t").first()).toBeVisible();
+  await expect(page.locator("#agHm .mc-t").first()).toBeVisible();
   await expect(page.locator("#agGRp svg")).toBeVisible();
   await page.click('[data-bt="Bonares"]');
   await expect(page.locator("#ag-bonos")).toContainText("AL30D");
-  await page.locator(".ag-hm-t").first().click();
+  await page.locator("#agHm .mc-t").first().click();
   await expect(page.locator("#agDet svg")).toBeVisible();
   expect(errores).toEqual([]);
 });
@@ -109,7 +109,7 @@ test("Argentina se actualiza en vivo (dólares, acciones, bonos y riesgo país)"
   await expect(page.locator(".ag-vivo")).toContainText("en vivo");
   await expect(page.locator("#ag-dolares")).toContainText("1.725");
   await expect(page.locator(".mk", { hasText: "Riesgo país" })).toContainText("900");
-  await expect(page.locator('.ag-hm-t[data-acc="GGAL"]')).toContainText("+7,5%");
+  await expect(page.locator("#agHm .mc-t", { hasText: "GGAL" })).toContainText("+7,5%");
   await page.click('[data-bt="Bonares"]');
   await expect(page.locator("#ag-bonos")).toContainText("55,50");
   expect(errores).toEqual([]);

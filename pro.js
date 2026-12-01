@@ -1,6 +1,7 @@
 // Funciones profesionales del tablero: mapa de calor, calendario de resultados y dividendos,
 // objetivo y rebalanceo, alertas de precio propias, riesgo por activo, valuación al 31/12 y reporte en PDF.
 // Todo se calcula en el navegador; el objetivo y las alertas se guardan en este dispositivo.
+import { mapaCalor } from "./mapacalor.js?v=202612011933";
 
 const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } } };
 const nf = (x, d = 1) => nfAR(Number(x), d, d);
@@ -19,22 +20,7 @@ export function renderPro(root, A, o, X) {
   X.q("pdf").onclick = () => reporte(A, o, X);
 }
 
-// ---------- mapa de calor (treemap) ----------
-function squarify(items, x, y, w, h) {
-  const out = [], tot = items.reduce((s, i) => s + i.v, 0); if (!tot) return out;
-  let rest = items.map((i) => ({ ...i, a: (i.v / tot) * w * h }));
-  while (rest.length) {
-    const corto = Math.min(w, h); let fila = [rest[0]], peor = Infinity;
-    const ratio = (f) => { const s = f.reduce((a, b) => a + b.a, 0), mx = Math.max(...f.map((i) => i.a)), mn = Math.min(...f.map((i) => i.a)); return Math.max((corto * corto * mx) / (s * s), (s * s) / (corto * corto * mn)); };
-    peor = ratio(fila);
-    for (let k = 1; k < rest.length; k++) { const r = ratio(fila.concat(rest[k])); if (r > peor) break; fila.push(rest[k]); peor = r; }
-    const s = fila.reduce((a, b) => a + b.a, 0);
-    if (w >= h) { const ww = s / h; let yy = y; fila.forEach((i) => { const hh = i.a / ww; out.push({ ...i, x, y: yy, w: ww, h: hh }); yy += hh; }); x += ww; w -= ww; }
-    else { const hh = s / w; let xx = x; fila.forEach((i) => { const ww = i.a / hh; out.push({ ...i, x: xx, y, w: ww, h: hh }); xx += ww; }); y += hh; h -= hh; }
-    rest = rest.slice(fila.length);
-  }
-  return out;
-}
+// ---------- mapa de calor (treemap): ver mapacalor.js ----------
 // colores sólidos (texto blanco legible en modo día y noche): de gris a verde o rojo según la variación
 function colorVar(v, escala) {
   if (v == null) return "#4b5568";
@@ -49,10 +35,12 @@ function heat(el, A, X) {
   const modo = LS.get("cc.heat") || "dia";
   const val = (g) => (modo === "dia" ? varDia(X.S[g.t]) : g.r);
   const esc = modo === "dia" ? 0.04 : 0.4;
-  const T = squarify(G.map((g) => ({ t: g.t, v: g.w, r: val(g), w0: g.w })), 0, 0, 100, 100);
+  const px = (t) => { const s = X.S[t]; return s && s.length ? s[s.length - 1][1] : null; };
   el.innerHTML = `<section class="card"><div class="card-h"><h2>Mapa de calor</h2><div class="seg-p" role="group" aria-label="Color según"><button type="button" data-hm="dia" aria-pressed="${modo === "dia"}">Hoy</button><button type="button" data-hm="tot" aria-pressed="${modo === "tot"}">Desde la compra</button></div></div>
-    <div class="hm" role="list">${T.map((i) => `<button type="button" role="listitem" class="hm-t" data-graf="${X.esc(i.t)}" style="left:${i.x}%;top:${i.y}%;width:${i.w}%;height:${i.h}%;background:${colorVar(i.r, esc)}" title="${X.esc(i.t)}: ${X.pc(i.r)} · peso ${X.pcu(i.w0)}"><b>${X.esc(i.t)}</b><span>${X.pc(i.r)}</span></button>`).join("")}</div>
-    <p class="note">El tamaño es el peso de cada posición y el color, ${modo === "dia" ? "la variación del último día" : "el resultado desde la compra"}. Tocá un cuadro para ver su gráfico.</p></section>`;
+    <div class="hm-box"></div>
+    <p class="note">El tamaño es el peso de cada posición y el color, ${modo === "dia" ? "la variación de hoy (en vivo con el mercado abierto)" : "el resultado desde la compra"}. Tocá un cuadro para ver su gráfico; acercá con + o pellizcando y arrastrá para moverte.</p></section>`;
+  mapaCalor(el.querySelector(".hm-box"), G.map((g) => { const r = val(g), p = px(g.t); return { k: g.t, t: g.t, v: g.w, color: colorVar(r, esc), linea1: X.pc(r), linea2: `${X.pcu(g.w)} de la cartera${p ? " · US$ " + (p >= 1000 ? Math.round(p).toLocaleString("es-AR") : p.toLocaleString("es-AR", { maximumFractionDigits: 2 })) : ""}`, titulo: `${g.t}: ${X.pc(r)} · peso ${X.pcu(g.w)}` }; }),
+    { alto: 420, etiqueta: "Mapa de calor de tu cartera", alTocar: (t) => (window.__irA ? window.__irA(t, "tec") : null), ley: [colorVar(-esc, esc), colorVar(0, esc), colorVar(esc, esc), "−" + Math.round(esc * 100) + "%", "+" + Math.round(esc * 100) + "%"] });
   el.querySelectorAll("[data-hm]").forEach((b) => (b.onclick = () => { LS.set("cc.heat", b.dataset.hm); heat(el, A, X); }));
 }
 

@@ -1,5 +1,6 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
+import { mapaCalor } from "./mapacalor.js?v=202612011933";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -93,15 +94,17 @@ function dolares() {
     <h3 class="ag-h3">Cómo vino cada dólar</h3><div id="agGDol"></div></section>`;
 }
 
+// colores sólidos con contraste suficiente para el texto blanco (WCAG AA) en todo el rango
+const colPanel = (ch) => { if (ch == null) return "#4b5568"; const k = Math.min(1, Math.abs(ch) / 0.05);
+  return ch >= 0 ? `rgb(${Math.round(42 - 34 * k)},${Math.round(92 + 23 * k)},${Math.round(78 - 6 * k)})` : `rgb(${Math.round(120 + 60 * k)},${Math.round(46 - 16 * k)},${Math.round(62 - 12 * k)})`; };
 function panel() {
   const P = (A.panel || []).slice(), modo = LS.get("ag.panel") || "mapa";
   if (!P.length) return "";
-  const col = (ch) => { if (ch == null) return "#4b5568"; const k = Math.min(1, Math.abs(ch) / 0.05); // colores sólidos con contraste suficiente para el texto blanco (WCAG AA) en todo el rango
-    return ch >= 0 ? `rgb(${Math.round(42 - 34 * k)},${Math.round(92 + 23 * k)},${Math.round(78 - 6 * k)})` : `rgb(${Math.round(120 + 60 * k)},${Math.round(46 - 16 * k)},${Math.round(62 - 12 * k)})`; };
+  const col = colPanel;
   const sube = P.filter((x) => x.ch > 0).length, baja = P.filter((x) => x.ch < 0).length;
   return `<section class="card" id="ag-panel"><div class="card-h"><h2>Acciones del panel líder</h2><span class="sub">${sube} suben · ${baja} bajan · en pesos</span></div>
     <div class="seg-p" role="group" aria-label="Vista"><button type="button" data-pv="mapa" aria-pressed="${modo === "mapa"}">Mapa de calor</button><button type="button" data-pv="tabla" aria-pressed="${modo === "tabla"}">Tabla</button></div>
-    ${modo === "mapa" ? `<div class="ag-hm">${P.sort((a, b) => (b.ch || 0) - (a.ch || 0)).map((x) => `<button type="button" class="ag-hm-t" data-acc="${esc(x.t)}" style="background:${col(x.ch)}"><b>${esc(x.t)}</b><span>${pc(x.ch, 1)}</span></button>`).join("")}</div>`
+    ${modo === "mapa" ? `<div class="ag-hm-box" id="agHm"></div><p class="note">El tamaño de cada cuadro es el volumen operado hoy y el color, la variación del día. Acercá con + o pellizcando y arrastrá para moverte; ⤢ lo abre en pantalla completa.</p>`
       : `<div class="tbl-wrap"><table class="mtab ag-tab"><thead><tr><th>Acción</th><th class="n">Precio</th>${[["ch", "Hoy"], ["m", "Mes"], ["a", "Año"], ["vol", "Volumen"]].map(([k, l]) => `<th class="n"><button type="button" class="ag-ord" data-ord="${k}">${l}</button></th>`).join("")}</tr></thead><tbody>
         ${P.sort((a, b) => ((b[ORD] ?? -1e18) - (a[ORD] ?? -1e18))).map((x) => `<tr><td><button type="button" class="tkl" data-acc="${esc(x.t)}">${esc(x.t)}</button><small class="sub"> ${esc(x.n)}</small></td><td class="n">${pesos(x.p)}</td><td class="n ${cls(x.ch)}">${pc(x.ch, 1)}</td><td class="n ${cls(x.m)}">${pc(x.m, 1)}</td><td class="n ${cls(x.a)}">${pc(x.a, 0)}</td><td class="n">${corto(x.vol)}</td></tr>`).join("")}</tbody></table></div>`}
     <p class="note">Tocá una acción para ver su gráfico. Las que cotizan en Wall Street (ADR) también se pueden abrir en dólares en Gráficos.</p></section>`;
@@ -227,6 +230,8 @@ async function render() {
     </div></div>
     <p class="note">Fuentes: <a href="https://dolarapi.com" target="_blank" rel="noopener noreferrer">DolarApi</a>, <a href="https://argentinadatos.com" target="_blank" rel="noopener noreferrer">ArgentinaDatos</a>, <a href="https://data912.com" target="_blank" rel="noopener noreferrer">data912</a> y Yahoo Finance. Dólares, acciones, bonos y riesgo país se actualizan solos cada minuto mientras mirás esta solapa (BYMA puede tener unos minutos de demora). No es una recomendación de inversión.</p>`;
   cablear(box);
+  if ($("agHm")) { const col = colPanel; mapaCalor($("agHm"), (A.panel || []).map((x) => ({ k: x.t, t: x.t, v: Math.max(x.vol || 0, 1) ** 0.6, color: col(x.ch), linea1: pc(x.ch, 1), linea2: pesos(x.p), titulo: `${x.t} · ${x.n}: ${pc(x.ch, 1)} · volumen ${corto(x.vol)}` })),
+    { alto: 440, etiqueta: "Mapa de calor del panel líder", alTocar: (t) => detalle(t, false), ley: [col(-0.05), col(0), col(0.05), "−5%", "+5%"] }); }
   // gráficos (las series se bajan aparte)
   const [mer, rp, dol] = await Promise.all([serie("MERV"), serie("riesgo-pais"), serie("dolares")]);
   const enUsd = LS.get("ag.mm") === "usd", ccl = dol && dol.contadoconliqui ? new Map(dol.contadoconliqui) : null;
