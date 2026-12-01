@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612012056";
+import { PUSH_KEY } from "./firebase-config.js?v=202612012104";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -306,16 +306,18 @@ function portada() {
 }
 
 // ---------- avisos en el celular (Web Push) ----------
-const OPS = [["coco", "Cuando Coco compra o vende"], ["mov", "Si un activo tuyo se mueve 4 % o más en el día"], ["div", "El día antes de que corten un dividendo tuyo"], ["alerta", "Cuando se cumple una de tus alertas de precio"]];
+const OPS = [["coco", "Cuando Coco compra o vende"], ["mov", "Si un activo tuyo se mueve 4 % o más en el día"], ["div", "El día antes de que corten un dividendo tuyo"], ["alerta", "Cuando se cumple una de tus alertas de precio o de TIR"], ["bonos", "El día antes de que cobres un cupón o una amortización de tus bonos"]];
 const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const iosSinInstalar = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !(window.matchMedia && matchMedia("(display-mode: standalone)").matches) && navigator.standalone !== true;
 const pushK = () => "cc.push." + ((window.__auth && window.__auth.uid) || "");
-const pushOps = () => { try { return Object.assign({ coco: true, mov: true, div: true, alerta: true }, JSON.parse(LS.get(pushK() + ".op") || "{}")); } catch (e) { return { coco: true, mov: true, div: true, alerta: true }; } };
+const pushOps = () => { try { return Object.assign({ coco: true, mov: true, div: true, alerta: true, bonos: true }, JSON.parse(LS.get(pushK() + ".op") || "{}")); } catch (e) { return { coco: true, mov: true, div: true, alerta: true, bonos: true }; } };
 const b64u = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...b].map((c) => c.charCodeAt(0))); };
 function pushDoc(sub, d) {
   const j = sub.toJSON(), uid = (window.__auth && window.__auth.uid) || "";
-  let al = []; try { al = JSON.parse(LS.get("cc.palert." + uid) || "[]").slice(0, 30).map((a) => ({ t: String(a.t), c: a.c === "<" ? "<" : ">", p: +a.p })); } catch (e) { /* sin alertas */ }
-  const tk = [...new Set((d && d.mia ? d.grupos(d.mia).map((g) => g.t) : []).concat(favs()))].filter((t) => /^[A-Z0-9.\-]{1,12}$/.test(t)).slice(0, 60);
+  let al = []; try { al = JSON.parse(LS.get("cc.palert." + uid) || "[]").slice(0, 30).map((a) => ({ t: String(a.t), c: a.c === "<" ? "<" : ">", p: +a.p, ...(a.tir != null ? { tir: +a.tir } : {}) })); } catch (e) { /* sin alertas */ }
+  // tus bonos y ON (solapa Argentina → Tus bonos): van primero, así el aviso de cobro los tiene siempre
+  let bon = []; try { bon = (JSON.parse(LS.get("cc.bonos." + uid) || "[]") || []).map((b) => String(b.t)); } catch (e) { /* sin bonos */ }
+  const tk = [...new Set(bon.concat(d && d.mia ? d.grupos(d.mia).map((g) => g.t) : []).concat(favs()))].filter((t) => /^[A-Z0-9.\-]{1,12}$/.test(t)).slice(0, 60);
   return { sub: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, op: pushOps(), tickers: tk, alertas: al, ts: new Date().toISOString().slice(0, 10) };
 }
 async function activarPush(d) {
@@ -340,6 +342,9 @@ async function sincPush(d) {
   if (!LS.get(pushK()) || !pushOk() || LS.get(pushK() + ".sinc") === new Date().toISOString().slice(0, 10)) return;
   try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (!sub) { LS.set(pushK(), ""); return; } await window.__auth.savePush(pushDoc(sub, d)); LS.set(pushK() + ".sinc", new Date().toISOString().slice(0, 10)); } catch (e) { /* se reintenta otro día */ }
 }
+// vuelve a guardar la suscripción ya (al cargar bonos o una alerta de TIR)
+window.__pushResinc = () => { LS.set(pushK() + ".sinc", ""); return sincPush(window.__datos ? window.__datos() : null); };
+window.__pushActivo = () => !!LS.get(pushK());
 function avisos(d) {
   if (!d.logged || !window.__auth || !window.__auth.savePush) return "";
   if (!pushOk()) return "";

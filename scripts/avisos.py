@@ -98,6 +98,60 @@ def cierres():
     return out, (P.get("fechas") or [""])[-1]
 
 
+# ---------- renta fija: precios de bonos y ON (data912) y fechas de cobro ----------
+SOBERANOS = {"29": "2029-07-09", "30": "2030-07-09", "35": "2035-07-09", "38": "2038-01-09", "41": "2041-07-09", "46": "2046-07-09"}
+
+
+def precios_bonos():
+    """precio y variación del día de bonos, BOPREAL y ON en dólares (especie D), para las alertas de precio y de TIR"""
+    out = {}
+    for e in ("arg_bonds", "arg_corp"):
+        try:
+            for x in requests.get(f"https://data912.com/live/{e}", timeout=30).json():
+                t, c = str(x.get("symbol", "")), x.get("c")
+                if t.endswith("D") and isinstance(c, (int, float)) and c > 0:
+                    out[t] = (c, (x.get("pct_change") or 0) / 100)
+        except (requests.RequestException, ValueError, AttributeError):
+            pass
+    return out
+
+
+def mas_meses(iso, n):
+    d = dt.date.fromisoformat(iso)
+    m = d.month - 1 + n
+    y, m = d.year + m // 12, m % 12 + 1
+    for dia in (d.day, 30, 29, 28):
+        try:
+            return dt.date(y, m, dia).isoformat()
+        except ValueError:
+            continue
+
+
+def fechas_cobro(t, ons):
+    """fechas en que paga un bono o una ON (intereses o capital), las mismas que calcula la app (bonos.js)"""
+    m = re.match(r"^(?:GD|AL|AE)(29|30|35|38|41|46)D?$", t)
+    if m:
+        venc, out, f = SOBERANOS[m.group(1)], [], "2021-01-09"
+        while f <= venc:
+            out.append(f)
+            f = mas_meses(f, 6)
+        return out
+    if re.match(r"^BP[A-D]7D$", t):
+        return ["2026-10-31", "2027-04-30", "2027-10-31"]
+    if t == "BPA8D":
+        return ["2026-10-31", "2027-04-30", "2027-10-31", "2028-04-30", "2028-10-31"]
+    o = ons.get(t)
+    if o and o.get("ok") and o.get("frec"):
+        paso, out = round(12 / o["frec"]), []
+        for i in range(400):
+            f = mas_meses(o["venc"], -paso * i)
+            if f <= o.get("emision", "2000-01-01"):
+                break
+            out.append(f)
+        return sorted(set(out) | {a[0] for a in (o.get("amort") or [])})
+    return []
+
+
 # ---------- Web Push sin dependencias raras: cifrado RFC 8291 (aes128gcm) y firma VAPID RFC 8292 ----------
 import base64
 import os as _os
@@ -177,6 +231,8 @@ def main():
     primera_vez = "coco" not in estado  # la primera corrida solo registra lo que ya había (no avisa lo viejo)
 
     C, fecha_cierre = cierres()
+    C.update(precios_bonos())
+    ons = {o["t"]: o for o in (leer("ons.json", {}) or {}).get("ons", [])}
     cal = (leer("calendario.json", {}) or {}).get("ev", {})
     subs = suscriptos()
     print(f"{len(subs)} suscriptos a avisos · {len(coco_ev)} movimientos de Coco nuevos · cierre {fecha_cierre}")
@@ -201,6 +257,11 @@ def main():
                     if e.get("ex") == manana:
                         avisos.append((f"{quien}|div|{t}|{manana}", f"Mañana corta el dividendo de {t}",
                                        f"Para cobrarlo tenés que tener {t} hoy" + (f" (US$ {e['div']} por acción)".replace(".", ",") if e.get("div") else ""), APP + "#mia"))
+            if op.get("bonos", True):
+                for t in s["tickers"]:
+                    if manana in fechas_cobro(t, ons):
+                        avisos.append((f"{quien}|cobro|{t}|{manana}", f"Mañana cobrás {t}",
+                                       "Paga intereses (y capital si le toca amortizar). Tocá para ver tu calendario de cobros.", APP + "#arg"))
             if op.get("alerta", True):
                 for a in s["alertas"]:
                     t = str(a["t"]).upper()
@@ -208,8 +269,12 @@ def main():
                         continue
                     p, ok = C[t][0], (C[t][0] <= a["p"] if a.get("c") == "<" else C[t][0] >= a["p"])
                     if ok:
-                        avisos.append((f"{quien}|al|{t}|{a.get('c')}|{a['p']}|{fecha_cierre}", f"Alerta: {t} {'bajó de' if a.get('c') == '<' else 'superó'} US$ {a['p']}".replace(".", ","),
-                                       f"Cerró en US$ {p:.2f}".replace(".", ","), APP + "#graf"))
+                        if isinstance(a.get("tir"), (int, float)):  # alerta de TIR (bonos y ON): se guardó como el precio equivalente
+                            avisos.append((f"{quien}|al|{t}|{a.get('c')}|{a['p']}|{fecha_cierre}", f"{t} llegó a {a['tir']:.2f} % de TIR".replace(".", ","),
+                                           f"Precio US$ {p:.2f} (el que corresponde a esa TIR) · tocá para ver la ficha".replace(".", ","), APP + "#arg"))
+                        else:
+                            avisos.append((f"{quien}|al|{t}|{a.get('c')}|{a['p']}|{fecha_cierre}", f"Alerta: {t} {'bajó de' if a.get('c') == '<' else 'superó'} US$ {a['p']}".replace(".", ","),
+                                           f"Cerró en US$ {p:.2f}".replace(".", ","), APP + "#graf"))
             nuevos = [a for a in avisos if a[0] not in hechos][:4]  # como mucho 4 por corrida, para no molestar
             for k, titulo, cuerpo, url in nuevos:
                 if PRUEBA:

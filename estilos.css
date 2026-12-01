@@ -1350,3 +1350,18 @@ body.mc-bloq { overflow: hidden; }
   .toro.tr-golpe .tr-esc { animation: none; }
   .toro.tr-sube .tr-linea { animation-duration: .01s; } .toro.tr-sube .tr-nombre, .toro.tr-sube .tr-lema { animation-delay: 0s; }
 }
+.rf-fila3 { grid-template-columns: minmax(0, 1fr) 110px 150px auto; }
+@media (max-width: 560px) { .rf-fila3 { grid-template-columns: 1fr 1fr auto; } .rf-fila3 select { grid-column: 1 / -1; } }
+.rf-alerta { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 4px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: 14px; }
+.rf-alerta input { width: 80px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 15px var(--f-num); }
+.rf-alerta #agTirMsg { flex-basis: 100%; }
+/* Argentina: sub-solapas y capas de la curva */
+.ag-subnav { margin: 6px 0 14px; }
+.ag-p > .card + .card, .ag-p > section + section { margin-top: 14px; }
+.rf-capas { margin: 8px 0 2px; flex-wrap: wrap; }
+.rf-capas button { display: inline-flex; align-items: center; gap: 6px; }
+.rf-capas button i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.rf-capas button[aria-pressed="false"] i { opacity: .35; }
+.rf-pt { cursor: pointer; }
+.rf-pt:hover { stroke: var(--ink); stroke-width: 2; }
+.rf-tip { min-height: 22px; margin: 4px 0 6px; }

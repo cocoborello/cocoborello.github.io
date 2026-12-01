@@ -89,12 +89,14 @@ def main():
                 n -= 1
         return d.isoformat()
 
+    # el CER de estos bonos es el de 10 días hábiles antes: el valor de hoy se calcula con esa UVA
+    out["uva_lag"] = uva_en(habiles_antes(dt.date.today().isoformat(), 10)) if fechas_u else None
     out["cer"], out["dl"] = [], []
     try:
         lista = []
         for e in ("arg_bonds", "arg_notes"):
             lista += [x for x in requests.get(f"https://data912.com/live/{e}", headers=UA, timeout=30).json() if isinstance(x, dict)]
-        cand = [x for x in lista if re.match(r"^(TZX[A-Z0-9]{2,3}|D\d{2}[A-Z]\d)$", str(x.get("symbol", ""))) and num(x.get("c"))]
+        cand = [x for x in lista if re.match(r"^(TZX[A-Z0-9]{2,3}|D\d{2}[A-Z]\d)$", str(x.get("symbol", ""))) and (num(x.get("c")) or 0) > 5]
         cand.sort(key=lambda x: -(num(x.get("v")) or 0))
         for x in cand[:24]:
             t = x["symbol"]

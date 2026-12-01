@@ -59,7 +59,7 @@ test("avisos en el celular: la tarjeta aparece con sesión y guarda las opciones
   });
   const card = page.locator(".av-card");
   await expect(card).toContainText("Avisos en tu celular");
-  await expect(card.locator("[data-avop]")).toHaveCount(4);
+  await expect(card.locator("[data-avop]")).toHaveCount(5);
   await expect(card.locator('[data-avop="coco"]')).toBeDisabled(); // apagado hasta activar
 });
 
