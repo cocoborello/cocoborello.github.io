@@ -1,0 +1,28 @@
+# Diagnóstico temporal: qué fuentes de precios dejan pedir datos desde el navegador (CORS).
+name: Diagnóstico de fuentes
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  cors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          O="Origin: https://cocoborello.github.io"
+          for u in \
+            "https://data912.com/live/usa_stocks" \
+            "https://data912.com/live/arg_cedears" \
+            "https://data912.com/live/arg_stocks" \
+            "https://data912.com/live/arg_bonds" \
+            "https://stooq.com/q/l/?s=aapl.us&f=sd2t2ohlcv&h&e=json" \
+            "https://api.nasdaq.com/api/quote/AAPL/info?assetclass=stocks" \
+            "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1m&range=1d" \
+            "https://api.marketdata.app/v1/stocks/quotes/AAPL/" \
+            "https://financialmodelingprep.com/api/v3/quote/AAPL?apikey=demo" \
+            "https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais/ultimo" \
+            "https://dolarapi.com/v1/dolares" ; do
+            echo "=== $u"
+            curl -s -m 20 -D - -o /tmp/b -H "$O" -H "User-Agent: Mozilla/5.0" "$u" | grep -iE "^HTTP/|access-control-allow-origin" | tr -d '\r'
+            head -c 300 /tmp/b; echo
+          done
