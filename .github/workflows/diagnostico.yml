@@ -1,4 +1,4 @@
-# Diagnóstico temporal: qué fuentes de precios dejan pedir datos desde el navegador (CORS).
+# Diagnóstico temporal: fuentes de noticias que se pueden pedir desde el navegador (CORS).
 name: Diagnóstico de fuentes
 on: workflow_dispatch
 permissions:
@@ -10,19 +10,16 @@ jobs:
     steps:
       - run: |
           O="Origin: https://cocoborello.github.io"
+          G="https%3A%2F%2Fnews.google.com%2Frss%2Fsearch%3Fq%3Dwall%2Bstreet%26hl%3Des-419%26gl%3DAR%26ceid%3DAR%3Aes-419"
           for u in \
-            "https://data912.com/live/usa_stocks" \
-            "https://data912.com/live/arg_cedears" \
-            "https://data912.com/live/arg_stocks" \
-            "https://data912.com/live/arg_bonds" \
-            "https://stooq.com/q/l/?s=aapl.us&f=sd2t2ohlcv&h&e=json" \
-            "https://api.nasdaq.com/api/quote/AAPL/info?assetclass=stocks" \
-            "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1m&range=1d" \
-            "https://api.marketdata.app/v1/stocks/quotes/AAPL/" \
-            "https://financialmodelingprep.com/api/v3/quote/AAPL?apikey=demo" \
-            "https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais/ultimo" \
-            "https://dolarapi.com/v1/dolares" ; do
+            "https://api.rss2json.com/v1/api.json?rss_url=$G" \
+            "https://news.google.com/rss/search?q=wall+street&hl=es-419&gl=AR&ceid=AR:es-419" \
+            "https://www.infobae.com/arc/outboundfeeds/rss/category/economia/" \
+            "https://www.ambito.com/rss/pages/economia.xml" \
+            "https://feeds.finance.yahoo.com/rss/2.0/headline?s=AAPL&region=US&lang=en-US" \
+            "https://api.allorigins.win/raw?url=https%3A%2F%2Fwww.ambito.com%2Frss%2Fpages%2Feconomia.xml" \
+            "https://data912.com/news" ; do
             echo "=== $u"
             curl -s -m 20 -D - -o /tmp/b -H "$O" -H "User-Agent: Mozilla/5.0" "$u" | grep -iE "^HTTP/|access-control-allow-origin" | tr -d '\r'
-            head -c 300 /tmp/b; echo
+            head -c 200 /tmp/b; echo
           done
