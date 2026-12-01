@@ -1286,70 +1286,7 @@ body.mc-bloq { overflow: hidden; }
 .rf-calc #agLetR { flex-basis: 100%; }
 .rf-res { margin: 4px 0; font-size: 15px; }
 
-/* ===== Apertura: el toro de frente pisa y sale la flecha verde (index.html #splash.toro) ===== */
-.toro { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; cursor: pointer;
-  background: radial-gradient(620px 420px at 50% 44%, #12305a 0%, #081020 62%, #04070e 100%); color: #eef3ff; animation: trIn .25s ease-out both; }
-.tr-esc { position: relative; display: grid; justify-items: center; gap: 4px; text-align: center; }
-.tr-flecha { position: absolute; left: 50%; top: 50%; width: min(520px, 94vw); transform: translate(-50%, -62%); overflow: visible; pointer-events: none; }
-.tr-linea { fill: none; stroke: #2ee59d; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 420; stroke-dashoffset: 420; }
-.tr-punta { fill: #2ee59d; opacity: 0; transform-origin: 368px 70px; transform: scale(.3); }
-.tr-toro { position: relative; width: 220px; height: 232px; }
-.tr-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 14px 26px rgba(0,0,0,.55)); }
-.tr-cuerpo { transform-origin: 100px 200px; animation: trRespira 2.2s ease-in-out infinite; }
-.tr-cabeza { transform-origin: 100px 120px; animation: trCabeza 2.2s ease-in-out infinite; }
-.tr-ojo { animation: trOjo 1.8s ease-in-out infinite; }
-.tr-pata { transform-box: fill-box; transform-origin: 50% 100%; }
-.tr-pd { animation: trRasca 1.1s .6s ease-in-out infinite; }
-.tr-vapor circle { fill: #dff4ff; opacity: 0; transform-box: fill-box; transform-origin: center; animation: trVapor 2.2s 1s ease-out infinite; }
-.tr-vapor circle:nth-child(2) { animation-delay: 1.15s; }
-.tr-grietas path { fill: none; stroke: #2ee59d; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 30; stroke-dashoffset: 30; opacity: 0; }
-.tr-onda { position: absolute; left: 50%; bottom: 2px; width: 60px; height: 16px; margin-left: -30px; border-radius: 50%; border: 3px solid rgba(46,229,157,.9); opacity: 0; }
-.tr-polvo { position: absolute; left: 62%; bottom: 6px; width: 0; height: 0; }
-.tr-polvo i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: rgba(176,205,232,.7); opacity: 0; }
-.tr-polvo i:nth-child(1) { --dx: -90px; --dy: -18px; } .tr-polvo i:nth-child(2) { --dx: -60px; --dy: -42px; } .tr-polvo i:nth-child(3) { --dx: -34px; --dy: -12px; } .tr-polvo i:nth-child(4) { --dx: -12px; --dy: -50px; }
-.tr-polvo i:nth-child(5) { --dx: 90px; --dy: -18px; } .tr-polvo i:nth-child(6) { --dx: 60px; --dy: -42px; } .tr-polvo i:nth-child(7) { --dx: 34px; --dy: -12px; } .tr-polvo i:nth-child(8) { --dx: 12px; --dy: -50px; }
-.tr-nombre { font: 800 44px/1 var(--f-num); margin-top: 14px; letter-spacing: .02em; opacity: 0; transform: translateY(10px); }
-.tr-lema { font: 600 15px var(--f); color: #a9c8e6; opacity: 0; }
-.tr-toca { margin-top: 16px; font: 700 14px var(--f); color: #7cc4f5; animation: trUp .4s .9s ease-out both, trTitila 1.4s 1.4s ease-in-out infinite; }
-/* al tocar: levanta la pata derecha y el cuerpo, y pisa */
-.toro.tr-pisa .tr-cuerpo { animation: trCuerpoPisa .52s cubic-bezier(.3,.0,.2,1) forwards; }
-.toro.tr-pisa .tr-pd { animation: trPisa .52s cubic-bezier(.4,0,.2,1) forwards; }
-.toro.tr-pisa .tr-toca { animation: none; opacity: 0; transition: opacity .15s; }
-/* el golpe: tiembla la pantalla, onda, polvo y grietas verdes */
-.toro.tr-golpe .tr-esc { animation: trTiembla .42s linear; }
-.toro.tr-golpe .tr-onda { animation: trOnda .6s ease-out forwards; }
-.toro.tr-golpe .tr-polvo i { animation: trPolvo .7s ease-out forwards; }
-.toro.tr-golpe .tr-grietas path { animation: trGrieta .35s ease-out forwards; }
-.toro.tr-golpe .tr-ojo { animation: trOjoGolpe .5s ease-out; }
-/* sube la flecha y aparece el nombre */
-.toro.tr-sube .tr-linea { animation: trTraza .55s cubic-bezier(.5,0,.2,1) forwards; }
-.toro.tr-sube .tr-punta { animation: trPunta .25s .5s ease-out forwards; }
-.toro.tr-sube .tr-nombre { animation: trUp .4s .2s ease-out forwards; }
-.toro.tr-sube .tr-lema { animation: trUp .4s .35s ease-out forwards; }
-.toro.tr-sale { animation: trSale .3s ease-in forwards; }
-@keyframes trIn { from { opacity: 0; } }
-@keyframes trSale { to { opacity: 0; transform: scale(1.04); } }
-@keyframes trRespira { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
-@keyframes trCabeza { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-2deg) translateY(1px); } 70% { transform: rotate(2deg); } }
-@keyframes trOjo { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
-@keyframes trOjoGolpe { 0% { transform: scale(1); } 40% { transform: scale(1.6); } 100% { transform: scale(1); } }
-@keyframes trRasca { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(6px, -6px); } 60% { transform: translate(-4px, 0); } }
-@keyframes trVapor { 0% { opacity: 0; transform: translateY(0) scale(.4); } 25% { opacity: .55; } 100% { opacity: 0; transform: translateY(26px) scale(2.2); } }
-@keyframes trCuerpoPisa { 0% { transform: none; } 45% { transform: translateY(-14px) rotate(-3deg); } 62% { transform: translateY(4px) scaleY(.95); } 100% { transform: translateY(0) scaleY(1); } }
-@keyframes trPisa { 0% { transform: none; } 45% { transform: translateY(-34px) rotate(-8deg); } 60% { transform: translateY(2px); } 100% { transform: none; } }
-@keyframes trTiembla { 0%, 100% { transform: translate(0, 0); } 12% { transform: translate(-9px, 5px); } 25% { transform: translate(8px, -6px); } 38% { transform: translate(-6px, -4px); } 52% { transform: translate(6px, 5px); } 66% { transform: translate(-4px, 2px); } 80% { transform: translate(3px, -2px); } }
-@keyframes trOnda { 0% { opacity: .95; transform: scale(.4); } 100% { opacity: 0; transform: scale(5.2, 3.2); } }
-@keyframes trPolvo { 0% { opacity: .85; transform: translate(0, 0) scale(.6); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(2.4); } }
-@keyframes trGrieta { 0% { opacity: 1; stroke-dashoffset: 30; } 100% { opacity: .9; stroke-dashoffset: 0; } }
-@keyframes trTraza { to { stroke-dashoffset: 0; } }
-@keyframes trPunta { to { opacity: 1; transform: scale(1); } }
-@keyframes trUp { to { opacity: 1; transform: none; } }
-@keyframes trTitila { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) {
-  .tr-cuerpo, .tr-cabeza, .tr-ojo, .tr-pd, .tr-vapor circle, .tr-toca { animation: none !important; }
-  .toro.tr-golpe .tr-esc { animation: none; }
-  .toro.tr-sube .tr-linea { animation-duration: .01s; } .toro.tr-sube .tr-nombre, .toro.tr-sube .tr-lema { animation-delay: 0s; }
-}
+
 .rf-fila3 { grid-template-columns: minmax(0, 1fr) 110px 150px auto; }
 @media (max-width: 560px) { .rf-fila3 { grid-template-columns: 1fr 1fr auto; } .rf-fila3 select { grid-column: 1 / -1; } }
 .rf-alerta { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 4px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: 14px; }
