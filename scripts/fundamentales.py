@@ -84,7 +84,7 @@ def tabla(df, filas, n):
 
 
 def uno(t):
-    tk = yf.Ticker(t.replace(".", "-"))
+    tk = yf.Ticker(t if t.endswith(".BA") else t.replace(".", "-"))  # acciones argentinas: ALUA.BA
     info = tk.info or {}
     out = {"t": t, "etf": t in ETF, "actualizado": time.strftime("%Y-%m-%d")}
     for k, nom in CAMPOS:

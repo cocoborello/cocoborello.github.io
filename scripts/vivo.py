@@ -39,7 +39,8 @@ def tickers():
     ts |= set((leer(os.path.join(DATA, "precios.json"), {}).get("cierres") or {}).keys())
     ts |= set(t for t in leer(os.path.join(DATA, "tickers-demanda.json"), []) if isinstance(t, str))
     ts |= set(t for t in leer(os.path.join(DATA, "extra.json"), []) if isinstance(t, str))
-    ts |= set((leer(os.path.join(SAL, "universo.json"), {}) or {}).get("t") or [])
+    u = leer(os.path.join(SAL, "universo.json"), {}) or {}
+    ts |= set(u.get("p") or u.get("t") or [])  # solo los principales; el resto lo cubre data912 desde la app
     # en Yahoo las clases de acciones van con guion (BRK.B -> BRK-B)
     return sorted(t for t in ts if OK.match(t))
 

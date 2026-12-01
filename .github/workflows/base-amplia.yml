@@ -21,7 +21,7 @@ concurrency:
 jobs:
   base:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -35,7 +35,7 @@ jobs:
           git clone --depth 1 --branch datos "https://github.com/${{ github.repository }}.git" salida 2>/dev/null || mkdir -p salida
           rm -rf salida/.git
       - name: Armar la base ampliada
-        run: python scripts/universo_amplio.py salida 200
+        run: python scripts/universo_amplio.py salida 600
       - name: Publicar en la rama datos
         env:
           GH_TOKEN: ${{ github.token }}

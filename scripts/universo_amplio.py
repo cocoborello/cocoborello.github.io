@@ -1,7 +1,8 @@
-"""Base ampliada para la solapa Gráficos: ~1.100 acciones y ETF de EE. UU.
+"""Base ampliada para Gráficos y Fundamentales: S&P 500, S&P 400, todo el Nasdaq (Global Select y Global Market),
+ADRs, ETF y las acciones argentinas de BYMA (como ALUA.BA), ~3.000 en total.
 
 Arma, en la carpeta que se le pasa (rama "datos" del repo):
-  universo.json         {"actualizado", "t": [...], "nombres": {T: nombre}}
+  universo.json         {"actualizado", "t": [...], "p": [principales, para los precios en vivo], "nombres": {T: nombre}}
   velas/<T>.json        velas diarias desde 2020 (mismo formato que data/velas)
   fund/<T>.json         fundamentales (mismo formato que data/fund), ~200 por día, los más viejos primero
   fund-estado.json      {T: "YYYY-MM-DD"} de la última actualización de cada fundamental
@@ -58,6 +59,40 @@ def wiki(url, col_sym, col_name):
     return {}
 
 
+def nasdaq():
+    """Acciones comunes del Nasdaq (Global Select y Global Market; sin ETF, warrants, units, derechos ni preferidas)."""
+    try:
+        txt = requests.get("https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt", headers=UA, timeout=30).text
+    except Exception as e:  # noqa: BLE001
+        print("No se pudo leer la lista del Nasdaq", e)
+        return {}
+    out = {}
+    for linea in txt.splitlines()[1:]:
+        c = linea.split("|")
+        if len(c) < 8 or c[3] != "N" or c[6] != "N" or c[2] not in ("Q", "G") or c[4] not in ("N", ""):
+            continue
+        nom = c[1]
+        if any(x in nom for x in ("Warrant", "Unit", "Right", "Preferred", "Depositary Shares, each", "Notes", "Debenture")):
+            continue
+        out[c[0].strip()] = nom.split(" - ")[0].strip()
+    print(f"Nasdaq: {len(out)} acciones")
+    return out
+
+
+def argentinas():
+    """Acciones de BYMA (panel líder y general) con su ticker de Yahoo: ALUA.BA, GGAL.BA..."""
+    try:
+        a = requests.get("https://data912.com/live/arg_stocks", headers=UA, timeout=30).json()
+    except Exception as e:  # noqa: BLE001
+        print("No se pudo leer la lista de BYMA", e)
+        return {}
+    return {f"{x['symbol']}.BA": "" for x in a if isinstance(x, dict) and str(x.get("symbol", "")).isalnum() and 2 <= len(str(x["symbol"])) <= 6}
+
+
+def ysym(t):
+    return t if t.endswith(".BA") else t.replace(".", "-")
+
+
 def escribir(ruta, obj):
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta, "w", encoding="utf-8") as f:
@@ -83,7 +118,12 @@ def main():
     nombres.update({t: n for t, n in base.get("nombres", {}).items()})
     for t in ADRS + ETFS:
         nombres.setdefault(t, "")
-    universo = sorted({t.upper() for t in nombres if t and len(t) <= 8 and t.upper() == t.upper().strip()})
+    principales = set(nombres)            # los de siempre: tienen precio en vivo cada 2 minutos
+    for t, n in nasdaq().items():
+        nombres.setdefault(t, n)
+    for t, n in argentinas().items():
+        nombres.setdefault(t, n)
+    universo = sorted({t.upper() for t in nombres if t and len(t) <= 10 and t.upper() == t.upper().strip()})
     print(f"universo: {len(universo)} tickers")
 
     # ---------- velas ----------
@@ -91,14 +131,14 @@ def main():
     for k in range(0, len(universo), 150):
         lote = universo[k:k + 150]
         try:
-            df = yf.download([t.replace(".", "-") for t in lote], start=INICIO, interval="1d", auto_adjust=False,
+            df = yf.download([ysym(t) for t in lote], start=INICIO, interval="1d", auto_adjust=False,
                              group_by="ticker", threads=True, progress=False)
         except Exception as e:  # noqa: BLE001
             print("lote con error", k, e)
             continue
         for t in lote:
             try:
-                x = df[t.replace(".", "-")].dropna(subset=["Open", "High", "Low", "Close"])
+                x = df[ysym(t)].dropna(subset=["Open", "High", "Low", "Close"])
             except KeyError:
                 continue
             v = {"t": [], "o": [], "h": [], "l": [], "c": [], "v": []}
@@ -123,11 +163,12 @@ def main():
         if not nombres.get(t):
             f = leer(os.path.join(out, "fund", t + ".json"), {})
             nombres[t] = f.get("nombre", "")
-    escribir(os.path.join(out, "universo.json"), {"actualizado": time.strftime("%Y-%m-%d"), "t": ok, "nombres": {t: nombres.get(t, "") for t in ok}})
+    escribir(os.path.join(out, "universo.json"), {"actualizado": time.strftime("%Y-%m-%d"), "t": ok, "p": [t for t in ok if t in principales],
+                                                   "nombres": {t: nombres.get(t, "") for t in ok}})
 
     # ---------- fundamentales: los más viejos primero ----------
     estado = leer(os.path.join(out, "fund-estado.json"), {})
-    pend = sorted([t for t in ok], key=lambda t: estado.get(t, "0000"))[:n_fund]
+    pend = sorted([t for t in ok], key=lambda t: estado.get(t, "0000"))[:n_fund]  # primero los que nunca tuvieron
     hechos = 0
     for t in pend:
         try:

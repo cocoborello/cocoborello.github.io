@@ -1,13 +1,14 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612011942";
-import { renderFundamental } from "./fundamental.js?v=202612011942";
-import { montarCapa } from "./capa.js?v=202612011942";
+import * as I from "./indicadores.js?v=202612011956";
+import { renderFundamental } from "./fundamental.js?v=202612011956";
+import { montarCapa } from "./capa.js?v=202612011956";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nf = (x, d = 2) => (x == null || !isFinite(x) ? "—" : nfAR(Number(x), d, d));
-const M = (x, d = 2) => window.money(x, d, { ocultable: false });
+// las acciones argentinas locales (ALUA.BA) cotizan en pesos: se muestran en pesos, sin convertir
+const M = (x, d = 2) => (st && st.t && st.t.endsWith(".BA") ? (x == null || !isFinite(x) ? "—" : "$ " + nfAR(Number(x), x >= 1000 ? 0 : d, x >= 1000 ? 0 : d)) : window.money(x, d, { ocultable: false }));
 const pc = (x) => (x == null || !isFinite(x) ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(Math.abs(x * 100)) + "%");
 const fd = (d) => String(d).slice(0, 10).split("-").reverse().join("/");
 const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* opcional */ } } };
@@ -821,7 +822,9 @@ function chips() {
 function elegir(t) {
   t = String(t || "").toUpperCase().trim().replace(/\s+/g, ""); if (!t) return;
   if (!/^[A-Z0-9.\-/]{1,15}$/.test(t)) { $("gMsg").textContent = "Escribí un ticker válido, por ejemplo TSLA o BTC."; return; }
-  const b = baseCripto(t); if (b && !esLocal(t)) t = b;
+  // acciones argentinas: "ALUA" → "ALUA.BA" si no cotiza en EE. UU. con ese ticker
+  if (!esLocal(t) && !esAmplia(t) && esAmplia(t + ".BA")) t += ".BA";
+  const b = baseCripto(t); if (b && !esLocal(t) && !esAmplia(t)) t = b;
   st.t = t; st.tv = false; st.dib = null; st.dibA = null; $("gDrawMsg").textContent = ""; save(); $("gTick").value = ""; chips();
   if (st.sub === "tec") dibujar(); else fundamental();
   if (window.__track) window.__track("grafico-" + t);
@@ -1034,7 +1037,8 @@ let refT = null;
 function refrescar() { clearTimeout(refT); refT = setTimeout(() => { if (listo && chart && !$("p-graf").hidden) { chips(); dibujar(); } }, 300); }
 // abrir un activo desde otra solapa (alertas, posiciones, asistente)
 function ir(t, k = "fund") {
-  t = String(t || "").toUpperCase().trim(); const b = baseCripto(t); if (b && !esLocal(t)) t = b;
+  t = String(t || "").toUpperCase().trim(); if (!esLocal(t) && !esAmplia(t) && esAmplia(t + ".BA")) t += ".BA";
+  const b = baseCripto(t); if (b && !esLocal(t) && !esAmplia(t)) t = b;
   st.t = t; st.tv = false; st.sub = k === "tec" ? "tec" : "fund"; st.dib = null; st.dibA = null; save();
   document.querySelectorAll("#gSub [data-gs]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.gs === st.sub)));
 }

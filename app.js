@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612011942";
+import { renderPro, alertasPropias } from "./pro.js?v=202612011956";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -907,10 +907,13 @@ let vivoGH = null, vivo912 = null;
 // Dos fuentes: data912 (desde el navegador, cada minuto: acciones de EE. UU.) y vivo.json del Action
 // (índices, commodities y lo que data912 no tenga). Gana el precio más nuevo.
 async function cargarVivo() {
-  const [gh, d9] = await Promise.all([
+  const [gh, d9, ar] = await Promise.all([
     fetch(DATOS + "vivo.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch("https://data912.com/live/usa_stocks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch("https://data912.com/live/arg_stocks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
   ]);
+  // acciones argentinas en pesos: se guardan como ALUA.BA (gráficos y fundamentales de BYMA)
+  if (Array.isArray(ar) && Array.isArray(d9)) ar.forEach((x) => { if (x && x.symbol) d9.push({ ...x, symbol: x.symbol + ".BA" }); });
   if (gh && gh.p && gh.fecha) vivoGH = gh;
   if (Array.isArray(d9) && d9.length) {
     const R = ruedaNY(), p = {}, a = {};
