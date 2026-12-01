@@ -1,6 +1,7 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612011956";
+import { mapaCalor } from "./mapacalor.js?v=202612012027";
+import { analizar, precioA, tirCartera, liquidacion, leyDe } from "./bonos.js?v=202612012027";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -111,16 +112,74 @@ function panel() {
 }
 let ORD = "ch";
 
+// ---------- renta fija en dólares (bonos.js): TIR, paridad, duration, curva y "armá tu renta" ----------
+const pc1 = (x) => (x == null || !isFinite(x) ? "—" : nf(x * 100, 1) + "%");
+const usd = (x, d = 0) => (x == null || !isFinite(x) ? "—" : "US$ " + nf(x, d));
+let ORDB = LS.get("ag.ordb") || "tir";
+function analisisBonos() { const liq = liquidacion(); return (A.bonos || []).map((b) => ({ b, a: analizar(b.t, b.p, liq) })).filter((x) => x.a); }
 function bonos() {
-  const B = A.bonos || []; if (!B.length) return "";
-  const tipo = LS.get("ag.bonos") || "Globales", L = B.filter((b) => b.tipo === tipo);
-  return `<section class="card" id="ag-bonos"><div class="card-h"><h2>Bonos en dólares</h2><span class="sub">precio cada 100 nominales, en dólares (especie D)</span></div>
-    <div class="seg-p" role="group" aria-label="Tipo de bono">${["Globales", "Bonares"].map((t) => `<button type="button" data-bt="${t}" aria-pressed="${t === tipo}">${t}</button>`).join("")}</div>
-    <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Bono</th><th class="n">Precio</th><th class="n">Hoy</th><th class="n">Mes</th><th class="n">Volumen</th></tr></thead><tbody>
-    ${L.map((b) => `<tr><td><button type="button" class="tkl" data-bono="${esc(b.t)}">${esc(b.t)}</button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td><td class="n ${cls(b.m)}">${pc(b.m, 1)}</td><td class="n">${corto(b.vol)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="note">${tipo === "Globales" ? "Globales: ley de Nueva York." : "Bonares: ley argentina."} Tocá un bono para ver su precio en el tiempo. No es una recomendación de compra.</p></section>`;
+  const T = analisisBonos(); if (!T.length) return "";
+  const tipo = LS.get("ag.bonos") || "Todos", L = T.filter((x) => tipo === "Todos" || x.b.tipo === tipo);
+  const k = { tir: (x) => -x.a.tir, dur: (x) => x.a.mod, par: (x) => x.a.paridad, venc: (x) => x.a.venc }[ORDB] || ((x) => -x.a.tir);
+  L.sort((p, q) => (k(p) < k(q) ? -1 : k(p) > k(q) ? 1 : 0));
+  const th = (c, l, t) => `<th class="n"><button type="button" class="ag-ord${ORDB === c ? " on" : ""}" data-ordb="${c}" title="${t}">${l}</button></th>`;
+  return `<section class="card" id="ag-bonos"><div class="card-h"><div><h2>Renta fija en dólares</h2><span class="sub">Globales y Bonares · en vivo · cada 100 nominales</span></div><span class="chip live">Liquidación ${fd(T[0].a.liq).slice(0, 5)}</span></div>
+    <div class="seg-p" role="group" aria-label="Tipo de bono">${["Todos", "Globales", "Bonares"].map((t) => `<button type="button" data-bt="${t}" aria-pressed="${t === tipo}">${t}</button>`).join("")}</div>
+    <div class="tbl-wrap"><table class="mtab rf"><thead><tr><th>Bono</th><th class="n">Precio</th>${th("tir", "TIR", "Ordenar por TIR")}${th("par", "Paridad", "Ordenar por paridad")}${th("dur", "Duration", "Ordenar por duration")}<th class="n">Próximo pago</th><th class="n">Hoy</th></tr></thead><tbody>
+    ${L.map(({ b, a }) => `<tr><td><button type="button" class="tkl" data-bono="${esc(b.t)}">${esc(b.t)}</button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n"><b>${pc1(a.tir)}</b></td><td class="n">${pc1(a.paridad)}</td><td class="n">${nf(a.mod, 2)}</td><td class="n"><small>${fd(a.prox.f).slice(0, 5)}/${a.prox.f.slice(2, 4)} · US$ ${nf(a.prox.int + a.prox.am, 2)}</small></td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td></tr>`).join("")}</tbody></table></div>
+    <details class="fold rf-ayuda"><summary><span>¿Qué es cada dato?</span></summary><ul>
+      <li><b>TIR:</b> cuánto ganás por año, en dólares, si comprás hoy a este precio y lo tenés hasta el final cobrando todo lo que paga.</li>
+      <li><b>Paridad:</b> el precio contra lo que el bono "vale" según lo que debe (valor técnico). 70 % = pagás 70 centavos por cada dólar que te deben.</li>
+      <li><b>Duration:</b> cuánto se mueve el precio si cambia la tasa. Duration 4 = si la TIR baja 1 punto, el bono sube cerca de 4 %.</li>
+      <li><b>Interés corrido:</b> el interés que el bono acumuló desde el último pago; ya está incluido en el precio.</li>
+      <li><b>Globales</b> (GD): ley de Nueva York. <b>Bonares</b> (AL, AE): ley argentina. Pagan los mismos montos, pero los Globales suelen rendir menos por su mayor protección legal.</li></ul></details>
+    <p class="note">Tocá un bono para ver su flujo de fondos, la sensibilidad a la tasa y su precio en el tiempo. Precios de BYMA en dólares (especie D), con unos minutos de demora. No es una recomendación de compra.</p></section>`;
 }
-
+function curvaHTML() { return analisisBonos().length ? `<section class="card" id="ag-curva"><div class="card-h"><div><h2>Curva de rendimientos</h2><span class="sub">qué rinde cada bono según su plazo</span></div></div><div id="agCurva"></div><div id="agBrecha"></div></section>` : ""; }
+function curva() {
+  const box = $("agCurva"); if (!box) return;
+  const T = analisisBonos(), W = Math.max(300, box.clientWidth || 600), H = W < 500 ? 250 : 290, m = { l: 46, r: 16, t: 16, b: 36 };
+  const xs = T.map((x) => x.a.mod), ys = T.map((x) => x.a.tir * 100), x0 = 0, x1 = Math.ceil(Math.max(...xs) + 0.5), y0 = Math.floor(Math.min(...ys) - 1), y1 = Math.ceil(Math.max(...ys) + 1);
+  const X = (v) => m.l + ((v - x0) / (x1 - x0)) * (W - m.l - m.r), Y = (v) => m.t + ((y1 - v) / (y1 - y0)) * (H - m.t - m.b);
+  let g = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Curva de rendimientos de los bonos en dólares">`;
+  for (let v = y0; v <= y1; v += Math.max(1, Math.round((y1 - y0) / 5))) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width=".7"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${v}%</text>`;
+  for (let v = 0; v <= x1; v++) g += `<text x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle" font-size="11" fill="var(--mut)">${v}</text>`;
+  g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="var(--mut)">duration (años)</text>`;
+  [["Globales", "var(--accent)"], ["Bonares", "#f5b942"]].forEach(([tp, col]) => {
+    const P = T.filter((x) => x.b.tipo === tp).sort((p, q) => p.a.mod - q.a.mod); if (!P.length) return;
+    g += `<polyline points="${P.map((x) => X(x.a.mod).toFixed(1) + "," + Y(x.a.tir * 100).toFixed(1)).join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="${tp === "Bonares" ? "5 4" : ""}"/>`;
+    P.forEach((x) => { g += `<circle cx="${X(x.a.mod)}" cy="${Y(x.a.tir * 100)}" r="5" fill="${col}" stroke="var(--surface)" stroke-width="1.5" style="cursor:pointer" data-bono="${esc(x.b.t)}"><title>${esc(x.b.t)}: TIR ${pc1(x.a.tir)} · duration ${nf(x.a.mod, 2)}</title></circle><text x="${X(x.a.mod) + 7}" y="${Y(x.a.tir * 100) - 6}" font-size="11" font-weight="700" fill="var(--ink)">${esc(x.b.t.replace(/D$/, ""))}</text>`; });
+  });
+  box.innerHTML = g + `</svg><div class="legend"><span><i style="background:var(--accent)"></i>Globales (ley Nueva York)</span><span><i style="background:#f5b942"></i>Bonares (ley argentina)</span></div>`;
+  box.querySelectorAll("[data-bono]").forEach((c) => (c.onclick = () => detalle(c.dataset.bono, true)));
+  const par = {}; T.forEach((x) => { const s = x.a.serie; (par[s] = par[s] || {})[x.b.tipo] = x; });
+  const fil = Object.values(par).filter((p) => p.Globales && p.Bonares).map((p) => `<span><b>${esc(p.Bonares.b.t.replace(/D$/, ""))}</b> rinde <b class="${p.Bonares.a.tir >= p.Globales.a.tir ? "pos" : "neg"}">${nf((p.Bonares.a.tir - p.Globales.a.tir) * 100, 2)} pts</b> más que el ${esc(p.Globales.b.t.replace(/D$/, ""))}</span>`);
+  if ($("agBrecha")) $("agBrecha").innerHTML = fil.length ? `<p class="sub rf-br">Diferencia por ley (mismos pagos, distinta protección legal): ${fil.join(" · ")}</p>` : "";
+}
+function rentaHTML() {
+  const T = analisisBonos(); if (!T.length) return "";
+  let R = {}; try { R = JSON.parse(LS.get("ag.renta") || "{}") || {}; } catch (e) { R = {}; }
+  return `<section class="card" id="ag-renta"><div class="card-h"><div><h2>Armá tu renta en dólares</h2><span class="sub">poné cuánto invertirías en cada bono y mirá qué cobrás y cuándo</span></div></div>
+    <div class="rf-in">${T.map(({ b }) => `<label><span>${esc(b.t.replace(/D$/, ""))}</span><input inputmode="decimal" data-renta="${esc(b.t)}" placeholder="US$ 0" value="${R[b.t] ? esc(R[b.t]) : ""}" aria-label="Monto en dólares para ${esc(b.t)}"></label>`).join("")}</div>
+    <div id="agRentaR"><p class="sub">Escribí un monto en dólares en uno o más bonos.</p></div></section>`;
+}
+function renta() {
+  const box = $("agRentaR"); if (!box) return;
+  const T = analisisBonos(), R = {}; document.querySelectorAll("[data-renta]").forEach((i) => { const v = parseFloat(String(i.value).replace(/\./g, "").replace(",", ".")); if (v > 0) R[i.dataset.renta] = v; });
+  LS.set("ag.renta", JSON.stringify(R));
+  const pos = T.filter((x) => R[x.b.t]).map((x) => ({ t: x.b.t, a: x.a, monto: R[x.b.t], vn: (R[x.b.t] / x.b.p) * 100 }));
+  if (!pos.length) { box.innerHTML = `<p class="sub">Escribí un monto en dólares en uno o más bonos.</p>`; return; }
+  const inv = pos.reduce((s, p) => s + p.monto, 0), tir = tirCartera(pos), mes = {};
+  pos.forEach((p) => p.a.fut.forEach((x) => { const k = x.f.slice(0, 7); mes[k] = mes[k] || { int: 0, am: 0, f: x.f }; mes[k].int += (x.int * p.vn) / 100; mes[k].am += (x.am * p.vn) / 100; }));
+  const M = Object.entries(mes).sort((a, b) => (a[0] < b[0] ? -1 : 1)), total = M.reduce((s, [, v]) => s + v.int + v.am, 0);
+  const prox12 = M.filter(([k]) => k <= new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 7)).reduce((s, [, v]) => s + v.int + v.am, 0);
+  const mx = Math.max(...M.slice(0, 24).map(([, v]) => v.int + v.am), 1);
+  box.innerHTML = `<div class="rf-tiles"><div><span>Invertís</span><b>${usd(inv)}</b></div><div><span>Cobrás en total</span><b class="pos">${usd(total)}</b></div><div><span>Próximos 12 meses</span><b>${usd(prox12)}</b></div><div><span>TIR de tu cartera</span><b>${pc1(tir)}</b></div></div>
+    <h3 class="ag-h3">Tus cobros (próximos años)</h3>
+    <div class="rf-cal" role="img" aria-label="Calendario de cobros">${M.slice(0, 24).map(([k, v]) => `<div class="rf-m" title="${fd(v.f)}: interés ${usd(v.int, 2)} + capital ${usd(v.am, 2)}"><span class="rf-v">${usd(v.int + v.am)}</span><i class="rf-b"><i class="rf-bi" style="height:${((v.int / mx) * 100).toFixed(1)}%"></i><i class="rf-ba" style="height:${((v.am / mx) * 100).toFixed(1)}%"></i></i><small>${["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][+k.slice(5) - 1]} ${k.slice(2, 4)}</small></div>`).join("")}</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>Interés</span><span><i style="background:var(--pos)"></i>Devolución de capital</span></div>
+    <p class="note">Nominales que comprarías: ${pos.map((p) => `${esc(p.t.replace(/D$/, ""))} ${nf(p.vn, 0)}`).join(" · ")}. Estos bonos pagan el 9 de enero y el 9 de julio. Para cobrar todos los meses hay que sumar obligaciones negociables o bonos que paguen en otros meses. Cálculo con el precio de ahora, sin comisiones.</p>`;
+}
 function tasas() {
   const inf = (A.inflacion || []).slice(-12), pf = A.plazoFijo || [];
   if (!inf.length && !pf.length) return "";
@@ -146,8 +205,9 @@ async function detalle(sim, esBono) {
   const x = (esBono ? A.bonos : A.panel).find((y) => y.t === sim); if (!x) return;
   let dlg = $("agDet");
   if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "agDet"; dlg.className = "gcfg ag-det"; document.body.appendChild(dlg); dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); }
-  dlg.innerHTML = `<div class="gcfg-in"><div class="gcfg-h"><h2>${esc(sim)} <small class="sub">${esc(x.n)}</small></h2><button type="button" class="btn ghost sm" data-cerrar aria-label="Cerrar">×</button></div>
-    <p class="ag-det-p"><b>${esBono ? "US$ " + nf(x.p) : pesos(x.p)}</b> <span class="${cls(x.ch)}">${pc(x.ch)} hoy</span></p>
+  const a = esBono ? analizar(x.t, x.p) : null;
+  dlg.innerHTML = `<div class="gcfg-in"><div class="gcfg-h"><h2>${esc(sim)} <small class="sub">${esc(x.n)}${a ? " · ley " + esc(a.ley) : ""}</small></h2><button type="button" class="btn ghost sm" data-cerrar aria-label="Cerrar">×</button></div>
+    <p class="ag-det-p"><b>${esBono ? "US$ " + nf(x.p) : pesos(x.p)}</b> <span class="${cls(x.ch)}">${pc(x.ch)} hoy</span></p>${a ? fichaBono(a) : ""}
     <div id="agDetG"><p class="sub">Cargando…</p></div>
     ${!esBono ? `<div class="row-btns"><button type="button" class="btn ghost" data-fund="${esc(x.t)}.BA">Fundamentales y lectura rápida</button>${x.adr ? `<button type="button" class="btn primary" data-graf="${esc(x.adr)}">Ver ${esc(x.adr)} en dólares (Wall Street)</button>` : ""}</div>` : ""}</div>`;
   dlg.querySelector("[data-cerrar]").onclick = () => dlg.close();
@@ -155,6 +215,23 @@ async function detalle(sim, esBono) {
   if (!dlg.open) dlg.showModal();
   const s = await serie(sim);
   grafico($("agDetG"), [{ n: sim, c: "#7cc4f5", d: s || [] }], { fmt: (v) => (esBono ? "US$ " + nf(v) : "$ " + nf(v, v > 1000 ? 0 : 2)), titulo: "Precio de " + sim, rango: "6M" });
+}
+
+// ficha de renta fija de un bono: datos, sensibilidad y flujo de fondos
+function fichaBono(a) {
+  const k = [["TIR", pc1(a.tir)], ["Paridad", pc1(a.paridad)], ["Valor técnico", nf(a.vt, 2)], ["Interés corrido", nf(a.corrido, 3)], ["Valor residual", nf(a.residual, 2) + "%"], ["Cupón actual", nf(a.tasa * 100, 3) + "% anual"],
+    ["Duration modificada", nf(a.mod, 2)], ["Convexidad", nf(a.conv, 1)], ["Vida promedio", nf(a.vida, 1) + " años"], ["Rendimiento corriente", pc1(a.rendCorriente)], ["Vencimiento", fd(a.venc)], ["Cobrás en total", "US$ " + nf(a.cobra, 2)]];
+  const sens = [-0.02, -0.01, -0.005, 0.005, 0.01, 0.02].map((d) => { const p = precioA(a.t, a.tir + d, a.liq); return { d, p, v: p / a.precio - 1 }; });
+  const fut = a.fut.slice(0, 40), mx = Math.max(...fut.map((x) => x.int + x.am), 0.01);
+  return `<div class="rf-k">${k.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("")}</div>
+    <h3 class="ag-h3">Si cambia la tasa</h3><div class="tbl-wrap"><table class="mtab"><thead><tr><th>Si la TIR…</th><th class="n">Precio</th><th class="n">Ganás / perdés</th></tr></thead><tbody>
+    ${sens.map((s) => `<tr><td>${s.d < 0 ? "baja" : "sube"} ${nf(Math.abs(s.d) * 100, 1)} pts (a ${pc1(a.tir + s.d)})</td><td class="n">US$ ${nf(s.p, 2)}</td><td class="n ${cls(s.v)}">${pc(s.v, 1)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Por ejemplo, si baja el riesgo país, baja la TIR y el bono sube. Cuanto mayor la duration, más se mueve.</p>
+    <h3 class="ag-h3">Flujo de fondos (cada 100 nominales)</h3>
+    <div class="rf-cal rf-cal-s" role="img" aria-label="Pagos del bono">${fut.map((x) => `<div class="rf-m" title="${fd(x.f)}: interés US$ ${nf(x.int, 3)} + capital US$ ${nf(x.am, 2)}"><i class="rf-b"><i class="rf-bi" style="height:${((x.int / mx) * 100).toFixed(1)}%"></i><i class="rf-ba" style="height:${((x.am / mx) * 100).toFixed(1)}%"></i></i><small>${x.f.slice(5, 7) === "01" ? "ene" : "jul"} ${x.f.slice(2, 4)}</small></div>`).join("")}</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>Interés</span><span><i style="background:var(--pos)"></i>Devolución de capital</span></div>
+    <details class="fold"><summary><span>Ver todos los pagos</span></summary><div class="tbl-wrap"><table class="mtab"><thead><tr><th>Fecha</th><th class="n">Cupón</th><th class="n">Interés</th><th class="n">Capital</th><th class="n">Total</th><th class="n">Residual</th></tr></thead><tbody>
+    ${a.fut.map((x) => `<tr><td>${fd(x.f)}</td><td class="n">${nf(x.tasa * 100, 3)}%</td><td class="n">${nf(x.int, 3)}</td><td class="n">${nf(x.am, 2)}</td><td class="n"><b>${nf(x.int + x.am, 3)}</b></td><td class="n">${nf(x.res - x.am, 2)}</td></tr>`).join("")}</tbody></table></div></details>`;
 }
 
 // ---------- en vivo ----------
@@ -208,6 +285,7 @@ function relojVivo() {
   vivoT = setInterval(async () => {
     const pan = $("p-arg"); if (!pan || pan.hidden || document.hidden || !A) return;
     const dlg = $("agDet"); if (dlg && dlg.open) return; // no mover nada mientras se mira el detalle
+    const ae = document.activeElement; if (ae && ae.dataset && ae.dataset.renta != null) { if (await enVivo()) renta(); return; }
     if (await enVivo()) render(); else { const e = $("agVivo"); if (e && VIVO) e.textContent = horaVivo(); }
   }, 60_000);
 }
@@ -223,7 +301,7 @@ async function render() {
     ${tiras()}
     <div class="ini-grid"><div class="ini-col">
       <section class="card" id="ag-merval"><div class="card-h"><h2>${A.mervalFuente === "panel" ? "Panel líder" : "Merval"}</h2><div class="seg-p" role="group" aria-label="Moneda del Merval"><button type="button" data-mm="ars" aria-pressed="${(LS.get("ag.mm") || "ars") === "ars"}">En pesos</button><button type="button" data-mm="usd" aria-pressed="${LS.get("ag.mm") === "usd"}">En dólares CCL</button></div></div><div id="agGMer"></div></section>
-      ${panel()}${bonos()}
+      ${panel()}${bonos()}${curvaHTML()}${rentaHTML()}
     </div><div class="ini-col">
       <section class="card" id="ag-riesgo"><div class="card-h"><h2>Riesgo país</h2><span class="sub">puntos básicos (pb): cuanto más bajo, mejor</span></div><div id="agGRp"></div></section>
       ${dolares()}${tasas()}${noticias()}
@@ -250,6 +328,9 @@ function cablear(box) {
   box.querySelectorAll("[data-ord]").forEach((b) => (b.onclick = () => { ORD = b.dataset.ord; render(); }));
   box.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => detalle(b.dataset.acc, false)));
   box.querySelectorAll("[data-bono]").forEach((b) => (b.onclick = () => detalle(b.dataset.bono, true)));
+  box.querySelectorAll("[data-ordb]").forEach((b) => (b.onclick = () => { ORDB = b.dataset.ordb; LS.set("ag.ordb", ORDB); render(); }));
+  box.querySelectorAll("[data-renta]").forEach((i) => i.addEventListener("input", renta));
+  curva(); renta();
 }
 window.__argentina = render;
 window.__argDatos = () => cargar().then(() => A);
