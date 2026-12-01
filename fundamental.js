@@ -65,7 +65,14 @@ const SECTORES = { "Technology": "Tecnología", "Communication Services": "Comun
   "Industrials": "Industria", "Basic Materials": "Materiales", "Real Estate": "Inmobiliario" };
 const PAISES = { "United States": "EE. UU.", "Argentina": "Argentina", "China": "China", "Taiwan": "Taiwán", "Uruguay": "Uruguay", "Brazil": "Brasil", "Canada": "Canadá", "Netherlands": "Países Bajos", "Ireland": "Irlanda", "Sweden": "Suecia", "Luxembourg": "Luxemburgo", "Cayman Islands": "Islas Caimán", "United Kingdom": "Reino Unido", "Switzerland": "Suiza" };
 
-function derivar(f) {
+function derivar(f0) {
+  // precio en vivo (data912 / Action "Precios en vivo"): se recalculan los múltiplos que dependen del precio
+  const V = window.__vivo, pv = V && V.p && f0 && f0.t && V.p[f0.t], p0 = f0 && (f0.precio || f0.precio2);
+  const f = pv && p0 ? (() => { const k = pv / p0, y = { ...f0, precio: pv, vivo: true }, deuda = (f0.ev != null && f0.capitalizacion != null) ? f0.ev - f0.capitalizacion : null;
+    ["per", "per_fwd", "peg", "peg2", "p_vl", "p_ventas"].forEach((c) => { if (f0[c] != null) y[c] = f0[c] * k; });
+    if (f0.capitalizacion != null) { y.capitalizacion = f0.capitalizacion * k; if (deuda != null) { y.ev = y.capitalizacion + deuda; ["ev_ebitda", "ev_ventas"].forEach((c) => { if (f0[c] != null && f0.ev) y[c] = f0[c] * (y.ev / f0.ev); }); } }
+    if (f0.max_52s != null && pv > f0.max_52s) y.max_52s = pv; if (f0.min_52s != null && pv < f0.min_52s) y.min_52s = pv;
+    return y; })() : f0;
   const x = { ...f };
   x.precio = f.precio || f.precio2;
   x.peg = f.peg ?? f.peg2;

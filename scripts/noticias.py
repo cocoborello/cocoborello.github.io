@@ -184,7 +184,7 @@ def main():
     cripto = gnews("bitcoin criptomonedas", 10) + feed("https://www.criptonoticias.com/feed/", 6, "CriptoNoticias")
 
     previo = leer("noticias.json", {})
-    out = {"actualizado": HOY.isoformat(), "mercado": [], "macro": [], "argentina": [], "cripto": [], "tickers": {}}
+    out = {"actualizado": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "mercado": [], "macro": [], "argentina": [], "cripto": [], "tickers": {}}
     for k, L, n in (("mercado", mercado, 14), ("macro", macro, 12), ("argentina", argentina, 12), ("cripto", cripto, 8)):
         ok = [x for x in L if not BASURA.search(x["ti"]) and FINANZAS.search(x["ti"] + " " + x.get("r", "")) and en_espanol(x)]
         out[k] = con_tono(unicos(ok, n)) or [x for x in previo.get(k, []) if en_espanol(x)]

@@ -3,9 +3,7 @@
 name: Precios en vivo
 
 on:
-  schedule:
-    - cron: "*/5 14-21 * * 1-5"   # 11:00 a 18:59 hora argentina (rueda de EE. UU. 11:30 a 18:00)
-  workflow_dispatch:
+  workflow_dispatch:   # a mano; lo normal es el motor "Tiempo real", que corre esto cada 2 minutos
 
 permissions:
   contents: write

@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612011933";
+import { PUSH_KEY } from "./firebase-config.js?v=202612011942";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -269,7 +269,7 @@ function noticias(d) {
   if (!L.length) return "";
   const ic = (s) => (s === "pos" ? ["▲", "pos", "Positiva"] : s === "neg" ? ["▼", "neg", "Negativa"] : ["●", "", "Neutral"]);
   return `<section class="card"><div class="card-h"><h2>${tit}</h2><button type="button" class="btn link" data-ir="news">Todas ›</button></div>
-    <ul class="nwl">${L.map((n) => { const [a, c, t] = ic(n.s); const u = /^https:\/\//.test(n.u || "") ? n.u : null; return `<li><span class="nwl-s ${c}" title="${t}" aria-label="${t}">${a}</span><span>${n.t ? `<b>${esc(n.t)}</b> · ` : ""}${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>` : esc(n.ti)}<small class="sub"> ${esc(n.fu || "")}</small></span></li>`; }).join("")}</ul></section>`;
+    <ul class="nwl">${L.map((n) => { const [a, c, t] = ic(n.s); const u = /^https:\/\//.test(n.u || "") ? n.u : null; return `<li><span class="nwl-s ${c}" title="${t}" aria-label="${t}">${a}</span><span>${n.t ? `<b>${esc(n.t)}</b> · ` : ""}${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>` : esc(n.ti)}<small class="sub"> ${esc(n.fu || "")}${window.__hace ? " · " + esc(window.__hace(n.f || "", n.h)) : ""}</small></span></li>`; }).join("")}</ul></section>`;
 }
 
 function accesos(d) {

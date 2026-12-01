@@ -38,6 +38,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --quiet requests -c scripts/requirements.txt
+      - name: Noticias más nuevas (las del motor "Tiempo real", en la rama datos)
+        run: |
+          curl -sf -m 30 "https://raw.githubusercontent.com/${{ github.repository }}/datos/noticias.json" -o /tmp/n.json \
+            && python -c "import json,sys;a=json.load(open('/tmp/n.json'));b=json.load(open('data/noticias.json'));sys.exit(0 if a.get('actualizado','')>b.get('actualizado','') and a.get('mercado') else 1)" \
+            && cp /tmp/n.json data/noticias.json || echo "Se usan las noticias de main"
       - name: Mandar emails
         env:
           BOT_EMAIL: ${{ secrets.BOT_EMAIL }}

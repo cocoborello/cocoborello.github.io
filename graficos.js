@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612011933";
-import { renderFundamental } from "./fundamental.js?v=202612011933";
-import { montarCapa } from "./capa.js?v=202612011933";
+import * as I from "./indicadores.js?v=202612011942";
+import { renderFundamental } from "./fundamental.js?v=202612011942";
+import { montarCapa } from "./capa.js?v=202612011942";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -176,6 +176,28 @@ async function binanceIntra(base, iv) {
   }
   throw new Error("sin velas intradiarias");
 }
+// vela de hoy con el precio en vivo (data912 / Action "Precios en vivo"): se actualiza la última vela o se agrega la del día
+function conHoy(t, d) {
+  const V = window.__vivo, px = V && V.p && V.p[t];
+  if (!px || !d || !d.t || !d.t.length || !V.fecha) return d;
+  const n = d.t.length, ult = d.t[n - 1];
+  if (ult > V.fecha) return d;
+  const x = { ...d, t: d.t.slice(), o: d.o.slice(), h: d.h.slice(), l: d.l.slice(), c: d.c.slice(), v: (d.v || []).slice() };
+  if (ult === V.fecha) { x.c[n - 1] = px; x.h[n - 1] = Math.max(x.h[n - 1], px); x.l[n - 1] = Math.min(x.l[n - 1], px); }
+  else { const o = (V.a && V.a[t]) || d.c[n - 1]; x.t.push(V.fecha); x.o.push(o); x.h.push(Math.max(o, px)); x.l.push(Math.min(o, px)); x.c.push(px); x.v.push(0); }
+  x.vivo = true; return x;
+}
+let ultVivo = null;
+document.addEventListener("vivo", async () => {
+  if (!st.t || $("p-graf").hidden || st.tv || st.dib || tipo(st.t) === "cripto") return;
+  const px = window.__vivo && window.__vivo.p && window.__vivo.p[st.t];
+  if (!px || px === ultVivo) return;
+  if (st.sub === "fund") { ultVivo = px; const y = window.scrollY; fundamental(); requestAnimationFrame(() => window.scrollTo(0, y)); return; }
+  const r = chart && chart.timeScale().getVisibleLogicalRange();
+  await dibujar();
+  if (r && chart) try { chart.timeScale().setVisibleLogicalRange(r); } catch (e) { /* rango fuera de los datos */ }
+});
+
 async function velas(t) {
   if (cache.has(t)) return cache.get(t);
   let d;
@@ -274,7 +296,7 @@ async function dibujar() {
   if (k === "tv" || st.tv) { graficoTV(); return; }
   if (!window.LightweightCharts) return;
   let raw;
-  try { raw = await velas(st.t); } catch (e) {
+  try { raw = await velas(st.t); if (k !== "cripto") { raw = conHoy(st.t, raw); ultVivo = window.__vivo && window.__vivo.p && window.__vivo.p[st.t]; } } catch (e) {
     if (k === "cripto") { msg.textContent = `No se pudo bajar ${st.t} de Binance: se muestra el gráfico de TradingView.`; graficoTV(); return; }
     msg.textContent = `Todavía no hay gráfico de ${st.t}.`; box.innerHTML = ""; return;
   }
@@ -762,7 +784,7 @@ function cabecera(raw) {
   const nom = nombreDe(st.t);
   const dec = c < 1 ? 6 : 2;
   const pos = H > L ? ((c - L) / (H - L)) * 100 : 50;
-  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span> ${favBtn()}</div><div class="gq-p"><span id="gPx">${M(c, c < 1 ? 6 : 2)}</span> <span id="gCh" class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>${window.PREF.enPesos() ? `<small class="gq-ars">al dólar MEP · el gráfico sigue en US$</small>` : ""}</div><div class="sub"><span class="live" id="gLive" hidden><i></i>En vivo</span>${raw.fuente ? "Datos de " + esc(raw.fuente) + " · última vela " : "Cierre del "}${fd(raw.t[n - 1])}</div></div>
+  $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(st.t)} <span>${esc(nom)}</span> ${favBtn()}</div><div class="gq-p"><span id="gPx">${M(c, c < 1 ? 6 : 2)}</span> <span id="gCh" class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>${window.PREF.enPesos() ? `<small class="gq-ars">al dólar MEP · el gráfico sigue en US$</small>` : ""}</div><div class="sub"><span class="live" id="gLive" hidden><i></i>En vivo</span>${raw.vivo ? `Precio en vivo de la rueda del ${fd(raw.t[n - 1])}` : (raw.fuente ? "Datos de " + esc(raw.fuente) + " · última vela " : "Cierre del ") + fd(raw.t[n - 1])}</div></div>
     <div class="gq-r"><div class="lbl">Rango de 52 semanas</div><div class="r52"><span>${M(L, dec)}</span><div class="r52b"><i style="left:${pos.toFixed(1)}%"></i></div><span>${M(H, dec)}</span></div><div class="sub">${nf((c / H - 1) * 100, 1)}% del máximo · ${nf((c / L - 1) * 100, 1)}% sobre el mínimo</div></div></div>`;
   wireFav();
 }

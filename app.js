@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612011933";
+import { renderPro, alertasPropias } from "./pro.js?v=202612011942";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -895,12 +895,35 @@ function conVivo(s) {
   }
   return s;
 }
+// Fecha de la rueda de Nueva York (antes de las 9:30 o el fin de semana, la última rueda) y si está abierta.
+function ruedaNY() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day)), min = (+p.hour % 24) * 60 + +p.minute, dow = d.getUTCDay();
+  const abierto = dow >= 1 && dow <= 5 && min >= 570 && min < 960;
+  if (dow === 0 || dow === 6 || min < 570) { do d.setUTCDate(d.getUTCDate() - 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6); }
+  return { fecha: d.toISOString().slice(0, 10), abierto };
+}
+let vivoGH = null, vivo912 = null;
+// Dos fuentes: data912 (desde el navegador, cada minuto: acciones de EE. UU.) y vivo.json del Action
+// (índices, commodities y lo que data912 no tenga). Gana el precio más nuevo.
 async function cargarVivo() {
-  try {
-    const r = await fetch(DATOS + "vivo.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return false;
-    const v = await r.json(); if (!v || !v.p || !v.fecha || (VIVO && VIVO.ts === v.ts)) return false;
-    VIVO = v; window.__vivo = v; document.dispatchEvent(new CustomEvent("vivo", { detail: v })); return true;
-  } catch (e) { return false; }
+  const [gh, d9] = await Promise.all([
+    fetch(DATOS + "vivo.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch("https://data912.com/live/usa_stocks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+  ]);
+  if (gh && gh.p && gh.fecha) vivoGH = gh;
+  if (Array.isArray(d9) && d9.length) {
+    const R = ruedaNY(), p = {}, a = {};
+    d9.forEach((x) => { const t = String(x.symbol || "").toUpperCase().replace(/^([A-Z]+)[-/]([A-Z])$/, "$1.$2"), c = +x.c, ch = +x.pct_change; if (!t || !(c > 0)) return; p[t] = c; if (isFinite(ch) && ch > -100) a[t] = +(c / (1 + ch / 100)).toFixed(4); });
+    vivo912 = { ts: new Date().toISOString().slice(0, 19) + "Z", fecha: R.fecha, abierto: R.abierto, p, a };
+  }
+  const base = vivoGH && vivo912 && vivoGH.fecha === vivo912.fecha ? vivoGH : null;
+  const v = vivo912 ? { ts: vivo912.ts, fecha: vivo912.fecha, abierto: vivo912.abierto, p: { ...(base ? base.p : {}), ...vivo912.p }, a: { ...(base ? base.a : {}), ...vivo912.a }, fuente: "data912" } : vivoGH;
+  if (!v || !v.p || !v.fecha) return false;
+  const antes = VIVO ? JSON.stringify(VIVO.p) : "";
+  VIVO = v; window.__vivo = v;
+  if (JSON.stringify(v.p) === antes) return false;
+  document.dispatchEvent(new CustomEvent("vivo", { detail: v })); return true;
 }
 const horaVivo = () => { if (!VIVO || !VIVO.ts) return ""; const d = new Date(VIVO.ts); return isNaN(d) ? "" : d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }); };
 // etiqueta de la fecha de los precios: "En vivo · 15:05" con el mercado abierto, si no "Precios al dd/mm/aaaa"
@@ -909,8 +932,14 @@ const chipPrecios = (hoy) => VIVO && VIVO.abierto && VIVO.fecha === hoy && (Date
   : `<span class="chip live" title="${VIVO && VIVO.fecha === hoy ? "Último precio de la rueda" : "Precio de cierre"}">Precios al ${fd(hoy)}${VIVO && VIVO.fecha === hoy && !VIVO.abierto ? " (cierre)" : ""}</span>`;
 setInterval(async () => {
   if (document.hidden) return;
-  try { const n = await getJSON("data/noticias.json"); if (n && n.actualizado !== (NEWS && NEWS.actualizado)) { NEWS = n; renderNews(); reIni(); } } catch (e) { /* sin conexión */ }
-}, 10 * 60e3);
+  const n = await noticias(); if (n && n.actualizado !== (NEWS && NEWS.actualizado)) { NEWS = n; renderNews(); reIni(); }
+}, 3 * 60e3);
+// noticias: las del motor "Tiempo real" (rama datos, cada 10 minutos) o las de la página; gana la más nueva
+async function noticias() {
+  const [a, b] = await Promise.all([fetch(DATOS + "noticias.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null), getJSON("data/noticias.json").catch(() => null)]);
+  const ok = [a, b].filter((x) => x && x.actualizado && x.mercado);
+  return ok.sort((x, y) => (x.actualizado < y.actualizado ? 1 : -1))[0] || null;
+}
 setInterval(async () => {
   if (document.hidden || !PR) return;
   if (await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); }
@@ -1224,6 +1253,7 @@ const hace = (f, h) => {
     const min = Math.round((Date.now() - t) / 6e4); if (min >= 0 && min < 60) return min <= 1 ? "recién" : `hace ${min} min`;
     return loc(t) === loc(new Date()) ? `hoy ${hh}` : loc(t) === loc(y) ? `ayer ${hh}` : `${t.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })} ${hh}`; } }
   const d = Math.round((new Date(today()) - new Date(f)) / 864e5); return d <= 0 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`; };
+window.__hace = hace;
 function newsHTML(list, emptyMsg) {
   if (!list.length) return `<div class="empty">${esc(emptyMsg)}</div>`;
   return list.map((n) => { const u = /^https:\/\//.test(n.u || "") ? n.u : null, s2 = tonoDe(n), [ic, tx] = TONO_TXT[s2];
@@ -1245,7 +1275,7 @@ function renderNews() {
     rb.hidden = !(RES && RES.resumen && RES.resumen.length);
     if (!rb.hidden) $("resBody").innerHTML = `<p class="sub">${esc(fd(RES.fecha))}${RES.titulo ? " · <b>" + esc(RES.titulo) + "</b>" : ""}</p>` + RES.resumen.map((p) => `<p class="res-p">${esc(p)}</p>`).join("") + (RES.claves && RES.claves.length ? `<ul class="res-k">${RES.claves.map((k) => `<li>${esc(k)}</li>`).join("")}</ul>` : "") + `<p class="note">Resumen escrito por IA a partir de las noticias del día. Puede tener errores: no es una recomendación.</p>`;
   }
-  $("nUpd").innerHTML = NEWS ? `<span class="chip live">Actualizado ${fd(NEWS.actualizado)}</span> CNBC, MarketWatch, Yahoo Finance, Ámbito, El Cronista, Infobae y cientos de medios más` : "Las noticias se renuevan dos veces por día hábil.";
+  $("nUpd").innerHTML = NEWS ? `<span class="chip live">Actualizado ${esc(/T/.test(NEWS.actualizado) ? hace(NEWS.actualizado.slice(0, 10), NEWS.actualizado) : fd(NEWS.actualizado))}</span> CNBC, MarketWatch, Yahoo Finance, Ámbito, El Cronista, Infobae y cientos de medios más` : "Las noticias se renuevan cada 10 minutos.";
   const tc = D ? (D.entradas || []).filter((e) => e.pv == null).map((e) => e.t) : [], tm = MIA.filter((m) => m.pv == null).map((m) => m.t);
   const sec = (k) => (NEWS && NEWS[k]) || [];
   const mia = newsFor(tm), cocoN = newsFor(tc), mer = sec("mercado"), mac = sec("macro"), arg = sec("argentina"), cri = sec("cripto");
@@ -1385,7 +1415,7 @@ const serieDolar = (k, btn) => (!btn && window.PREF && PREF.serieP && PREF.serie
 function load(btn) {
   if (btn) { btn.disabled = true; $("refMsg").textContent = "Buscando los últimos precios…"; }
   const prev = hoyMia();
-  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), getJSON("data/noticias.json"), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), serieDolar("mep", btn), serieDolar("ccl", btn), cargarVivo()]).then(([c, p, n, dv, rs, cal, mh, ch]) => {
+  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), noticias(), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), serieDolar("mep", btn), serieDolar("ccl", btn), cargarVivo()]).then(([c, p, n, dv, rs, cal, mh, ch]) => {
     const hist = (x) => (x.status === "fulfilled" && Array.isArray(x.value) ? x.value.filter((y) => y.venta > 0).map((y) => [String(y.fecha).slice(0, 10), +y.venta]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) : null);
     MEPH = hist(mh) || MEPH; CCLH = hist(ch) || CCLH;
     if (cal.status === "fulfilled" && cal.value && cal.value.ev) CAL = cal.value;
@@ -1396,7 +1426,7 @@ function load(btn) {
       PR = p.value; PRS = {}; const F = PR.fechas;
       for (const t in PR.cierres) { const a = PR.cierres[t], s = []; for (let i = 0; i < F.length; i++) if (a[i] != null) s.push([F[i], a[i]]); PRS[t] = s; }
     }
-    if (n.status === "fulfilled") NEWS = n.value;
+    if (n.status === "fulfilled" && n.value) NEWS = n.value;
     fillDatalist(); renderCoco(); renderMia(); renderNews(); reIni();
     if (btn) $("refMsg").textContent = VIVO && VIVO.fecha === hoyMia() && VIVO.abierto ? `Listo: precios en vivo de las ${horaVivo()} h.` : hoyMia() !== prev ? `Listo: precios al ${fd(hoyMia())}.` : `Ya tenés lo último: precios al ${fd(hoyMia())}.`;
   }).finally(() => { if (btn) btn.disabled = false; });

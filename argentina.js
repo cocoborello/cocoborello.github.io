@@ -1,6 +1,6 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612011933";
+import { mapaCalor } from "./mapacalor.js?v=202612011942";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -138,7 +138,7 @@ function noticias() {
   if (!N.length) return "";
   const ic = (s) => (s === "pos" ? ["▲", "pos"] : s === "neg" ? ["▼", "neg"] : ["●", ""]);
   return `<section class="card" id="ag-news"><div class="card-h"><h2>Noticias de Argentina</h2><span class="sub">dólar, riesgo país, Merval y economía</span></div>
-    <ul class="nwl">${N.slice(0, 8).map((n) => { const [a, c] = ic(n.s); const u = /^https:\/\//.test(n.u || "") ? n.u : null; return `<li><span class="nwl-s ${c}">${a}</span><span>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>` : esc(n.ti)}<small class="sub"> ${esc(n.fu || "")}</small></span></li>`; }).join("")}</ul></section>`;
+    <ul class="nwl">${N.slice(0, 8).map((n) => { const [a, c] = ic(n.s); const u = /^https:\/\//.test(n.u || "") ? n.u : null; return `<li><span class="nwl-s ${c}">${a}</span><span>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>` : esc(n.ti)}<small class="sub"> ${esc(n.fu || "")}${window.__hace ? " · " + esc(window.__hace(n.f || "", n.h)) : ""}</small></span></li>`; }).join("")}</ul></section>`;
 }
 
 // ---------- detalle de una acción o un bono ----------
