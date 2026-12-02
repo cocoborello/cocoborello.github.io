@@ -37,4 +37,7 @@ jobs:
           for v in BOT_EMAIL BOT_PASS GMAIL_USER GMAIL_APP_PASSWORD; do
             if [ -z "${!v}" ]; then echo "FALTA el secreto $v"; else echo "OK $v"; fi
           done
+          # si data/prueba-email.txt trae en la 2.ª línea el hash de un email suscripto, la prueba va solo a esa persona
+          H=$(sed -n 2p data/prueba-email.txt | tr -cd '0-9a-f')
+          if [ ${#H} -eq 64 ]; then export SOLO_HASH="$H"; unset SOLO; fi
           python scripts/emails.py

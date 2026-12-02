@@ -407,6 +407,15 @@ def main():
     res, news, cartera = leer("resumen.json", {}), leer("noticias.json", {}), leer("cartera.json", {})
     precios, mep = leer("precios.json", {}), leer("mep.json", [])
     solo, forzar = os.environ.get("SOLO", "").strip().lower(), os.environ.get("FORZAR") == "1"
+    solo_hash = os.environ.get("SOLO_HASH", "").strip().lower()
+    if solo_hash:
+        # prueba a un suscripto identificado por el hash (sha256) de su email: la dirección no queda escrita en el repo
+        import hashlib
+        hit = [x for x in suscripciones() if hashlib.sha256(x["email"].strip().lower().encode()).hexdigest() == solo_hash]
+        if not hit:
+            print("Ese email no está suscripto al resumen: no se manda la prueba.")
+            return
+        solo = hit[0]["email"].strip().lower()
     if not res.get("resumen") and solo:
         # email de prueba: todavía no hay resumen escrito por la IA
         res = {"fecha": precios.get("actualizado", hoy_ar()), "titulo": "PRUEBA · Así se va a ver tu resumen diario",
