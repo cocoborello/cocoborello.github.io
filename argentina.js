@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612021619";
-import { puntaje } from "./fundamental.js?v=202612021619";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021619";
+import { mapaCalor } from "./mapacalor.js?v=202612021626";
+import { puntaje } from "./fundamental.js?v=202612021626";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021626";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -453,29 +453,66 @@ function letrasCalc() {
 // ---------- tus bonos y ON: lo que ya tenés (nominales), con su valor en vivo y tu calendario de cobros real ----------
 const uidB = () => (window.__auth && window.__auth.uid) || "anon";
 function misBonos() { try { const v = JSON.parse(LS.get("cc.bonos." + uidB()) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
-function guardarMisBonos(L) { LS.set("cc.bonos." + uidB(), JSON.stringify(L.filter((b) => b.t && b.vn > 0))); if (window.__pushActivo && window.__pushActivo() && window.__pushResinc) window.__pushResinc(); }
+// los bonos "de mercado" (en pesos, letras, ON fuera de la lista: vienen del archivo del broker) no están en el editor de arriba:
+// se conservan siempre al guardar lo que se edita ahí
+const conMercado = (L) => L.filter((b) => b.t && b.vn > 0 && !b.g).concat(misBonos().filter((b) => b.g && !L.some((x) => x.t === b.t)));
+function guardarMisBonos(L) { LS.set("cc.bonos." + uidB(), JSON.stringify(conMercado(L))); if (window.__pushActivo && window.__pushActivo() && window.__pushResinc) window.__pushResinc(); }
 function misBonosHTML() {
   if (!instrumentos().length) return "";
   return `<section class="card" id="ag-mis"><div class="card-h"><div><h2>Tus bonos y ON</h2><span class="sub">cargá los nominales que tenés y mirá cuánto valen hoy y cuándo cobrás</span></div></div>
     <div id="agMisF" class="rf-filas"></div><div class="row-btns"><button type="button" class="btn ghost sm" id="agMisMas">+ Agregar bono u ON</button></div>
-    <div id="agMisR"></div>
+    <div id="agMisR"></div><div id="agMisM"></div>
     <p class="note">Se guardan en este dispositivo. Con los avisos activados (Inicio → Avisos) te avisamos el día antes de cada cobro.</p></section>`;
 }
 function misBonosArmar() {
   const box = $("agMisF"); if (!box) return;
-  const I = instrumentos(), L = misBonos().length ? misBonos() : [{ t: "", vn: "" }];
+  const I = instrumentos(), L0 = misBonos().filter((b) => !b.g), L = L0.length ? L0 : [{ t: "", vn: "" }];
   const opt = (sel) => `<option value="">Elegí…</option>${["Bonos del Estado", "BOPREAL (Banco Central)", "Obligaciones negociables"].map((g) => `<optgroup label="${g}">${I.filter((x) => x.g === g).map((x) => `<option value="${esc(x.t)}"${x.t === sel ? " selected" : ""}>${esc(x.t)} · ${esc(x.n)}</option>`).join("")}</optgroup>`).join("")}`;
   box.innerHTML = L.map((b, k) => `<div class="rf-fila rf-fila3"><select data-mt="${k}" aria-label="Bono u ON ${k + 1}">${opt(b.t)}</select><input inputmode="decimal" data-mv="${k}" placeholder="Nominales" value="${b.vn ? esc(b.vn) : ""}" aria-label="Nominales ${k + 1}"><input inputmode="decimal" data-mp="${k}" placeholder="Compra US$ (opcional)" value="${b.pc ? esc(b.pc) : ""}" aria-label="Precio de compra cada 100 nominales ${k + 1}"><button type="button" class="btn ghost sm" data-mq="${k}" aria-label="Quitar ${k + 1}">×</button></div>`).join("");
   const num = (v) => parseFloat(String(v || "").replace(/\./g, "").replace(",", "."));
   const leer = () => [...box.querySelectorAll(".rf-fila")].map((f) => ({ t: f.querySelector("select").value, vn: num(f.querySelector("[data-mv]").value), pc: num(f.querySelector("[data-mp]").value) || null }));
   box.querySelectorAll("select,input").forEach((e) => e.addEventListener(e.tagName === "SELECT" ? "change" : "change", () => { guardarMisBonos(leer()); misBonosCalc(); }));
-  box.querySelectorAll("input").forEach((e) => e.addEventListener("input", () => { LS.set("cc.bonos." + uidB(), JSON.stringify(leer().filter((b) => b.t && b.vn > 0))); misBonosCalc(); }));
+  box.querySelectorAll("input").forEach((e) => e.addEventListener("input", () => { LS.set("cc.bonos." + uidB(), JSON.stringify(conMercado(leer()))); misBonosCalc(); }));
   box.querySelectorAll("[data-mq]").forEach((b) => (b.onclick = () => { const f = leer(); f.splice(+b.dataset.mq, 1); guardarMisBonos(f); misBonosArmar(); misBonosCalc(); }));
   const mas = $("agMisMas"); if (mas) mas.onclick = () => { const k = box.querySelectorAll(".rf-fila").length, f = document.createElement("div"); f.innerHTML = `<div class="rf-fila rf-fila3"><select data-mt="${k}" aria-label="Bono u ON ${k + 1}">${opt("")}</select><input inputmode="decimal" data-mv="${k}" placeholder="Nominales" aria-label="Nominales ${k + 1}"><input inputmode="decimal" data-mp="${k}" placeholder="Compra US$ (opcional)" aria-label="Precio de compra cada 100 nominales ${k + 1}"><button type="button" class="btn ghost sm" data-mq="${k}" aria-label="Quitar ${k + 1}">×</button></div>`; const fila = f.firstElementChild; box.appendChild(fila);
     fila.querySelectorAll("select,input").forEach((e) => e.addEventListener("change", () => { guardarMisBonos(leer()); misBonosCalc(); }));
     fila.querySelector("[data-mq]").onclick = () => { fila.remove(); guardarMisBonos(leer()); misBonosCalc(); }; };
 }
+// ---------- bonos de mercado (en pesos, letras, CER, ON en pesos…) ----------
+// Precio en vivo de todo lo que cotiza en BYMA (data912), una vez por visita.
+let VIVOB = null;
+const vivoBonos = () => VIVOB || (VIVOB = Promise.all(["arg_bonds", "arg_notes", "arg_corp"].map((k) => fetch("https://data912.com/live/" + k).then((r) => (r.ok ? r.json() : [])).catch(() => [])))
+  .then((Ls) => { const o = {}; Ls.forEach((L) => (Array.isArray(L) ? L : []).forEach((x) => { if (x && x.symbol && x.c > 0) o[x.symbol] = { p: x.c, ch: x.pct_change }; })); return o; }));
+const mepHoy = () => { const d = (A.dolares || []).find((x) => x.casa === "bolsa"); return d && d.v > 0 ? d.v : null; };
+// lo que sabemos de cada uno: letras y CER de la solapa (vencimiento, tasa), o el tipo por el código
+function infoMercado(t) {
+  const f = [...(A.letras || []), ...(A.cer || []), ...(A.dl || [])].find((x) => x.t === t);
+  if (f) return { venc: f.venc, tea: f.tea, tipo: (A.cer || []).includes(f) ? "Bono CER (ajusta por inflación)" : (A.dl || []).includes(f) ? "Dólar linked" : "Letra en pesos (tasa fija)" };
+  return { tipo: /O$/.test(t) ? "Obligación negociable en pesos" : /^(TZX|TX|DICP|PARP|CUAP|TC)/.test(t) ? "Bono CER (ajusta por inflación)" : /^(S|T|X)\d{2}[A-Z]\d$/.test(t) ? "Letra en pesos" : /^(BPO|BA\d|BB\d|BC\d|BD\d)/.test(t) ? "BOPREAL en pesos" : "Bono" };
+}
+async function posMercado() {
+  const G = misBonos().filter((b) => b.g && b.vn > 0); if (!G.length) return [];
+  const V = await vivoBonos(), mep = mepHoy();
+  return G.map((b) => { const v = V[b.t], p = v ? v.p : null, mon = b.mon || "ARS", monto = p ? (b.vn * p) / 100 : null, costo = b.pc ? (b.vn * b.pc) / 100 : null;
+    const usdV = monto == null ? null : mon === "USD" ? monto : mep ? monto / mep : null;
+    return { ...b, mon, p, ch: v ? v.ch : null, monto, costo, usdV, info: infoMercado(b.t) }; });
+}
+const enMon = (x, mon, d = 0) => (x == null ? "—" : mon === "USD" ? usd(x, d) : "$ " + nf(x, d));
+function filaMercado(x) {
+  const r = x.costo && x.monto ? x.monto / x.costo - 1 : null;
+  return `<li class="mb-fila"><div class="mb-n"><b translate="no">${esc(x.t)}</b><span>${esc(x.info.tipo)}${x.info.venc ? ` · vence ${fd(x.info.venc)}` : ""}${x.info.tea ? ` · TEA ${pc1(x.info.tea)}` : ""}</span></div><div class="mb-q"><span>${nf(x.vn, 0)} nominales a ${x.p ? enMon(x.p, x.mon, 2) : "sin precio hoy"}</span>${x.pc ? `<span>compra ${enMon(x.pc, x.mon, 2)}</span>` : ""}</div><div class="mb-v"><b>${enMon(x.monto, x.mon)}</b>${x.mon === "ARS" && x.usdV ? `<span class="sub">≈ ${usd(x.usdV)} MEP</span>` : ""}${r != null ? `<span class="${cls(r)}">${r > 0 ? "+" : ""}${pc1(r)}${x.mon === "ARS" ? " en pesos" : ""}</span>` : ""}</div></li>`;
+}
+async function mercadoCalc() {
+  const box = $("agMisM"); if (!box) return;
+  const P = await posMercado();
+  if (!P.length) { box.innerHTML = ""; return; }
+  const tot = P.reduce((s2, x) => s2 + (x.usdV || 0), 0);
+  box.innerHTML = `<h3 class="ag-h3">Bonos, letras y ON a precio de mercado</h3><p class="sub">Vinieron del archivo de tu broker. Se valúan con su último precio en BYMA${mepHoy() ? `; los en pesos se pasan al MEP de hoy (${"$ " + nf(mepHoy(), 0)})` : ""}. En total ≈ <b>${usd(tot)}</b>.</p>
+    <ul class="mb-lista">${P.map((x) => filaMercado(x).replace("</li>", `<button type="button" class="btn ghost sm mb-quitar" data-mgq="${esc(x.t)}" aria-label="Quitar ${esc(x.t)}">×</button></li>`)).join("")}</ul>`;
+  box.querySelectorAll("[data-mgq]").forEach((b) => (b.onclick = () => { LS.set("cc.bonos." + uidB(), JSON.stringify(misBonos().filter((x) => x.t !== b.dataset.mgq))); mercadoCalc(); }));
+}
 function misBonosCalc() {
+  mercadoCalc();
   const box = $("agMisR"); if (!box) return;
   const I = Object.fromEntries(instrumentos().map((x) => [x.t, x]));
   const pos = misBonos().filter((b) => I[b.t] && b.vn > 0).map((b) => ({ t: b.t, a: I[b.t].a, vn: b.vn, monto: (b.vn * I[b.t].p) / 100, costo: b.pc ? (b.vn * b.pc) / 100 : null }));
@@ -678,17 +715,20 @@ function cablear(box) {
 window.__argentina = render;
 window.__argDatos = () => cargar().then(() => A);
 // "Tus bonos y ON" también en Mi cartera (los que cargaste a mano o vinieron en el archivo de tu broker)
-window.__misBonosCartera = () => cargar().then(() => {
+window.__misBonosCartera = () => cargar().then(async () => {
   const I = Object.fromEntries(instrumentos().map((x) => [x.t, x]));
-  const pos = misBonos().filter((b) => I[b.t] && b.vn > 0).map((b) => ({ t: b.t, n: I[b.t].n, g: I[b.t].g, p: I[b.t].p, a: I[b.t].a, vn: b.vn, pc: b.pc || null, monto: (b.vn * I[b.t].p) / 100, costo: b.pc ? (b.vn * b.pc) / 100 : null }));
-  if (!pos.length) return null;
-  const val = pos.reduce((s2, x) => s2 + x.monto, 0), cos = pos.every((x) => x.costo) ? pos.reduce((s2, x) => s2 + x.costo, 0) : null, c = calendario(pos), tir = tirCartera(pos);
+  const pos = misBonos().filter((b) => !b.g && I[b.t] && b.vn > 0).map((b) => ({ t: b.t, n: I[b.t].n, g: I[b.t].g, p: I[b.t].p, a: I[b.t].a, vn: b.vn, pc: b.pc || null, monto: (b.vn * I[b.t].p) / 100, costo: b.pc ? (b.vn * b.pc) / 100 : null }));
+  const PM = await posMercado();
+  if (!pos.length && !PM.length) return null;
+  const valUSD = pos.reduce((s2, x) => s2 + x.monto, 0), cos = pos.length && pos.every((x) => x.costo) ? pos.reduce((s2, x) => s2 + x.costo, 0) : null;
+  const valM = PM.reduce((s2, x) => s2 + (x.usdV || 0), 0), val = valUSD + valM;
+  const c = pos.length ? calendario(pos) : null, tir = pos.length ? tirCartera(pos) : null;
   const fila = (x) => { const r = x.costo ? x.monto / x.costo - 1 : null;
     return `<li class="mb-fila"><div class="mb-n"><b translate="no">${esc(x.t)}</b><span>${esc(x.n || x.g)}</span></div><div class="mb-q"><span>${nf(x.vn, 0)} nominales a ${usd(x.p, 2)}</span>${x.pc ? `<span>compra ${usd(x.pc, 2)}</span>` : ""}</div><div class="mb-v"><b>${usd(x.monto)}</b>${r != null ? `<span class="${cls(r)}">${r > 0 ? "+" : ""}${pc1(r)}</span>` : ""}</div></li>`; };
-  const html = `<section class="card" id="miaBonos"><div class="card-h"><div><h2>Tus bonos y ON</h2><span class="sub">precios en dólares cada 100 nominales · se guardan en este dispositivo</span></div></div>
-    <div class="rf-tiles"><div><span>Valen hoy</span><b>${usd(val)}</b></div>${cos ? `<div><span>Resultado (sin cupones cobrados)</span><b class="${cls(val - cos)}">${usd(val - cos)}</b></div>` : ""}<div><span>Próximo cobro</span><b>${c.prox ? fd(c.prox.f).slice(0, 5) + " · " + usd(c.prox.v) : "—"}</b></div><div><span>Intereses próximos 12 meses</span><b class="pos">${usd(c.int12)}</b></div><div><span>TIR al precio de hoy</span><b>${pc1(tir)}</b></div></div>
-    <ul class="mb-lista">${pos.sort((x, y) => y.monto - x.monto).map(fila).join("")}</ul>
-    <details class="fold"><summary><span>Calendario de cobros</span></summary>${c.html}</details>
+  const html = `<section class="card" id="miaBonos"><div class="card-h"><div><h2>Tus bonos, letras y ON</h2><span class="sub">precios cada 100 nominales · lo que está en pesos se pasa al dólar MEP de hoy · se guardan en este dispositivo</span></div></div>
+    <div class="rf-tiles"><div><span>Valen hoy</span><b>${usd(val)}</b></div>${cos && !PM.length ? `<div><span>Resultado (sin cupones cobrados)</span><b class="${cls(valUSD - cos)}">${usd(valUSD - cos)}</b></div>` : ""}${c ? `<div><span>Próximo cobro${PM.length ? " (bonos en dólares)" : ""}</span><b>${c.prox ? fd(c.prox.f).slice(0, 5) + " · " + usd(c.prox.v) : "—"}</b></div><div><span>Intereses próximos 12 meses</span><b class="pos">${usd(c.int12)}</b></div><div><span>TIR de los bonos en dólares</span><b>${pc1(tir)}</b></div>` : ""}</div>
+    <ul class="mb-lista">${pos.sort((x, y) => y.monto - x.monto).map(fila).join("")}${PM.sort((x, y) => (y.usdV || 0) - (x.usdV || 0)).map(filaMercado).join("")}</ul>
+    ${c ? `<details class="fold"><summary><span>Calendario de cobros (bonos en dólares)</span></summary>${c.html}</details>` : ""}
     <div class="row-btns"><button type="button" class="btn ghost sm" data-ir-bonos>Editar en Argentina → Mi renta</button></div></section>`;
-  return { html, val, cos, n: pos.length };
+  return { html, val, cos, n: pos.length + PM.length };
 });

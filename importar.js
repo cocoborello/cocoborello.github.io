@@ -212,7 +212,7 @@ function localDe(tk, S) {
   return null;
 }
 // bonos y ON que la solapa Argentina sigue (AL30 → AL30D, DNC3O → DNC3D, BA37D → BPA7D)
-const BOPREAL_ALIAS = { BA37D: "BPA7D", BB37D: "BPB7D", BC37D: "BPC7D", BD37D: "BPD7D", BPOA7: "BPA7D", BPOB7: "BPB7D", BPOC7: "BPC7D", BPOD7: "BPD7D", BPOA8: "BPA8D", BPOB8: "BPB8D" };
+const BOPREAL_ALIAS = { BPOA7: "BPA7D", BPOB7: "BPB7D", BPOC7: "BPC7D", BPOD7: "BPD7D", BPOA8: "BPA8D", BPOB8: "BPB8D" };
 let BONOS_IDX = null;
 async function cargarBonos() {
   if (BONOS_IDX) return BONOS_IDX;
@@ -223,10 +223,24 @@ async function cargarBonos() {
     ((A && A.ons) || []).forEach((b) => { if (b.ok && b.p > 0) idx[b.t] = { p: b.p, n: b.emisor || b.n || b.t }; });
     // renta fija en pesos (letras, CER, dólar linked): se reconoce para explicarla, pero no se suma
     const pesos = new Set([...(A && A.letras) || [], ...(A && A.cer) || [], ...(A && A.dl) || []].map((x) => x.t));
-    BONOS_IDX = { idx, pesos };
-  } catch (e) { BONOS_IDX = { idx: {}, pesos: new Set() }; }
+    // todo lo demás que cotiza hoy en BYMA (bonos en pesos, letras, CER, ON en pesos…), al instante desde data912
+    const vivo = {};
+    const Ls = await Promise.all(["arg_bonds", "arg_notes", "arg_corp"].map((k) => fetch("https://data912.com/live/" + k).then((r) => (r.ok ? r.json() : [])).catch(() => [])));
+    Ls.forEach((L) => (Array.isArray(L) ? L : []).forEach((x) => { if (x && x.symbol && x.c > 0) vivo[x.symbol] = x.c; }));
+    BONOS_IDX = { idx, pesos, vivo };
+  } catch (e) { BONOS_IDX = { idx: {}, pesos: new Set(), vivo: {} }; }
   return BONOS_IDX;
 }
+// bono, letra u ON que no sigue la solapa Argentina pero cotiza hoy: se valúa con su precio de mercado.
+// Moneda: más de 1.000 cada 100 nominales = pesos; terminado en D o C (y barato) = dólares; si no, pesos (letras, CER, dólar linked).
+function bonoMercado(raw) {
+  if (!BONOS_IDX) return null;
+  const t = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), p = BONOS_IDX.vivo[t];
+  if (!(p > 0)) return null;
+  return { t, p, mon: p > 1000 ? "ARS" : /[DC]$/.test(t) ? "USD" : "ARS" };
+}
+// último día que cotizó (para avisar que un bono ya venció)
+const ultimoDia = (t) => fetch("https://data912.com/historical/bonds/" + encodeURIComponent(t)).then((r) => (r.ok ? r.json() : null)).then((v) => (Array.isArray(v) && v.length && v[v.length - 1].date ? v[v.length - 1].date : null)).catch(() => null);
 function bonoDe(raw) {
   if (!BONOS_IDX) return null;
   const t = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), I = BONOS_IDX.idx;
@@ -339,13 +353,14 @@ async function run() {
     if (!S[tk.t]) { const lo = localDe(tk, S); if (lo) tk = lo; }
     if (!S[tk.t]) { // ¿bono u obligación negociable? va a "Tus bonos y ON" (solapa Argentina)
       const bt = bonoDe(tk.raw || tk.t), f = toDate(r[mp.fecha]);
-      if (bt) {
+      const bg = bt ? null : bonoMercado(tk.raw || tk.t);
+      if (bt || bg) {
         const q = Math.abs(toNum(r[mp.cant], style));
         let price = mp.precio != null ? Math.abs(toNum(r[mp.precio], style)) : NaN;
         if (!(price > 0) && mp.importe != null && q > 0) price = Math.abs(toNum(r[mp.importe], style)) / q;
         const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
         const cur = curSel === "ARS" ? "ARS" : curSel === "USD" || curSel === "USC" ? "USD" : /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS" : /dolar|usd|u\$s|us\$|mep|cable|^[dc]$/.test(monTxt) ? "USD" : /[DC]$/.test(tk.raw || "") ? "USD" : null;
-        if (q > 0 && f) { bops.push({ t: bt, side, q, price: price > 0 ? price : null, cur, f }); continue; }
+        if (q > 0 && f) { bops.push({ t: bt || bg.t, gen: bg, side, q, price: price > 0 ? price : null, cur, f }); continue; }
       }
       if (pareceRentaFija(tk.raw || tk.t, filaTxt)) { skip.rentaPesos.add(tk.raw || tk.t); continue; }
     }
@@ -366,20 +381,25 @@ async function run() {
     ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 ? imp : null });
   }
   BONOSIMP = [];
+  // bonos que ya no cotizan (TX26 venció): se avisa la fecha en vez de "no lo sigue"
+  skip.vencidos = {};
+  if (skip.rentaPesos.size) await Promise.all([...skip.rentaPesos].slice(0, 15).map(async (t) => { const d = await ultimoDia(t); if (d && d < hoy) { skip.vencidos[t] = d; skip.rentaPesos.delete(t); } }));
   if (bops.length) {
-    if (bops.some((b) => b.cur !== "USD") && MEP == null) MEP = (await loadMEP()) || false;
+    if (bops.some((b) => b.cur !== (b.gen ? b.gen.mon : "USD")) && MEP == null) MEP = (await loadMEP()) || false;
     const mepB = (d) => (MEP ? atSeries(MEP, d) : null), acc = {};
     bops.sort((a, b) => (a.f < b.f ? -1 : 1)).forEach((b) => {
-      const a = (acc[b.t] = acc[b.t] || { vn: 0, costo: 0 }), hoyP = BONOS_IDX.idx[b.t].p;
+      const mon = b.gen ? b.gen.mon : "USD", a = (acc[b.t] = acc[b.t] || { vn: 0, costo: 0, gen: b.gen }), hoyP = b.gen ? b.gen.p : BONOS_IDX.idx[b.t].p;
       if (b.side === "V") { const sale = Math.min(b.q, a.vn); if (a.vn > 0) a.costo *= 1 - sale / a.vn; a.vn -= sale; return; }
-      // precio en US$ cada 100 nominales: en pesos se pasa con el MEP del día; si vino "por 1 nominal" se lleva a 100
-      let px = b.price; if (px && b.cur !== "USD") { const m = mepB(b.f); px = m ? px / m : (px / hoyP > 20 ? null : px); }
+      // precio cada 100 nominales en la moneda del bono (pesos → dólares o al revés con el MEP del día); si vino "por 1 nominal" se lleva a 100
+      let px = b.price;
+      const cur = b.cur || (px > 1000 ? "ARS" : mon);
+      if (px && cur !== mon) { const m = mepB(b.f); px = m ? (mon === "USD" ? px / m : px * m) : (px / hoyP > 20 ? null : px); }
       if (px) { const x1 = Math.abs(Math.log(px / hoyP)), x100 = Math.abs(Math.log((px * 100) / hoyP)); if (x100 < x1) px *= 100; }
       a.vn += b.q; a.costo += px ? (b.q * px) / 100 : NaN;
     });
-    BONOSIMP = Object.entries(acc).filter(([, a]) => a.vn > 0.5).map(([t, a]) => ({ t, vn: Math.round(a.vn), pc: isFinite(a.costo) && a.costo > 0 ? round((a.costo / a.vn) * 100, 2) : null }));
+    BONOSIMP = Object.entries(acc).filter(([, a]) => a.vn > 0.5).map(([t, a]) => ({ t, vn: Math.round(a.vn), pc: isFinite(a.costo) && a.costo > 0 ? round((a.costo / a.vn) * 100, 2) : null, ...(a.gen ? { g: 1, mon: a.gen.mon } : {}) }));
   }
-  const bonosTxt = BONOSIMP.length ? ` <br>También encontré <b>${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono u obligación negociable" : "bonos y obligaciones negociables"}</b> (${BONOSIMP.map((b) => `${esc(b.t)}: ${b.vn.toLocaleString("es-AR")} nominales`).join(", ")}). Al guardar se suman a <b>Tus bonos y ON</b>, en la solapa Argentina → Mi renta, donde ves cuánto valen hoy y cuándo cobrás.` : "";
+  const bonosTxt = BONOSIMP.length ? ` <br>También encontré <b>${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono, letra u ON" : "bonos, letras y ON"}</b> (${BONOSIMP.map((b) => `${esc(b.t)}: ${b.vn.toLocaleString("es-AR")} nominales${b.mon === "ARS" ? " en pesos" : ""}`).join(", ")}). Al guardar se suman a <b>Tus bonos y ON</b>, en la solapa Argentina → Mi renta, donde ves cuánto valen hoy y cuándo cobrás.` : "";
   if (!ops.length && !divRows.length) {
     if (BONOSIMP.length) { RESULT = []; DIVRES = []; MERGED = fifo(combinar(M().list(), [])); PEND = [...skip.pend]; show([], "No encontré compras ni ventas de acciones o CEDEARs." + bonosTxt + (PEND.length ? `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa. Revisá que el código esté bien escrito.</div>` : "") + skipText(skip, start)); return; }
     show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return;
@@ -567,7 +587,9 @@ function skipText(s, start) {
   const parts = [];
   const lista = (L) => L.slice(0, 12).map(esc).join(", ") + (L.length > 12 ? "…" : "");
   const rp = [...(s.rentaPesos || [])], sp = [...s.sinPrecio.keys()].filter((t) => !s.pend.has(t) && !rp.includes(t));
-  if (rp.length) parts.push(`${lista(rp)}: bonos, letras o fondos en pesos que la app no sigue en tu cartera (no son acciones)`);
+  const ven = Object.entries(s.vencidos || {});
+  if (ven.length) parts.push(ven.slice(0, 8).map(([t, d]) => `${esc(t)} (cotizó por última vez el ${fd(d)})`).join(", ") + `: ${ven.length === 1 ? "ya venció o dejó" : "ya vencieron o dejaron"} de cotizar, así que no ${ven.length === 1 ? "se suma" : "se suman"}`);
+  if (rp.length) parts.push(`${lista(rp)}: fondos u otros activos que no cotizan en BYMA hoy`);
   if (sp.length) parts.push(`${lista(sp)}: activos sin precio en la app`);
   if (s.otros) parts.push(`${s.otros} ${s.otros === 1 ? "movimiento" : "movimientos"} de dinero que no son compras ni ventas (depósitos, cobros de cupones, cauciones, impuestos…): no hace falta importarlos`);
   if (s.fecha) parts.push(`${s.fecha} filas sin fecha válida`);

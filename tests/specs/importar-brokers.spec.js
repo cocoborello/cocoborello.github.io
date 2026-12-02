@@ -295,11 +295,16 @@ test.describe("Importar: acciones argentinas y bonos", () => {
     const serie = (px) => { const L = []; for (let d = new Date("2026-09-01"); d <= new Date("2026-12-01"); d.setDate(d.getDate() + 1)) if (d.getDay() % 6) L.push({ date: d.toISOString().slice(0, 10), o: px, h: px, l: px, c: px, v: 1 }); return L; };
     // (en Playwright gana la última regla: la genérica va primero)
     await page.route(/data912\.com\/historical\//, (r) => r.fulfill({ json: { Error: "no tengo ese ticker" }, headers: { "access-control-allow-origin": "*" } }));
+    await page.route(/data912\.com\/historical\/bonds\/TX26$/, (r) => r.fulfill({ json: [{ date: "2026-11-03", c: 760 }, { date: "2026-11-04", c: 766.7 }], headers: { "access-control-allow-origin": "*" } }));
+    const vivo = (L) => (r) => r.fulfill({ json: L, headers: { "access-control-allow-origin": "*" } });
+    await page.route(/data912\.com\/live\/arg_bonds/, vivo([{ symbol: "TX28", c: 1429.5, pct_change: 0.1 }, { symbol: "AL30", c: 81920 }, { symbol: "AL30D", c: 49.61 }]));
+    await page.route(/data912\.com\/live\/arg_notes/, vivo([{ symbol: "S29E7", c: 107.42, pct_change: 0 }]));
+    await page.route(/data912\.com\/live\/arg_corp/, vivo([]));
     await page.route(/data912\.com\/historical\/stocks\/METR$/, (r) => r.fulfill({ json: serie(2000), headers: { "access-control-allow-origin": "*" } }));
     await page.route(/data912\.com\/historical\/cedears\/JMIA$/, (r) => r.fulfill({ json: serie(9000), headers: { "access-control-allow-origin": "*" } }));
     await page.route(/data912\.com\/live\/usa_stocks/, (r) => r.fulfill({ json: [{ symbol: "JMIA", c: (9000 / 1752.6) * 2 }], headers: { "access-control-allow-origin": "*" } }));
   };
-  test("METR y JMIA se buscan al instante; AL30/GD30D/ON van a Tus bonos; TX26 se explica", async ({ page }) => {
+  test("METR y JMIA se buscan al instante; bonos en dólares y en pesos van a Tus bonos; TX26 vencido se explica", async ({ page }) => {
     const consola = [];
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR_|gstatic\.com|binance|WebSocket connection/.test(m.text())) consola.push(m.text()); });
     const errores = await abrir(page, { rutas }); await sesion(page);
@@ -315,11 +320,13 @@ test.describe("Importar: acciones argentinas y bonos", () => {
     cerca(jmia[0].px, (9000 / 1670) * 2, 0.03);
     const sum = await resumenImp(page);
     expect(sum).toMatch(/Tus bonos y ON/);
-    expect(sum).toMatch(/TX26/);
+    expect(sum).toMatch(/TX26 \(cotizó por última vez el 04\/11\/2026\)/);
     expect(sum).not.toMatch(/no encontré su precio/);
     const bonos = await page.evaluate(() => JSON.parse(localStorage.getItem("cc.bonos.prueba") || "[]"));
     const B2 = Object.fromEntries(bonos.map((b) => [b.t, b]));
-    expect(Object.keys(B2).sort()).toEqual(["AL30D", "GD30D", "MGCTD"]);
+    expect(Object.keys(B2).sort()).toEqual(["AL30D", "GD30D", "MGCTD", "S29E7", "TX28"]);
+    expect(B2.TX28).toMatchObject({ vn: 5000, pc: 1400, g: 1, mon: "ARS" }); // bono CER en pesos, a precio de mercado
+    expect(B2.S29E7).toMatchObject({ vn: 100000, pc: 105.5, g: 1, mon: "ARS" }); // letra
     expect(B2.AL30D.vn).toBe(600);
     cerca(B2.AL30D.pc, 75000 / 1539.7, 0.02); // pesos cada 100 nominales al MEP del día
     cerca(B2.GD30D.pc, 50.1, 0.001);
@@ -328,7 +335,9 @@ test.describe("Importar: acciones argentinas y bonos", () => {
     await page.evaluate(() => window.__show("mia"));
     await page.click('#dMia [data-st="pos"]').catch(() => {});
     await expect(page.locator("#miaBonos")).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("#miaBonos .mb-fila")).toHaveCount(3);
+    await expect(page.locator("#miaBonos .mb-fila")).toHaveCount(5);
+    await expect(page.locator("#miaBonos")).toContainText("Letra en pesos");
+    await expect(page.locator("#miaBonos")).toContainText("$ 71.475"); // 5.000 nominales de TX28 a $ 1.429,50
     expect(errores.concat(consola)).toEqual([]);
   });
 });
