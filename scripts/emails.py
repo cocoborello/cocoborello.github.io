@@ -354,7 +354,7 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
     <div style="font:12px {FONT};color:{MUT}">Análisis · Trading · Educación</div>
     <div style="font:12px {FONT};margin-top:4px"><a href="{APP}" style="color:{ACC};text-decoration:none;font-weight:700">App</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/@cocoborello" style="color:{ACC};text-decoration:none;font-weight:700">YouTube</a></div></td></tr></table>
   <p style="margin:16px 0 0;font:12px/1.55 {FONT};color:{MUT}">Resumen armado automáticamente con los precios de cierre (Yahoo Finance) y los titulares del día de medios financieros. Es información, no una recomendación de compra o venta.</p>
-  <p style="margin:10px 0 0;font:12px/1.55 {FONT};color:{MUT}">Te llega porque te suscribiste en la app de Coco Borello. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".</p>
+  <p style="margin:10px 0 0;font:12px/1.55 {FONT};color:{MUT}">Te llega porque tu cuenta de la app Cartera Coco Borello está suscripta al resumen. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".</p>
 </td></tr>
 </table></td></tr></table></body></html>"""
     texto = (f"{titulo}\n{fecha_larga(fecha)}\n\n" + "\n\n".join(res.get("resumen", [])) + "\n\n" + "\n".join("• " + k for k in claves)
