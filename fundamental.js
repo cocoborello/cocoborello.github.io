@@ -34,7 +34,7 @@ const CATS = [
     ["piotroski", "Piotroski F-Score", (x) => `${x} / 9`, mayor(7, 3), "9 pruebas contables (rentabilidad, deuda, liquidez, eficiencia) comparando el último año con el anterior. 7 a 9 = empresa que mejora; 0 a 3 = empresa que se deteriora."],
   ] },
   { k: "val", t: "Valuación", d: "¿El precio es razonable para lo que gana y lo que va a ganar?", m: [
-    ["mos", "Margen de seguridad (vs. valor razonable)", pcs, mayor(0.15, -0.1), "Diferencia entre el valor razonable estimado (ver más abajo) y el precio de hoy. Positivo: cotiza por debajo de lo que vale."],
+    ["mos", "Margen de seguridad (vs. valor intrínseco)", pcs, mayor(0.15, -0.1), "Diferencia entre el valor intrínseco estimado (ver más abajo) y el precio de hoy. Positivo: cotiza por debajo de lo que vale."],
     ["per_fwd", "P/E proyectado", veces, positivo(menor(15, 30)), "Cuántos años de la ganancia esperada para los próximos 12 meses pagás.", "-"],
     ["per", "P/E (precio ÷ ganancia)", veces, positivo(menor(15, 35)), "Cuántos años de ganancias actuales pagás.", "-"],
     ["peg", "PEG (P/E ÷ crecimiento)", (x) => nf(x, 2), positivo(menor(1, 2.2)), "Ajusta el P/E por el crecimiento. Menos de 1 suele ser atractivo."],
@@ -201,7 +201,7 @@ const colorScore = (s) => (s == null ? "var(--mut)" : s >= 65 ? "var(--pos)" : s
 const nota = (s) => (s == null ? "—" : s >= 80 ? "A" : s >= 65 ? "B" : s >= 50 ? "C" : s >= 35 ? "D" : "E");
 const textoScore = (s) => (s == null ? "Sin datos" : s >= 80 ? "Excelente" : s >= 65 ? "Sólida" : s >= 50 ? "Aceptable" : s >= 35 ? "Floja" : "Débil");
 
-// ---------- valor razonable: tres métodos independientes y su mediana ----------
+// ---------- valor intrínseco: tres métodos independientes y su mediana ----------
 function valorRazonable(x, f, SEC) {
   const p = x.precio; if (!p) return null;
   const g0 = [x.crec_eps_fwd, x.crec_ventas_3a, f.crec_ventas].filter(ok);
@@ -244,15 +244,15 @@ function decidir(x, f, cats, total, VR) {
   else if ((C.cal ?? 50) < 40 && (C.cre ?? 50) < 40)
     d = { t: "Evitar por ahora", c: "r", ic: "✕", d: "El negocio gana poco y no crece. Aunque parezca barata, puede ser una trampa de valor." };
   else if (total >= 65 && mos != null && mos >= 0.1 && (tend == null || tend > -0.03))
-    d = { t: "Comprar", c: "g", ic: "▲", d: `Buen negocio, sano y creciendo, que cotiza ${pc0(mos)} por debajo de su valor razonable, y el mercado ya acompaña.` };
+    d = { t: "Comprar", c: "g", ic: "▲", d: `Buen negocio, sano y creciendo, que cotiza ${pc0(mos)} por debajo de su valor intrínseco, y el mercado ya acompaña.` };
   else if (total >= 60 && mos != null && mos >= 0 && tend != null && tend <= -0.03)
     d = { t: "Esperar confirmación", c: "y", ic: "◷", d: `Los números son buenos y el precio es razonable, pero la acción está en tendencia bajista. Conviene esperar que recupere la media de 200 días (${M(f.media_200)}) o entrar de a poco.` };
   else if (total >= 60 && mos != null && mos >= -0.05)
     d = { t: "Comprar de a poco", c: "g", ic: "◑", d: "Buena empresa a un precio cercano a lo que vale. Tiene sentido entrar en partes, para promediar si baja." };
   else if (total >= 55 && mos != null && mos < -0.05)
-    d = { t: "Esperar mejor precio", c: "y", ic: "◷", d: `Muy buen negocio, pero hoy está ${pc0(-mos)} por encima de su valor razonable: el precio ya descuenta mucho de lo bueno.` };
+    d = { t: "Esperar mejor precio", c: "y", ic: "◷", d: `Muy buen negocio, pero hoy está ${pc0(-mos)} por encima de su valor intrínseco: el precio ya descuenta mucho de lo bueno.` };
   else if (total >= 55)
-    d = { t: "Interesante", c: "y", ic: "◐", d: "Tiene más cosas a favor que en contra, pero no hay datos suficientes para estimar su valor razonable." };
+    d = { t: "Interesante", c: "y", ic: "◐", d: "Tiene más cosas a favor que en contra, pero no hay datos suficientes para estimar su valor intrínseco." };
   else d = { t: "Seguir de cerca", c: "y", ic: "◐", d: "Tiene puntos a favor y en contra: no hay una señal clara para comprar ni para descartarla." };
   // balance cerca: mejor esperar el resultado
   const bal = f.balance_ini || f.balance_ts, dias = bal ? Math.round((bal * 1000 - Date.now()) / 864e5) : null;
@@ -313,7 +313,7 @@ export async function puntaje(t, base = "data/") {
   return { nombre: f.nombre || t, total, nota: nota(total), texto: textoScore(total), decision: D.t, valor: VR && VR.vr, mos: VR && VR.mos, cats: cats.filter((c) => PESOS[c.k]).map((c) => ({ t: c.t, score: c.score })) };
 }
 
-// ---------- tarjeta de decisión: veredicto, valor razonable, a favor / en contra, chequeos profesionales ----------
+// ---------- tarjeta de decisión: veredicto, valor intrínseco, a favor / en contra, chequeos profesionales ----------
 function lectura(t, x, f, cats, total, VR, D) {
   const filas = cats.filter((c) => PESOS[c.k]).flatMap((c) => c.filas.filter((r) => r.c === "g" || r.c === "r").map((r) => ({ ...r, cat: c.t })));
   // una de cada categoría primero, así se ve el panorama completo y no cuatro de lo mismo
@@ -343,19 +343,27 @@ function lectura(t, x, f, cats, total, VR, D) {
   const li = (L, cl) => L.map((r) => `<li><span class="fp ${cl}">${esc(r.txt)}</span> ${esc(r.l)}${r.rel != null ? ` <small class="sub">· mejor que el ${Math.round(r.rel * 100)} % de su sector</small>` : ""}</li>`).join("");
   const p = x.precio;
   const kpi = [
-    VR && `<div class="dc-k"><span>Valor razonable</span><b>${M(VR.vr)}</b><small>rango ${M(VR.lo)} a ${M(VR.hi)}</small></div>`,
+    VR && `<div class="dc-k"><span>Valor intrínseco</span><b>${M(VR.vr)}</b><small>rango ${M(VR.lo)} a ${M(VR.hi)}</small></div>`,
     VR && `<div class="dc-k"><span>Margen de seguridad</span><b class="${VR.mos >= 0 ? "pos" : "neg"}">${pcs(VR.mos, 0)}</b><small>${VR.mos >= 0 ? "cotiza por debajo de su valor" : "cotiza por encima de su valor"}</small></div>`,
     `<div class="dc-k"><span>${D.compra ? "Zona de compra" : "Precio de hoy"}</span><b>${D.compra ? "≤ " + M(D.compra) : M(p)}</b><small>${D.compra ? `${pcs(D.compra / p - 1, 0)} desde hoy (15 % bajo su valor)` : x.vivo ? "en vivo" : "último cierre"}</small></div>`,
     `<div class="dc-k"><span>Convicción</span><b>${D.conv}</b><small>${D.conv === "Alta" ? "datos completos y métodos que coinciden" : D.conv === "Media" ? "datos parciales o métodos dispares" : "pocos datos: tomalo con pinzas"}</small></div>`,
   ].filter(Boolean).join("");
+  const vi = VR ? (() => {
+    const mx = Math.max(p, VR.vr) * 1.15, w = (v) => Math.max(2, Math.min(100, (v / mx) * 100)).toFixed(1), barato = VR.vr >= p, desc = 1 - p / VR.vr;
+    const rlo = w(VR.lo), rhi = w(VR.hi), corta = VR.hi > mx;
+    return `<div class="vi" role="img" aria-label="Cotiza ${esc(M(p))}; debería valer ${esc(M(VR.vr))}">
+      <div class="vi-r"><span>Cotiza hoy</span><div class="vi-t"><i class="vi-b vi-p" style="width:${w(p)}%"></i></div><b>${M(p)}</b></div>
+      <div class="vi-r"><span>Debería valer</span><div class="vi-t"><i class="vi-b ${barato ? "vi-g" : "vi-n"}" style="width:${w(VR.vr)}%"></i><i class="vi-rg${corta ? " corta" : ""}" style="left:${rlo}%;width:${Math.max(1, rhi - rlo)}%" title="Rango de los métodos: ${esc(M(VR.lo))} a ${esc(M(VR.hi))}"></i><i class="vi-hoy" style="left:${w(p)}%"></i></div><b class="${barato ? "pos" : "neg"}">${M(VR.vr)}</b></div>
+      <p class="vi-d ${barato ? "pos" : "neg"}">${barato ? `Cotiza <b>${pc0(desc)} por debajo</b> de lo que vale: podría subir <b>${pcs(VR.mos, 0)}</b> hasta su valor intrínseco.` : `Cotiza <b>${pc0(-VR.mos)} por encima</b> de lo que vale: tendría que bajar <b>${pcs(VR.mos, 0)}</b> para quedar en su valor intrínseco.`}</p>
+      <p class="note vi-n2">La línea fina es el rango entre el método más bajo (${M(VR.lo)}) y el más alto (${M(VR.hi)}); la marca vertical, el precio de hoy.</p></div>`; })() : "";
   const barra = VR ? (() => { const lo = Math.min(VR.lo, p) * 0.95, hi = Math.max(VR.hi, p) * 1.05, P = (v) => (((v - lo) / (hi - lo || 1)) * 100).toFixed(1);
     return `<div class="vr"><div class="vr-b"><span class="vr-r" style="left:${P(VR.lo)}%;width:${P(VR.hi) - P(VR.lo)}%"></span>${VR.metodos.map((m) => `<i class="vr-m" style="left:${P(m.v)}%" title="${esc(m.k)}: ${M(m.v)}"></i>`).join("")}<i class="vr-v" style="left:${P(VR.vr)}%"></i><i class="vr-p" style="left:${P(p)}%"></i></div>
-      <div class="legend"><span><i style="background:var(--ink)"></i>Precio de hoy</span><span><i style="background:var(--accent)"></i>Valor razonable</span><span><i style="background:var(--mut)"></i>Cada método</span></div>
-      <details class="fold vr-met"><summary><span>Cómo se calcula el valor razonable</span></summary><table class="mtab"><tbody>${VR.metodos.map((m) => `<tr><td><b>${esc(m.k)}</b><small class="sub" style="display:block">${esc(m.d)}</small></td><td class="n">${M(m.v)}</td><td class="n ${m.v >= p ? "pos" : "neg"}">${pcs(m.v / p - 1, 0)}</td></tr>`).join("")}</tbody></table><p class="note">El valor razonable es la mediana de los métodos. Es una estimación con supuestos (crecimiento, tasa de descuento): sirve para ubicar el precio, no es un número exacto.</p></details></div>`; })() : "";
+      <div class="legend"><span><i style="background:var(--ink)"></i>Precio de hoy</span><span><i style="background:var(--accent)"></i>Valor intrínseco</span><span><i style="background:var(--mut)"></i>Cada método</span></div>
+      <details class="fold vr-met"><summary><span>Cómo se calcula el valor intrínseco</span></summary><table class="mtab"><tbody>${VR.metodos.map((m) => `<tr><td><b>${esc(m.k)}</b><small class="sub" style="display:block">${esc(m.d)}</small></td><td class="n">${M(m.v)}</td><td class="n ${m.v >= p ? "pos" : "neg"}">${pcs(m.v / p - 1, 0)}</td></tr>`).join("")}</tbody></table><p class="note">El valor intrínseco es la mediana de los métodos. Es una estimación con supuestos (crecimiento, tasa de descuento): sirve para ubicar el precio, no es un número exacto.</p></details></div>`; })() : "";
   return `<section class="card lr dc lr-${D.c}"><div class="card-h"><div><span class="lbl">Qué hacer con ${esc(t)}</span><h2 class="lr-t"><span class="dc-ic" aria-hidden="true">${D.ic}</span> ${esc(D.t)}</h2></div><span class="chip">Nota ${nota(total)} · ${total ?? "—"}/100</span></div>
     <p class="lr-d">${D.d}${x.vivo ? " Calculado con el precio de ahora." : ""}</p>
     ${D.aviso ? `<p class="dc-av">📅 ${esc(D.aviso)}</p>` : ""}
-    <div class="dc-kpi">${kpi}</div>${barra}
+    ${vi}<div class="dc-kpi">${kpi}</div>${barra}
     ${fuertes.length || debiles.length ? `<div class="lr-fc">${fuertes.length ? `<div><b class="pos">A favor</b><ul>${li(fuertes, "g")}</ul></div>` : ""}${debiles.length ? `<div><b class="neg">En contra</b><ul>${li(debiles, "r")}</ul></div>` : ""}</div>` : ""}
     ${chk.length ? `<div class="dc-chk">${chk.map((c) => `<div class="dc-c ${c.c}"><span>${esc(c.t)}</span><b>${esc(c.v)}</b><small>${esc(c.d)}</small></div>`).join("")}</div>` : ""}
     ${bal ? `<p class="sub lr-p">${bal}</p>` : ""}${notas}

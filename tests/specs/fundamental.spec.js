@@ -19,7 +19,7 @@ for (const t of ["NVDA", "JPM"]) {
     await expect(page.locator("#gFund .fs-c")).toHaveCount(6);
     await expect(page.locator("#gFund .fs-nota")).toHaveText(/^[A-E]$/);
     if (t === "NVDA") {
-      await expect(dc).toContainText("Valor razonable");
+      await expect(dc).toContainText("Valor intrínseco"); await expect(dc.locator(".vi .vi-r")).toHaveCount(2);
       await expect(page.locator("#gFund")).toContainText("% del sector");
     }
     // tocar un pilar abre su detalle
