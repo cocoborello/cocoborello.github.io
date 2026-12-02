@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612022136";
-import { puntaje } from "./fundamental.js?v=202612022136";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612022136";
+import { mapaCalor } from "./mapacalor.js?v=202612022308";
+import { puntaje } from "./fundamental.js?v=202612022308";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612022308";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -290,7 +290,7 @@ function onsHTML() {
   return `<section class="card" id="ag-ons"><div class="card-h"><div><h2>Obligaciones negociables</h2><span class="sub">bonos de empresas en dólares · en vivo · cada 100 nominales</span></div></div>
     <div class="rf-bus"><input type="search" id="agOnQ" placeholder="Buscar empresa (YPF, Pampa, Vista…)" value="${esc(FILTRO_ON)}" aria-label="Buscar obligación negociable por empresa"></div>
     <div id="agOnT"></div>
-    <p class="note">Datos de emisión de la ficha técnica de BYMA. Cuando la ficha no dice cada cuánto paga, se suponen pagos semestrales (marcados con *). Las que amortizan en cuotas sin fechas en la ficha se muestran sin TIR. No es una recomendación de compra.</p></section>`;
+    <p class="note">Datos de emisión de la ficha técnica de BYMA. Cuando la ficha no dice cada cuánto paga interés, se suponen pagos semestrales; cuando dice en cuántas cuotas devuelve el capital pero no cuándo, se suponen cuotas anuales que terminan al vencimiento (las dos cosas, marcadas con *). Las de tasa escalonada o sin datos suficientes se muestran sin TIR. No es una recomendación de compra.</p></section>`;
 }
 function onsTabla() {
   const box = $("agOnT"); if (!box) return;
@@ -302,7 +302,7 @@ function onsTabla() {
   const th = (c, l) => `<th class="n"><button type="button" class="ag-ord${ORDO === c ? " on" : ""}" data-ordo="${c}">${l}</button></th>`;
   const meses = (a) => [...new Set(a.fut.slice(0, 4).map((x) => +x.f.slice(5, 7)))].sort((x, y) => x - y).map((m) => MES[m - 1]).join("/");
   box.innerHTML = tot ? `<div class="tbl-wrap"><table class="mtab rf"><thead><tr><th>ON</th><th class="n">Precio</th>${th("tir", "TIR")}<th class="n">Cupón</th>${th("venc", "Vence")}${th("dur", "Duration")}<th class="n">Paga en</th>${th("vol", "Hoy")}</tr></thead><tbody>
-    ${L.map(({ b, a }) => `<tr><td><button type="button" class="tkl" data-on="${esc(b.t)}">${esc(b.t)}</button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n"><b>${a ? pc1(a.tir) : "—"}</b></td><td class="n">${b.tasa != null ? nf(b.tasa * 100, 2) + "%" : esc((b.interes_txt || "").slice(0, 18))}</td><td class="n">${fd(b.venc)}</td><td class="n">${a ? nf(a.mod, 2) : "—"}</td><td class="n"><small>${a ? meses(a) + (b.frec_est ? "*" : "") : "—"}</small></td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td></tr>`).join("")}</tbody></table></div>
+    ${L.map(({ b, a }) => `<tr><td><button type="button" class="tkl" data-on="${esc(b.t)}">${esc(b.t)}</button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n"><b>${a ? pc1(a.tir) : "—"}</b></td><td class="n">${b.tasa != null ? nf(b.tasa * 100, 2) + "%" : esc((b.interes_txt || "").slice(0, 18))}</td><td class="n">${fd(b.venc)}</td><td class="n">${a ? nf(a.mod, 2) : "—"}</td><td class="n"><small>${a ? meses(a) + (b.frec_est || b.amort_est ? "*" : "") : "—"}</small></td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td></tr>`).join("")}</tbody></table></div>
     ${tot > 15 && !q ? `<button type="button" class="btn link" id="agOnMas">${VER_ON ? "Ver menos" : `Ver las ${tot}`}</button>` : ""}` : `<p class="sub">${q ? "Ninguna ON de esa empresa entre las más operadas." : "Cargando precios de las ON…"}</p>`;
   box.querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => detalle(b.dataset.on, true)));
   box.querySelectorAll("[data-ordo]").forEach((b) => (b.onclick = () => { ORDO = b.dataset.ordo; LS.set("ag.ordo", ORDO); onsTabla(); }));
@@ -364,14 +364,15 @@ function rentaFilas() { let R = []; try { R = JSON.parse(LS.get("ag.renta2") || 
   return R.length ? R : [["", ""]]; }
 function rentaHTML() {
   if (!instrumentos().length) return "";
-  return `<section class="card" id="ag-renta"><div class="card-h"><div><h2>Armá tu renta en dólares</h2><span class="sub">combiná bonos y obligaciones negociables y mirá qué cobrás cada mes</span></div></div>
+  return `<section class="card" id="ag-renta"><div class="card-h"><div><h2>Simulador de renta en dólares</h2><span class="sub">para planear una compra: no se guarda en tu cartera</span></div></div>
+    <p class="rf-para"><b>Para qué sirve:</b> elegí uno o más bonos u ON y escribí <b>cuántos dólares pondrías</b> en cada uno. Te muestra cuántos nominales comprarías, cuánto cobrarías cada mes (interés y devolución de capital), la TIR de todo junto y cuándo recuperás lo invertido. Con «Sugerir» arma una combinación que paga todos los meses.</p>
     <div id="agRentaF" class="rf-filas"></div><div class="row-btns"><button type="button" class="btn ghost sm" id="agRentaMas">+ Agregar otro</button><button type="button" class="btn link" id="agRentaMes">Sugerir una renta para todos los meses</button></div>
     <div id="agRentaR"><p class="sub">Elegí un bono u ON y escribí cuántos dólares pondrías.</p></div></section>`;
 }
 function rentaArmar(filas) {
   const box = $("agRentaF"); if (!box) return;
   const I = instrumentos(), opt = (sel) => `<option value="">Elegí…</option>${["Bonos del Estado", "BOPREAL (Banco Central)", "Obligaciones negociables"].map((g) => `<optgroup label="${g}">${I.filter((x) => x.g === g).map((x) => `<option value="${esc(x.t)}"${x.t === sel ? " selected" : ""}>${esc(x.t)} · ${esc(x.n)} · TIR ${pc1(x.a.tir)}</option>`).join("")}</optgroup>`).join("")}`;
-  box.innerHTML = filas.map(([t, m], k) => `<div class="rf-fila"><select data-rt="${k}" aria-label="Bono u obligación negociable ${k + 1}">${opt(t)}</select><input inputmode="decimal" data-rm="${k}" placeholder="US$" value="${esc(m || "")}" aria-label="Monto en dólares ${k + 1}"><button type="button" class="btn ghost sm" data-rq="${k}" aria-label="Quitar fila ${k + 1}">×</button></div>`).join("");
+  box.innerHTML = filas.map(([t, m], k) => `<div class="rf-fila"><select data-rt="${k}" aria-label="Bono u obligación negociable ${k + 1}">${opt(t)}</select><input inputmode="decimal" data-rm="${k}" placeholder="US$ a invertir" value="${esc(m || "")}" aria-label="Monto en dólares ${k + 1}"><button type="button" class="btn ghost sm" data-rq="${k}" aria-label="Quitar fila ${k + 1}">×</button></div>`).join("");
   const leer = () => [...box.querySelectorAll(".rf-fila")].map((f) => [f.querySelector("select").value, f.querySelector("input").value]);
   box.querySelectorAll("select,input").forEach((e) => e.addEventListener(e.tagName === "SELECT" ? "change" : "input", () => { LS.set("ag.renta2", JSON.stringify(leer())); renta(); }));
   box.querySelectorAll("[data-rq]").forEach((b) => (b.onclick = () => { const f = leer(); f.splice(+b.dataset.rq, 1); LS.set("ag.renta2", JSON.stringify(f)); rentaArmar(f.length ? f : [["", ""]]); renta(); }));
@@ -396,17 +397,33 @@ function calendario(pos) {
   const html = `<div class="rf-cal" role="img" aria-label="Calendario de cobros de los próximos 24 meses">${M.map(([k, v]) => `<div class="rf-m${v.int + v.am ? "" : " rf-vacio"}" title="${MES[+k.slice(5) - 1]} ${k.slice(0, 4)}: interés ${usd(v.int, 2)} + capital ${usd(v.am, 2)}${v.q.length ? " · " + [...new Set(v.q)].join(", ") : ""}"><span class="rf-v">${v.int + v.am ? usd(v.int + v.am) : "—"}</span><i class="rf-b"><i class="rf-bi" style="height:${((v.int / mx) * 100).toFixed(1)}%"></i><i class="rf-ba" style="height:${((v.am / mx) * 100).toFixed(1)}%"></i></i><small>${MES[+k.slice(5) - 1]} ${k.slice(2, 4)}</small></div>`).join("")}</div>
     <div class="legend"><span><i style="background:var(--accent)"></i>Interés</span><span><i style="background:var(--pos)"></i>Devolución de capital</span></div>`;
   const prox = pos.flatMap((p) => p.a.fut.slice(0, 1).map((x) => ({ t: p.t, f: x.f, v: ((x.int + x.am) * p.vn) / 100 }))).sort((a, b) => (a.f < b.f ? -1 : 1))[0];
-  return { html, total, int12, cob12, prox };
+  const am12 = M.slice(0, 12).reduce((s2, [, v]) => s2 + v.am, 0);
+  // cuándo lo cobrado (interés + capital) iguala lo invertido
+  const inv = pos.reduce((s2, p) => s2 + (p.monto || 0), 0); let acum = 0, recupera = null;
+  if (inv > 0) for (const k of Object.keys(mes).sort()) { acum += mes[k].int + mes[k].am; if (acum >= inv) { recupera = mes[k].f; break; } }
+  return { html, total, int12, cob12, prox, am12, recupera };
 }
 function renta() {
   const box = $("agRentaR"); if (!box) return;
+  setTimeout(() => { const b = $("agRentaYa"); if (!b) return; b.onclick = () => {
+    const I = Object.fromEntries(instrumentos().map((x) => [x.t, x]));
+    const nuevos = rentaFilas().map(([t, m]) => ({ x: I[t], monto: parseFloat(String(m || "").replace(/\./g, "").replace(",", ".")) })).filter((p) => p.x && p.monto > 0).map((p) => ({ t: p.x.t, vn: Math.round((p.monto / p.x.p) * 100), pc: p.x.p }));
+    const L = misBonos().filter((b2) => !nuevos.some((n) => n.t === b2.t)).concat(nuevos);
+    guardarB(L); misBonosArmar(); misBonosCalc();
+    $("agRentaYaMsg").textContent = `Listo: ${nuevos.map((n) => `${n.t} (${nf(n.vn, 0)} nominales)`).join(", ")} en «Tus bonos y ON» y en Mi cartera.`;
+  }; }, 0);
   const I = Object.fromEntries(instrumentos().map((x) => [x.t, x])), F = rentaFilas();
   const pos = F.map(([t, m]) => ({ x: I[t], monto: parseFloat(String(m || "").replace(/\./g, "").replace(",", ".")) })).filter((p) => p.x && p.monto > 0).map((p) => ({ t: p.x.t, a: p.x.a, monto: p.monto, vn: (p.monto / p.x.p) * 100 }));
   if (!pos.length) { box.innerHTML = `<p class="sub">Elegí un bono u ON y escribí cuántos dólares pondrías.</p>`; return; }
   const inv = pos.reduce((s2, p) => s2 + p.monto, 0), tir = tirCartera(pos), C = calendario(pos), { total, int12, cob12 } = C;
-  box.innerHTML = `<div class="rf-tiles"><div><span>Invertís</span><b>${usd(inv)}</b></div><div><span>TIR de tu cartera</span><b>${pc1(tir)}</b></div><div><span>Intereses próximos 12 meses</span><b class="pos">${usd(int12)}</b></div><div><span>Renta mensual promedio</span><b>${usd(int12 / 12)}</b></div><div><span>Meses con cobro (de 12)</span><b>${cob12}</b></div><div><span>Cobrás en total</span><b>${usd(total)}</b></div></div>
+  const { am12, recupera } = C;
+  box.innerHTML = `<div class="rf-tiles"><div><span>Invertís</span><b>${usd(inv)}</b></div><div><span>TIR de todo junto</span><b>${pc1(tir)}</b></div>
+    <div><span>Cobrás por mes en promedio</span><b class="pos">${usd((int12 + am12) / 12)}</b><small>interés + capital, próximos 12 meses</small></div><div><span>Solo intereses</span><b>${usd(int12 / 12)} por mes</b><small>${usd(int12)} en 12 meses</small></div>
+    <div><span>Meses con cobro</span><b>${cob12} de 12</b></div><div><span>Cobrás en total</span><b>${usd(total)}</b><small>hasta el último vencimiento</small></div>
+    <div><span>Recuperás lo invertido</span><b>${recupera ? fd(recupera).slice(3) : "—"}</b><small>cuando lo cobrado iguala lo puesto</small></div></div>
     <h3 class="ag-h3">Tus cobros mes a mes</h3>${C.html}
-    <p class="note">Nominales que comprarías: ${pos.map((p) => `${esc(p.t)} ${nf(p.vn, 0)}`).join(" · ")}. ${cob12 < 12 ? "Para cobrar todos los meses, sumá instrumentos que paguen en los meses vacíos (o tocá «Sugerir una renta para todos los meses»). " : ""}Cálculo con el precio de ahora, sin comisiones; los meses de pago marcados con * en la tabla de ON son estimados.</p>`;
+    <div class="row-btns"><button type="button" class="btn ghost sm" id="agRentaYa">Ya los compré: pasarlos a «Tus bonos y ON»</button><span class="msg" id="agRentaYaMsg" aria-live="polite"></span></div>
+    <p class="note">Nominales que comprarías: ${pos.map((p) => `${esc(p.t)} ${nf(p.vn, 0)}`).join(" · ")}. ${cob12 < 12 ? "Para cobrar todos los meses, sumá instrumentos que paguen en los meses vacíos (o tocá «Sugerir una renta para todos los meses»). " : ""}Los bonos del Estado devuelven el capital en cuotas: por eso «cobrás por mes» es bastante más que «solo intereses» (parte de lo que cobrás es tu propia plata que vuelve). Cálculo con el precio de ahora, sin comisiones; los meses de pago marcados con * en la tabla de ON son estimados.</p>`;
 }
 // ---------- renta fija en pesos: LECAP y BONCAP (tasa fija, pagan todo al vencimiento) ----------
 function letrasAnalisis() { const liq = liquidacion(); return (A.letras || []).filter((l) => !(l.tem < 0.005)).map((l) => letra(l, l.p, liq)).filter((x) => x && x.tem > 0.003 && x.tem < 0.15).sort((a, b) => a.dias - b.dias); }
@@ -420,6 +437,7 @@ function letrasHTML() {
     ${comp}
     <div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabla de LECAP y BONCAP"><table class="mtab rf"><thead><tr><th>Letra</th><th class="n">Vence</th><th class="n">Días</th><th class="n">Precio</th><th class="n">Pago final</th><th class="n">TEM</th><th class="n">TNA</th><th class="n">TEA</th></tr></thead><tbody>
     ${L.map((x) => `<tr><td><b>${esc(x.t)}</b><small class="sub"> ${x.t[0] === "S" ? "LECAP" : "BONCAP"}</small></td><td class="n">${fd(x.venc)}</td><td class="n">${x.dias}</td><td class="n">$ ${nf(x.precio, 2)}</td><td class="n">$ ${nf(x.vf, 2)}</td><td class="n"><b>${pc1(x.tem)}</b></td><td class="n">${pc1(x.tna)}</td><td class="n">${pc1(x.tea)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="rf-para"><b>Calculadora:</b> escribí cuántos pesos pondrías y elegí una letra: te dice cuánto cobrás al vencimiento y cuánto ganás, para comparar con un plazo fijo.</p>
     <div class="rf-calc"><label>Si invertís $ <input inputmode="decimal" id="agLetM" value="${esc(LS.get("ag.letm") || "1.000.000")}" aria-label="Monto en pesos a invertir"></label><label>en <select id="agLetT" aria-label="Letra">${L.map((x) => `<option value="${esc(x.t)}"${x.t === (LS.get("ag.lett") || mej.t) ? " selected" : ""}>${esc(x.t)} (vence ${fd(x.venc)})</option>`).join("")}</select></label><div id="agLetR"></div></div>
     ${cerDlHTML(L)}
     <details class="fold rf-ayuda"><summary><span>¿Qué es cada dato?</span></summary><ul>
@@ -463,7 +481,8 @@ const guardarB = (L) => (window.__bonosGuardar ? window.__bonosGuardar(L) : LS.s
 function guardarMisBonos(L) { guardarB(conMercado(L)); if (window.__pushActivo && window.__pushActivo() && window.__pushResinc) window.__pushResinc(); }
 function misBonosHTML() {
   if (!instrumentos().length) return "";
-  return `<section class="card" id="ag-mis"><div class="card-h"><div><h2>Tus bonos y ON</h2><span class="sub">cargá los nominales que tenés y mirá cuánto valen hoy y cuándo cobrás</span></div></div>
+  return `<section class="card" id="ag-mis"><div class="card-h"><div><h2>Tus bonos y ON</h2><span class="sub">los que ya tenés: se suman a Mi cartera</span></div></div>
+    <p class="rf-para"><b>Para qué sirve:</b> registrar los bonos y ON que <b>ya tenés</b>. Elegí el bono y escribí cuántos <b>nominales</b> tenés (en tu broker figura como "cantidad" o "VN") y, si querés, a cuánto los compraste cada 100 nominales. Te muestra cuánto valen hoy, tu ganancia, el próximo cobro y el calendario de pagos. Si importás el archivo de tu broker, se cargan solos.</p>
     <div id="agMisF" class="rf-filas"></div><div class="row-btns"><button type="button" class="btn ghost sm" id="agMisMas">+ Agregar bono u ON</button></div>
     <div id="agMisR"></div><div id="agMisM"></div>
     <details class="fold" id="agMisPes"><summary><span>Agregar un bono, letra u ON en pesos (DICP, TX28, S29E7…)</span></summary>
@@ -471,19 +490,19 @@ function misBonosHTML() {
       <div class="rf-fila rf-fila3"><input id="agPesT" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código (ej. DICP)" aria-label="Código del bono"><input id="agPesV" inputmode="decimal" placeholder="Nominales" aria-label="Nominales"><input id="agPesP" inputmode="decimal" placeholder="Compra $ c/100 (opcional)" aria-label="Precio de compra cada 100 nominales, opcional"><button type="button" class="btn ghost sm" id="agPesGo">Agregar</button></div>
       <div class="msg" id="agPesMsg" aria-live="polite"></div>
     </details>
-    <p class="note">Se guardan en este dispositivo. Con los avisos activados (Inicio → Avisos) te avisamos el día antes de cada cobro.</p></section>`;
+    <p class="note">Se guardan en tu cuenta (y en este dispositivo). Con los avisos activados (Inicio → Avisos) te avisamos el día antes de cada cobro.</p></section>`;
 }
 function misBonosArmar() {
   const box = $("agMisF"); if (!box) return;
   const I = instrumentos(), L0 = misBonos().filter((b) => !b.g), L = L0.length ? L0 : [{ t: "", vn: "" }];
   const opt = (sel) => `<option value="">Elegí…</option>${["Bonos del Estado", "BOPREAL (Banco Central)", "Obligaciones negociables"].map((g) => `<optgroup label="${g}">${I.filter((x) => x.g === g).map((x) => `<option value="${esc(x.t)}"${x.t === sel ? " selected" : ""}>${esc(x.t)} · ${esc(x.n)}</option>`).join("")}</optgroup>`).join("")}`;
-  box.innerHTML = L.map((b, k) => `<div class="rf-fila rf-fila3"><select data-mt="${k}" aria-label="Bono u ON ${k + 1}">${opt(b.t)}</select><input inputmode="decimal" data-mv="${k}" placeholder="Nominales" value="${b.vn ? esc(b.vn) : ""}" aria-label="Nominales ${k + 1}"><input inputmode="decimal" data-mp="${k}" placeholder="Compra US$ (opcional)" value="${b.pc ? esc(b.pc) : ""}" aria-label="Precio de compra cada 100 nominales ${k + 1}"><button type="button" class="btn ghost sm" data-mq="${k}" aria-label="Quitar ${k + 1}">×</button></div>`).join("");
+  box.innerHTML = L.map((b, k) => `<div class="rf-fila rf-fila3"><select data-mt="${k}" aria-label="Bono u ON ${k + 1}">${opt(b.t)}</select><input inputmode="decimal" data-mv="${k}" placeholder="Nominales (VN)" value="${b.vn ? esc(b.vn) : ""}" aria-label="Nominales ${k + 1}"><input inputmode="decimal" data-mp="${k}" placeholder="Compra US$ (opcional)" value="${b.pc ? esc(b.pc) : ""}" aria-label="Precio de compra cada 100 nominales ${k + 1}"><button type="button" class="btn ghost sm" data-mq="${k}" aria-label="Quitar ${k + 1}">×</button></div>`).join("");
   const num = (v) => parseFloat(String(v || "").replace(/\./g, "").replace(",", "."));
   const leer = () => [...box.querySelectorAll(".rf-fila")].map((f) => ({ t: f.querySelector("select").value, vn: num(f.querySelector("[data-mv]").value), pc: num(f.querySelector("[data-mp]").value) || null }));
   box.querySelectorAll("select,input").forEach((e) => e.addEventListener(e.tagName === "SELECT" ? "change" : "change", () => { guardarMisBonos(leer()); misBonosCalc(); }));
   box.querySelectorAll("input").forEach((e) => e.addEventListener("input", () => { LS.set("cc.bonos." + uidB(), JSON.stringify(conMercado(leer()))); misBonosCalc(); })); // mientras escribís, solo en el dispositivo; al terminar (change) se guarda en la cuenta
   box.querySelectorAll("[data-mq]").forEach((b) => (b.onclick = () => { const f = leer(); f.splice(+b.dataset.mq, 1); guardarMisBonos(f); misBonosArmar(); misBonosCalc(); }));
-  const mas = $("agMisMas"); if (mas) mas.onclick = () => { const k = box.querySelectorAll(".rf-fila").length, f = document.createElement("div"); f.innerHTML = `<div class="rf-fila rf-fila3"><select data-mt="${k}" aria-label="Bono u ON ${k + 1}">${opt("")}</select><input inputmode="decimal" data-mv="${k}" placeholder="Nominales" aria-label="Nominales ${k + 1}"><input inputmode="decimal" data-mp="${k}" placeholder="Compra US$ (opcional)" aria-label="Precio de compra cada 100 nominales ${k + 1}"><button type="button" class="btn ghost sm" data-mq="${k}" aria-label="Quitar ${k + 1}">×</button></div>`; const fila = f.firstElementChild; box.appendChild(fila);
+  const mas = $("agMisMas"); if (mas) mas.onclick = () => { const k = box.querySelectorAll(".rf-fila").length, f = document.createElement("div"); f.innerHTML = `<div class="rf-fila rf-fila3"><select data-mt="${k}" aria-label="Bono u ON ${k + 1}">${opt("")}</select><input inputmode="decimal" data-mv="${k}" placeholder="Nominales (VN)" aria-label="Nominales ${k + 1}"><input inputmode="decimal" data-mp="${k}" placeholder="Compra US$ (opcional)" aria-label="Precio de compra cada 100 nominales ${k + 1}"><button type="button" class="btn ghost sm" data-mq="${k}" aria-label="Quitar ${k + 1}">×</button></div>`; const fila = f.firstElementChild; box.appendChild(fila);
     fila.querySelectorAll("select,input").forEach((e) => e.addEventListener("change", () => { guardarMisBonos(leer()); misBonosCalc(); }));
     fila.querySelector("[data-mq]").onclick = () => { fila.remove(); guardarMisBonos(leer()); misBonosCalc(); }; };
 }
@@ -579,7 +598,7 @@ async function detalle(sim, esBono) {
   if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "agDet"; dlg.className = "gcfg ag-det"; document.body.appendChild(dlg); dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); }
   const a = esBono && x.p > 0 ? analizar(x.t, x.p) : null;
   dlg.innerHTML = `<div class="gcfg-in"><div class="gcfg-h"><h2>${esc(sim)} <small class="sub">${esc(x.n)}${a ? " · ley " + esc(a.ley) : ""}</small></h2><button type="button" class="btn ghost sm" data-cerrar aria-label="Cerrar">×</button></div>
-    <p class="ag-det-p"><b>${esBono ? "US$ " + nf(x.p) : pesos(x.p)}</b> <span class="${cls(x.ch)}">${pc(x.ch)} hoy</span></p>${x.emisor ? `<p class="sub">${esc(x.emisor)} · vence el ${fd(x.venc)} · interés: ${esc(x.interes_txt || "—")} · amortización: ${esc(x.amort_txt || "—")}${x.frec_est ? " · <b>meses de pago estimados</b> (la ficha no los informa)" : ""}</p>` : ""}${a ? fichaPro(x, a) : x.emisor ? `<p class="note">No se pudo armar el cronograma de esta ON con la ficha de BYMA (${esc(x.motivo || "")}), así que no se calcula la TIR.</p>` : ""}
+    <p class="ag-det-p"><b>${esBono ? "US$ " + nf(x.p) : pesos(x.p)}</b> <span class="${cls(x.ch)}">${pc(x.ch)} hoy</span></p>${x.emisor ? `<p class="sub">${esc(x.emisor)} · vence el ${fd(x.venc)} · interés: ${esc(x.interes_txt || "—")} · amortización: ${esc(x.amort_txt || "—")}${x.frec_est ? " · <b>meses de pago estimados</b> (la ficha no los informa)" : ""}${x.amort_est ? " · <b>fechas de las cuotas de capital estimadas</b> (la ficha dice cuántas cuotas, no cuándo: se suponen anuales hasta el vencimiento)" : ""}</p>` : ""}${a ? fichaPro(x, a) : x.emisor ? `<p class="note">No se pudo armar el cronograma de esta ON con la ficha de BYMA (${esc(x.motivo || "")}), así que no se calcula la TIR.</p>` : ""}
     <div id="agDetG"><p class="sub">Cargando…</p></div>
     ${!esBono ? `<div class="row-btns"><button type="button" class="btn ghost" data-fund="${esc(x.t)}.BA">Fundamentales y lectura rápida</button>${x.adr ? `<button type="button" class="btn primary" data-graf="${esc(x.adr)}">Ver ${esc(x.adr)} en dólares (Wall Street)</button>` : ""}</div>` : ""}</div>`;
   dlg.querySelector("[data-cerrar]").onclick = () => dlg.close();

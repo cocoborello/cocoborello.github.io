@@ -33,3 +33,31 @@ test("al tocar un bono se abre la ficha completa con sus 5 solapas", async ({ pa
   await expect(dlg.locator('[data-bfp="emi"]')).toContainText("República Argentina");
   expect(errores).toEqual([]);
 });
+
+test("las ON con cuotas sin fecha en la ficha (YM34D de YPF) tienen TIR, duration y fecha de pago", async ({ page }) => {
+  await abrir(page, { ls: { "ag.sub": "on" } });
+  await solapa(page, "arg");
+  const q = page.locator("#agOnQ"); await q.fill("YM34D");
+  const fila = page.locator("tr", { has: page.locator('[data-on="YM34D"]') });
+  await expect(fila).toBeVisible();
+  const celdas = await fila.locator("td").allTextContents();
+  expect(celdas[2]).toMatch(/\d+,\d%/); // TIR
+  expect(celdas.join(" ")).toMatch(/\*/); // marcada como estimada
+  expect(celdas.filter((c) => c.trim() === "—").length).toBe(0);
+});
+
+test("Mi renta: el simulador explica para qué sirve, separa interés y capital, y pasa lo simulado a Tus bonos", async ({ page }) => {
+  const errores = await abrir(page, { ls: { "ag.sub": "mia", "ag.renta2": JSON.stringify([["AL30D", "1000"]]) } });
+  await solapa(page, "arg");
+  const sim = page.locator("#ag-renta");
+  await expect(sim).toContainText("Para qué sirve");
+  await expect(sim).toContainText("Cobrás por mes en promedio");
+  await expect(sim).toContainText("Solo intereses");
+  await expect(sim).toContainText("Recuperás lo invertido");
+  await page.click("#agRentaYa");
+  await expect(page.locator("#agRentaYaMsg")).toContainText("AL30D");
+  const b = await page.evaluate(() => JSON.parse(localStorage.getItem("cc.bonos.anon") || "[]"));
+  expect(b.find((x) => x.t === "AL30D").vn).toBeGreaterThan(1000); // US$ 1.000 a menos de US$ 100 cada 100 VN
+  await expect(page.locator("#ag-mis")).toContainText("ya tenés");
+  expect(errores).toEqual([]);
+});
