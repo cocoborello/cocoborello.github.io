@@ -1500,3 +1500,10 @@ html { scroll-padding-top: calc(var(--hdr, 112px) + 8px); }
 .sig-sec { white-space: nowrap; max-width: calc(100vw - 120px); }
 .sig-sec .sig-n { overflow: hidden; text-overflow: ellipsis; }
 body.sig-on .inst-fab { display: none; } /* mientras se ve el aviso, el botón de instalar no lo tapa */
+/* "Tocá para entrar" al final de la animación y la pisada fuerte al tocar (con vibración) */
+.sp-toca { position: relative; margin-top: 16px; font: 600 14px var(--f); color: #7cc4f5; opacity: 0; animation: spUp .4s 2.3s ease-out forwards, spTitila 1.6s 2.8s ease-in-out infinite; }
+@keyframes spTitila { 50% { opacity: .45; } }
+.splash.sp-pisa .sp-logo { animation: spStomp .28s ease-out, spStomp .28s .15s ease-out !important; }
+.splash.sp-pisa { animation: spShake .35s ease-out !important; }
+.splash.sp-pisa .sp-ring.r1 { animation: spRing .5s ease-out !important; }
+@media (prefers-reduced-motion: reduce) { .sp-toca { animation: spUp .4s 1s ease-out forwards; } }
