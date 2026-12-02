@@ -321,7 +321,7 @@ async function run() {
   const style = numStyle(data, [mp.cant, mp.precio, mp.importe], ROWS.delim);
 
   // 1) interpretar filas
-  const ops = [], divRows = [], bops = [], skip = { otros: 0, sinPrecio: new Map(), pend: new Set(), rentaPesos: new Set(), fecha: 0, datos: 0 };
+  const ops = [], divRows = [], bops = [], transfC = [], skip = { otros: 0, sinPrecio: new Map(), pend: new Set(), rentaPesos: new Set(), fecha: 0, datos: 0 };
   for (const r of data) {
     const tipoTxt = norm(mp.tipo != null ? r[mp.tipo] : r.join(" "));
     const filaTxt = norm(r.join(" "));
@@ -345,11 +345,12 @@ async function run() {
     // transferencia de títulos a otro broker (egreso) o desde otro broker (ingreso): cuenta como venta o compra al
     // precio de mercado de ese día (el archivo no trae precio). Sin esto, lo transferido quedaba abierto para siempre.
     let transf = false;
-    if (!side && /transfer|egreso|ingreso|retiro de t|recepci/.test(tipoTxt) && !/fondos|dinero|efectivo|pesos|dolares|cuenta bancaria|cbu|ratio|split|canje|cambio|conversi/.test(tipoTxt) && mp.cant != null && r[mp.ticker]) {
+    const esTit = /transfer|egreso|ingreso|retiro de t|recepci|entrega de t|custodia|deposito de t|alta de t|baja de t/.test(tipoTxt) && !/fondos|dinero|efectivo|pesos|dolares|cuenta bancaria|cbu|ratio|split|canje|cambio|conversi/.test(tipoTxt);
+    if (!side && esTit && mp.cant != null && r[mp.ticker]) {
       const qn = toNum(r[mp.cant], style);
       if (qn && isFinite(qn)) { side = qn < 0 || /egreso|retiro|salida|envio|a otro/.test(tipoTxt) ? "V" : "C"; transf = true; }
     }
-    if (!side && mp.cant != null && !/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador|ratio|split|canje|retencion|impuesto|comision/.test(tipoTxt)) {
+    if (!side && mp.cant != null && !esTit && !/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador|ratio|split|canje|retencion|impuesto|comision|ingreso|egreso|recepci|entrega|custodia|liquidaci/.test(tipoTxt)) {
       const qn = toNum(r[mp.cant], style); // "Operación de mercado" con cantidad 40 o −20: el signo dice si es compra o venta
       if (qn && isFinite(qn)) side = qn < 0 ? "V" : "C";
     }
@@ -377,7 +378,10 @@ async function run() {
     const q = Math.abs(toNum(r[mp.cant], style));
     let price = mp.precio != null ? Math.abs(toNum(r[mp.precio], style)) : NaN;
     if (!(price > 0) && mp.importe != null && q > 0) price = Math.abs(toNum(r[mp.importe], style)) / q;
-    if (transf && q > 0 && !(price > 0)) { const u0 = at(tk.t, f); if (u0) { ops.push({ side, t: tk.t, raw: tk.raw, f, q, price: u0, cur: "USC", ratio: tk.ratio, imp: null, transf: true }); continue; } }
+    if (transf) { // se decide después de leer todo el archivo (puede ser el reflejo de un boleto)
+      if (q > 0) { const u0 = at(tk.t, f); if (u0) { transfC.push({ side, t: tk.t, raw: tk.raw, f, q, price: u0, cur: "USC", ratio: tk.ratio, imp: null, transf: true }); continue; } }
+      skip.otros++; continue;
+    }
     if (!(q > 0) || !(price > 0)) { skip.datos++; continue; }
     const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
     let cur = curSel !== "auto" ? curSel
@@ -387,6 +391,18 @@ async function run() {
       : tk.usd === "C" ? "USC" : tk.usd ? "USD" : null;
     const imp = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN; // con comisiones e impuestos
     ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 ? imp : null });
+  }
+  // movimientos de títulos (ingreso / egreso / transferencia): muchos brokers anotan, además del boleto, la entrada o
+  // salida de los títulos de esa misma compra o venta. Ese reflejo NO es otra operación: si hay un boleto del mismo
+  // activo, del mismo lado y por la misma cantidad en esos días, se ignora. Si no lo hay, es una transferencia real.
+  const dias = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
+  let reflejos = 0;
+  for (const x of transfC) {
+    const igual = (q) => Math.abs(q - x.q) <= Math.max(1e-6, x.q * 0.001);
+    const cerca = ops.filter((o) => !o.transf && o.t === x.t && o.side === x.side && dias(o.f, x.f) <= 7);
+    const porDia = {}; cerca.forEach((o) => { porDia[o.f] = (porDia[o.f] || 0) + o.q; }); // boletos partidos del mismo día
+    if (cerca.some((o) => igual(o.q)) || Object.values(porDia).some(igual)) { reflejos++; skip.otros++; continue; }
+    ops.push(x);
   }
   BONOSIMP = [];
   // bonos que ya no cotizan (TX26 venció): se avisa la fecha en vez de "no lo sigue"
@@ -581,8 +597,10 @@ function combinar(actual, nuevas) {
   // El archivo manda en su período: para cada activo que trae, lo que se había IMPORTADO antes con fecha dentro del
   // período del archivo se reemplaza por lo del archivo. Así una importación vieja (con otra fecha, la de liquidación,
   // u otro ratio) no deja compras duplicadas que después ninguna venta cierra. Lo cargado a mano se conserva siempre.
-  const desde = nuevas.length ? nuevas.reduce((m, o) => (o.f < m ? o.f : m), nuevas[0].f) : null, enArchivo = new Set(nuevas.map((o) => o.t));
-  const pisa = (e, f) => desde && enArchivo.has(e.t) && /-imp-/.test(String(e.id || "")) && f >= desde;
+  const desde = nuevas.length ? nuevas.reduce((m, o) => (o.f < m ? o.f : m), nuevas[0].f) : null, hasta = nuevas.length ? nuevas.reduce((m, o) => (o.f > m ? o.f : m), nuevas[0].f) : null;
+  const enArchivo = new Set(nuevas.map((o) => o.t));
+  // solo DENTRO del período del archivo (desde su primera hasta su última operación): un archivo viejo no toca lo posterior
+  const pisa = (e, f) => desde && enArchivo.has(e.t) && /-imp-/.test(String(e.id || "")) && f >= desde && f <= hasta;
   combinar.reemplazadas = 0;
   actual.forEach((e) => {
     if (pisa(e, e.f)) { combinar.reemplazadas++; return; }

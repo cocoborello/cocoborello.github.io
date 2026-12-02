@@ -36,7 +36,7 @@ function generar(seed) {
     fecha: uno(["d/m/a", "a-m-d", "d/m/aa", "d-m-a", "d/m/a h"]),
     bom: si(0.3), comillas: si(0.5), total: si(0.3), vacias: si(0.3),
     conImporte: si(0.6), conMoneda: si(0.7), estado: si(0.25),
-    sinPrecio: si(0.15), signo: si(0.15),
+    sinPrecio: si(0.15), signo: si(0.15), reflejos: si(0.35),
   };
   if (fmt.sinPrecio) fmt.conImporte = true;
   if (fmt.sep === "," && (fmt.num === "es" || fmt.num === "plano-coma" || fmt.num === "en")) fmt.comillas = true;
@@ -53,6 +53,7 @@ function generar(seed) {
       const q = venta ? Math.max(1, Math.floor(tengo * (0.3 + R() * 0.7))) : r * (1 + Math.floor(R() * 6)) + (si(0.3) ? Math.floor(R() * r) : 0);
       const enMep = si(0.35), px = enMep ? (us * CCL[d]) / r / MEP[d] : (us * CCL[d]) / r;
       filas.push({ d, tipo: venta ? "V" : "C", t, tkTxt: enMep && !fmt.conMoneda ? t + "D" : t, q, px, mon: enMep ? "USD" : "ARS", imp: q * px * (venta ? 1 / comision : comision) });
+      if (fmt.reflejos) filas.push({ d: uno(fechas.filter((x) => x >= d).slice(0, 4)) || d, tipo: "X", txt: venta ? "Egreso de títulos" : "Ingreso de títulos", t: null, tkTxt: enMep && !fmt.conMoneda ? t + "D" : t, q: venta ? -q : q, px: 0, mon: "ARS", imp: 0 });
       tengo += venta ? -q : q;
       const m = (modelo[t] = modelo[t] || { abierta: 0, vendida: 0, compras: [] });
       if (venta) m.vendida += q / r; else m.compras.push({ d, us });

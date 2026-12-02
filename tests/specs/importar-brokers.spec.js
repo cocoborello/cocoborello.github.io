@@ -371,3 +371,25 @@ test.describe("Activos que ya vendiste no quedan abiertos", () => {
     expect(errs()).toEqual([]);
   });
 });
+
+test.describe("La cartera no se duplica ni se triplica", () => {
+  test("los ingresos y egresos de títulos que acompañan a cada boleto no cuentan como otra compra o venta", async ({ page }) => {
+    let errs = await preparar(page);
+    await importar(page, B("balanz-movimientos.csv"));
+    const solo = await resumen(page);
+    errs = await preparar(page);
+    await importar(page, B("balanz-movimientos-con-titulos.csv"));
+    expect(await resumen(page)).toEqual(solo);
+    expect(errs()).toEqual([]);
+  });
+
+  test("volver a subir un archivo viejo no borra las ventas posteriores", async ({ page }) => {
+    await preparar(page);
+    await importar(page, B("parcial-junto.csv"));
+    const junto = await resumen(page);
+    await importar(page, B("parcial-a.csv")); // solo hasta abril: no tiene que tocar las ventas de junio y septiembre
+    expect(await resumen(page)).toEqual(junto);
+    await importar(page, B("parcial-b.csv"));
+    expect(await resumen(page)).toEqual(junto);
+  });
+});
