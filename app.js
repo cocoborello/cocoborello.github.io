@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021115";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021125";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1480,3 +1480,7 @@ const h = (location.hash || "").slice(1), saved = LS.get("cc.ini1") ? LS.get("co
 show(TABS.includes(h) ? h : TABS.includes(saved) ? saved : "inicio");
 { const sm = window.__setMia; window.__setMia = (d) => { sm(d); reIni(); }; }
 load();
+
+// botones que antes tenían el código adentro del HTML (la política de seguridad no permite código suelto)
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-cerrar-dlg]"); if (b) { const d = b.closest("dialog"); if (d) d.close(); } });
+{ const b = $("prefHelp"); if (b) b.addEventListener("click", () => { $("prefPop").hidden = true; $("helpOpen").click(); }); }

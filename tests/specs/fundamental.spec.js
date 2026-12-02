@@ -1,5 +1,7 @@
 // Fundamentales: decisión (comprar / esperar / evitar), valor razonable, puntaje por pilares y comparación con el sector.
 const { test, expect } = require("@playwright/test");
+// la herramienta de accesibilidad (axe) se inyecta en la página: acá se omite la política de seguridad (la prueba seguridad.spec.js sí la aplica)
+test.use({ bypassCSP: true });
 const fs = require("fs");
 const { abrir, solapa } = require("./ayuda");
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");

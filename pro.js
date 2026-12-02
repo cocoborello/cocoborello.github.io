@@ -1,7 +1,7 @@
 // Funciones profesionales del tablero: mapa de calor, calendario de resultados y dividendos,
 // objetivo y rebalanceo, alertas de precio propias, riesgo por activo, valuación al 31/12 y reporte en PDF.
 // Todo se calcula en el navegador; el objetivo y las alertas se guardan en este dispositivo.
-import { mapaCalor } from "./mapacalor.js?v=202612021115";
+import { mapaCalor } from "./mapacalor.js?v=202612021125";
 
 const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } } };
 const nf = (x, d = 1) => nfAR(Number(x), d, d);
@@ -314,7 +314,7 @@ function reporte(A, o, X) {
   .leg span{margin-right:14px;color:#5d6b84}.leg i{display:inline-block;width:12px;height:3px;margin-right:5px;vertical-align:middle}.foot{margin-top:24px;color:#5d6b84;font-size:11px;border-top:1px solid #e2e8f1;padding-top:10px}
   .bar{position:sticky;top:0;background:#0b1324;color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between}.bar button{background:#2ee59d;border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:14px}
   @media print{.bar{display:none}.pg{padding:0}@page{margin:14mm}}@media(max-width:560px){.ks{grid-template-columns:repeat(2,1fr)}}</style></head><body>
-  <div class="bar"><span>Para guardarlo, elegí "Guardar como PDF" al imprimir.</span><button onclick="print()">Imprimir / Guardar PDF</button></div>
+  <div class="bar"><span>Para guardarlo, elegí "Guardar como PDF" al imprimir.</span><button type="button" id="impr">Imprimir / Guardar PDF</button></div>
   <div class="pg"><header><img src="${location.origin + location.pathname.replace(/[^/]*$/, "")}logo-256.png" alt=""><div><h1>${X.esc(o.label === "Cartera" ? "Cartera Coco" : o.label)} · Reporte</h1><p>Coco Borello · al ${X.fd(hoyF)} · ${X.divon ? "con dividendos" : "solo precio"}</p></div></header>
   ${o.money && A.pond && val ? `<h2>Saldo</h2><div class="ks">${kpi("Valor de mercado", X.usd(val))}${kpi("Capital aportado", X.usd(cost))}${kpi("Ganancia no realizada", X.usdS(val - cost), cost ? X.pc((val - cost) / cost) : "", c(val - cost))}${kpi("Posiciones", String(X.G.length))}</div>` : ""}
   <h2>Rendimiento contra el S&amp;P 500</h2><div class="ks">${kpi("Desde el inicio", X.pc(M.total), "S&P " + X.pc(M.totalB), c(M.total))}${kpi("En el año", X.pc(ya), "S&P " + X.pc(yb), c(ya))}${kpi("En el mes", X.pc(ma), "S&P " + X.pc(mb), c(ma))}${kpi("Anualizado", M.cagr != null ? X.pc(M.cagr) : "—", M.cagrB != null ? "S&P " + X.pc(M.cagrB) : "", c(M.cagr))}</div>
@@ -324,5 +324,6 @@ function reporte(A, o, X) {
   ${X.G.map((g) => `<tr><td><b>${X.esc(g.t)}</b> <span style="color:#5d6b84">${X.esc(g.n || "")}</span></td><td class="n">${X.pcu(g.w)}</td><td class="n">${X.p2(g.avg)}</td><td class="n">${g.v != null ? X.p2(g.v) : "—"}</td><td class="n ${c(g.r)}">${X.pc(g.r)}</td><td class="n">${X.pc(g.rs)}</td></tr>`).join("")}</tbody></table>
   <div class="foot">Rendimiento ponderado en el tiempo (TWR) con precios de cierre en EE. UU. (Yahoo Finance). Rendimientos pasados no garantizan resultados futuros. Este reporte es informativo y no constituye una recomendación de inversión. Generado con la app de Coco Borello · ${location.host}${location.pathname}</div></div></body></html>`;
   w.document.open(); w.document.write(html); w.document.close();
+  const bi = w.document.getElementById("impr"); if (bi) bi.addEventListener("click", () => w.print()); // sin código suelto en el HTML (política de seguridad)
   if (window.__track) window.__track("reporte-pdf");
 }

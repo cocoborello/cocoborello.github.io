@@ -1,6 +1,8 @@
 // Asistente (sin IA): opinión de compra o venta, oportunidades, chequeo de la cartera, mercado y dólar en vivo, glosario.
 const fs = require("fs");
 const { test, expect } = require("@playwright/test");
+// la herramienta de accesibilidad (axe) se inyecta en la página: acá se omite la política de seguridad (la prueba seguridad.spec.js sí la aplica)
+test.use({ bypassCSP: true });
 const { abrir, sesion } = require("./ayuda");
 const AXE = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 
