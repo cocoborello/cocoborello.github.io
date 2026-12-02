@@ -44,8 +44,8 @@
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 </style>
-<link rel="stylesheet" href="estilos.css?v=202612021907">
-<script src="prefs.js?v=202612021907"></script>
+<link rel="stylesheet" href="estilos.css?v=202612021919">
+<script src="prefs.js?v=202612021919"></script>
 </head>
 <body>
 <!-- Animación de apertura: una vez por sesión, ~1,3 s; se saltea con "reducir movimiento" o al tocar -->
@@ -308,6 +308,14 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
           <div id="impPrev" class="tbl-wrap"></div>
           <div class="row-btns"><button class="btn primary" id="impAdd" type="button" disabled>Agregar a mi cartera</button><button class="btn ghost" id="impRep" type="button" disabled>Reemplazar mi cartera</button><button class="btn link" id="impCancel" type="button">Cancelar</button></div>
           <div class="msg" id="impDone" aria-live="polite"></div>
+          <details class="fold imp-mal" id="impMal"><summary><span>¿Este archivo no se leyó bien? Avisanos</span></summary>
+            <p class="sub">Nos mandás solo la <b>forma</b> del archivo para poder arreglarlo: los nombres de las columnas, cómo vienen las fechas y los números, los tickers y lo que entendió la app. <b>Todas las cantidades, precios e importes se cambian por 9</b>, y no se mandan los renglones de arriba (donde suele estar tu nombre y tu número de cuenta). Mirá abajo exactamente qué se envía.</p>
+            <label class="fl">¿Qué esperabas ver? (opcional)<textarea id="impMalTxt" maxlength="1500" placeholder="Ej.: me muestra VIST con el triple de lo que vale, o no aparece una venta."></textarea></label>
+            <label class="fl">Tu email para responderte (opcional)<input id="impMalMail" type="email" autocomplete="email" placeholder="tu@email.com"></label>
+            <details class="fold"><summary><span>Ver exactamente lo que se envía</span></summary><pre id="impMalVer" class="imp-mal-pre" tabindex="0"></pre></details>
+            <div class="row-btns"><button class="btn primary sm" id="impMalGo" type="button">Enviar el formato del archivo</button></div>
+            <div class="msg" id="impMalRes" aria-live="polite"></div>
+          </details>
         </div>
         <details class="fold imp-tips"><summary><span>Cómo mantener tu cartera al día sin errores</span></summary>
           <ul class="tips">
@@ -527,12 +535,12 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <!-- importar, asistente, argentina y gráficos los carga app.js cuando hacen falta: la página abre más rápido -->
-<script type="module" src="app.js?v=202612021907"></script>
-<script type="module" src="auth.js?v=202612021907"></script>
+<script type="module" src="app.js?v=202612021919"></script>
+<script type="module" src="auth.js?v=202612021919"></script>
 <!-- importar, asistente, argentina y gráficos se cargan después (app.js): la página abre más rápido -->
-<script type="module" src="soporte.js?v=202612021907"></script>
-<script src="instalar.js?v=202612021907"></script>
-<script type="module" src="inicio.js?v=202612021907"></script>
+<script type="module" src="soporte.js?v=202612021919"></script>
+<script src="instalar.js?v=202612021919"></script>
+<script type="module" src="inicio.js?v=202612021919"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

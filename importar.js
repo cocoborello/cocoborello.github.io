@@ -613,6 +613,60 @@ async function run() {
   show(RESULT, txt + skipText(skip, start));
 }
 
+// ---------- "este archivo no se leyó bien": la FORMA del archivo, sin datos de la persona ----------
+// Se manda: tipo de archivo, separador, nombres de columnas y qué tomó la app de cada una, y hasta 30 renglones con
+// los números cambiados por 9. Las columnas que la app no usa (titular, cuenta, observaciones…) se tapan con "A".
+// No se manda nada de lo que está arriba del encabezado (nombre, comitente, CUIT…).
+const tapar9 = (s) => String(s).replace(/\d/g, "9");
+const VOCAB = new Set("fondos fondo compra venta cpra vta boleto boletos dividendo dividendos div renta rentas amortizacion amortiz deposito depositos extraccion transferencia transf caucion colocadora colocador tomadora tomador suscripcion rescate fci fondo cedear cedears accion acciones bono bonos on letra lecap retencion impuesto impuestos iva comision derechos mercado ingreso egreso titulos titulo de del a en por la el los las y o pesos dolares dolar mep cable ccl us$ u$s $ ars usd operacion operaciones liquidacion concertacion cancelada anulada ejecutada parcial terminada split ratio cambio canje efectivo cuenta corriente pago cobro cupon buy sell dividend fee tax transfer deposit withdrawal".split(" "));
+function huellaArchivo() {
+  if (!ROWS || !DET) return "";
+  const mp = DET.map, rol = {}, S0 = M().series(); for (const k in mp) if (mp[k] != null) rol[mp[k]] = k;
+  const celda = (v, j) => {
+    const s = v == null ? "" : String(v).trim(), r = rol[j];
+    if (r === "ticker") return s.replace(/\d{5,}/g, (x) => tapar9(x)).slice(0, 40); // los tickers se mandan (AL30, METR…)
+    if (r === "moneda") return tapar9(s).slice(0, 20);
+    if (r === "tipo") return s.split(/(\s+|\/|-|,|;|\(|\))/).map((w) => { const n = norm(w).replace(/[^a-z$]/g, "");
+      if (!w.trim() || /^[\s/\-,;()]+$/.test(w)) return w; // separadores
+      if (/^[A-Z][A-Z0-9.]{0,6}$/.test(w) && (S0[w] || S0[w.slice(0, -1)] || ALIAS[w] || /\d/.test(w))) return w; // tickers que la app conoce (AAPL, MELID) o con números (AL30)
+      if (VOCAB.has(n)) return w; // palabras de operaciones
+      return tapar9(w).replace(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, "A"); // cualquier otra cosa (nombres, CBU…) se tapa
+    }).join("").slice(0, 120);
+    if (r) return (typeof v === "number" ? "[n] " : "") + tapar9(s).slice(0, 30);
+    return tapar9(s).replace(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, "A").slice(0, 20);
+  };
+  const datos = ROWS.slice(DET.hi + 1), muestra = datos.length > 30 ? datos.slice(0, 26).concat([["…"]], datos.slice(-3)) : datos;
+  const lineas = [
+    `Archivo: ${ROWS.delim ? "CSV/texto, separador " + JSON.stringify(ROWS.delim) : "Excel"} · ${datos.length} renglones de datos · ${DET.hi} renglones antes del encabezado (no se envían)`,
+    `Fechas leídas como: ${ORDEN_FECHA === "md" ? "mes/día" : "día/mes"}`,
+    `Columnas: ${DET.head.map((h, j) => `[${j + 1}] ${String(h).slice(0, 40)}${rol[j] ? " → " + rol[j] : ""}`).join(" | ")}`,
+    "",
+    ...muestra.map((r) => r.length === 1 && r[0] === "…" ? "…" : r.map(celda).join(" | ")),
+    "",
+    "Lo que entendió la app:",
+    ($("impSum").textContent || "").replace(/\s+/g, " ").trim().replace(/(US\$|U\$S|\$)\s?-?[\d.,]+/g, "$1 9.999").replace(/\b\d{1,3}(\.\d{3})+(,\d+)?\b|\b\d+,\d+\b/g, "9.999").slice(0, 1500),
+  ];
+  return lineas.join("\n");
+}
+function iniciarMal() {
+  const box = $("impMal"); if (!box || box._ok) return; box._ok = true;
+  box.addEventListener("toggle", () => { if (box.open) $("impMalVer").textContent = huellaArchivo(); });
+  $("impMalGo").onclick = async () => {
+    const txt = huellaArchivo(); if (!txt) return;
+    const nota = $("impMalTxt").value.trim(), mail = $("impMalMail").value.trim();
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { $("impMalRes").className = "msg err"; $("impMalRes").textContent = "Revisá tu email."; return; }
+    const b = $("impMalGo"); b.disabled = true; $("impMalRes").className = "msg"; $("impMalRes").textContent = "Enviando…";
+    try {
+      if (!window.__soporteEnviar) throw new Error("sin conexión con soporte");
+      await window.__soporteEnviar({ _subject: "[Coco Borello Capital] Archivo que no se leyó bien", Tipo: "Importador", "Qué esperaba": nota || "(no escribió)", "Email de contacto": mail || "(no dejó email)", ...(mail ? { _replyto: mail } : {}), "Formato del archivo": txt });
+      $("impMalRes").className = "msg ok"; $("impMalRes").textContent = "¡Gracias! Con esto lo vamos a reproducir y arreglar." + (mail ? " Te avisamos a tu email." : "");
+      if (window.__track) window.__track("importar-mal");
+    } catch (err) { b.disabled = false; $("impMalRes").className = "msg err"; $("impMalRes").textContent = "No se pudo enviar (" + String(err.message || err) + "). Probá de nuevo en un rato."; }
+  };
+}
+iniciarMal();
+window.__huellaArchivo = huellaArchivo;
+
 // ratios de CEDEAR que ya usó este usuario (se guardan en el dispositivo al confirmar una importación)
 const RKEY = () => "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");
 // ratio de CEDEAR conocido (tabla o aprendido de tus importaciones), para la calculadora de Gráficos

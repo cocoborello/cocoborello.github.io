@@ -35,6 +35,13 @@ function tech() {
   ].join("\n");
 }
 
+// envío compartido (lo usa también el importador para "este archivo no se leyó bien")
+window.__soporteEnviar = async (body) => {
+  const r = await fetch("https://formsubmit.co/ajax/" + DEST, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ _template: "table", _captcha: "false", ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || String(j.success) !== "true") throw new Error(j.message || "HTTP " + r.status);
+  return true;
+};
 $("helpForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if ($("hHoney").value) return; // bot
