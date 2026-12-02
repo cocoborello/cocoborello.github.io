@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612021945";
-import { puntaje } from "./fundamental.js?v=202612021945";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021945";
+import { mapaCalor } from "./mapacalor.js?v=202612021953";
+import { puntaje } from "./fundamental.js?v=202612021953";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021953";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -746,15 +746,30 @@ window.__misBonosCartera = () => cargar().then(async () => {
   const pos = misBonos().filter((b) => !b.g && I[b.t] && b.vn > 0).map((b) => ({ t: b.t, n: I[b.t].n, g: I[b.t].g, p: I[b.t].p, a: I[b.t].a, vn: b.vn, pc: b.pc || null, monto: (b.vn * I[b.t].p) / 100, costo: b.pc ? (b.vn * b.pc) / 100 : null }));
   const PM = await posMercado();
   if (!pos.length && !PM.length) return null;
-  const valUSD = pos.reduce((s2, x) => s2 + x.monto, 0), cos = pos.length && pos.every((x) => x.costo) ? pos.reduce((s2, x) => s2 + x.costo, 0) : null;
-  const valM = PM.reduce((s2, x) => s2 + (x.usdV || 0), 0), val = valUSD + valM;
+  // todo a dólar CCL (la base del resto de la cartera): los bonos en dólares cotizan al MEP; los en pesos, ÷ CCL
+  const dol = (c) => { const d = (A.dolares || []).find((x) => x.casa === c); return d && d.v > 0 ? d.v : null; };
+  const mep = dol("bolsa"), ccl = dol("contadoconliqui");
+  const aCCL = (x, mon) => (x == null ? null : mon === "ARS" ? (ccl ? x / ccl : null) : mep && ccl ? (x * mep) / ccl : x);
   const c = pos.length ? calendario(pos) : null, tir = pos.length ? tirCartera(pos) : null;
-  const fila = (x) => { const r = x.costo ? x.monto / x.costo - 1 : null;
-    return `<li class="mb-fila"><div class="mb-n"><b translate="no">${esc(x.t)}</b><span>${esc(x.n || x.g)}</span></div><div class="mb-q"><span>${nf(x.vn, 0)} nominales a ${usd(x.p, 2)}</span>${x.pc ? `<span>compra ${usd(x.pc, 2)}</span>` : ""}</div><div class="mb-v"><b>${usd(x.monto)}</b>${r != null ? `<span class="${cls(r)}">${r > 0 ? "+" : ""}${pc1(r)}</span>` : ""}</div></li>`; };
-  const html = `<section class="card" id="miaBonos"><div class="card-h"><div><h2>Tus bonos, letras y ON</h2><span class="sub">precios cada 100 nominales · lo que está en pesos se pasa al dólar MEP de hoy · se guardan en este dispositivo</span></div></div>
-    <div class="rf-tiles"><div><span>Valen hoy</span><b>${usd(val)}</b></div>${cos && !PM.length ? `<div><span>Resultado (sin cupones cobrados)</span><b class="${cls(valUSD - cos)}">${usd(valUSD - cos)}</b></div>` : ""}${c ? `<div><span>Próximo cobro${PM.length ? " (bonos en dólares)" : ""}</span><b>${c.prox ? fd(c.prox.f).slice(0, 5) + " · " + usd(c.prox.v) : "—"}</b></div><div><span>Intereses próximos 12 meses</span><b class="pos">${usd(c.int12)}</b></div><div><span>TIR de los bonos en dólares</span><b>${pc1(tir)}</b></div>` : ""}</div>
-    <ul class="mb-lista">${pos.sort((x, y) => y.monto - x.monto).map(fila).join("")}${PM.sort((x, y) => (y.usdV || 0) - (x.usdV || 0)).map(filaMercado).join("")}</ul>
+  const V = await vivoBonos();
+  const fila = (x, mon) => {
+    const r = x.costo && x.monto ? x.monto / x.costo - 1 : null, gan = x.costo && x.monto ? x.monto - x.costo : null;
+    const cho = V[x.t] && isFinite(V[x.t].ch) ? V[x.t].ch / 100 : null;
+    const prox = x.a && x.a.fut && x.a.fut[0] ? x.a.fut[0].f : null, venc = (x.a && x.a.venc) || (x.info && x.info.venc) || null;
+    const tipo = mon === "ARS" ? (x.info ? x.info.tipo : "En pesos") : x.g === "Obligaciones negociables" ? "Obligación negociable · en dólares" : x.g === "BOPREAL (Banco Central)" ? "BOPREAL · en dólares" : "Bono en dólares";
+    const p = mon === "ARS" ? x.p : x.p, M = (v, d = 0) => enMon(v, mon, d);
+    return `<div class="prow pc bono ${r > 0 ? "gana" : r < 0 ? "pierde" : ""}"><div class="av av-b" aria-hidden="true">${esc(x.t.slice(0, 4))}</div>
+      <div><span class="ptk" translate="no">${esc(x.t)}</span><div class="pnm">${esc(x.n ? x.n + " · " + tipo : tipo)}</div></div>
+      <div class="pc-v"><b class="pc-val">${M(x.monto)}</b>${mon === "ARS" && x.usdV ? `<span class="pc-g sub">≈ ${usd(x.usdV)} MEP</span>` : ""}${r != null ? `<span class="pc-g ${cls(r)}">${gan != null ? (gan >= 0 ? "+" : "−") + M(Math.abs(gan)).replace("−", "") + " · " : ""}${r > 0 ? "+" : ""}${pc1(r)}</span>` : ""}</div>
+      <div class="pc-info"><span class="pc-chip"><b>${nf(x.vn, 0)}</b> nominales</span>${cho != null ? `<span class="pc-chip">Hoy <b class="${cls(cho)}">${cho > 0 ? "+" : ""}${pc1(cho)}</b></span>` : ""}${x.a && x.a.tir != null ? `<span class="pc-chip">TIR <b>${pc1(x.a.tir)}</b></span>` : x.info && x.info.tea ? `<span class="pc-chip">TEA <b>${pc1(x.info.tea)}</b></span>` : ""}${prox ? `<span class="pc-chip">Próximo cobro <b>${fd(prox).slice(0, 5)}</b></span>` : ""}</div>
+      <div class="pc-px"><span>${x.pc ? `Compraste a <b>${M(x.pc, 2)}</b>` : "Sin precio de compra"}</span><span class="pc-fl" aria-hidden="true">→</span><span>Hoy <b>${p ? M(p, 2) : "—"}</b></span></div>
+      <div class="pdet"><span>precios cada 100 nominales${venc ? ` · vence ${fd(venc)}` : ""}</span></div></div>`;
+  };
+  const filas = pos.sort((x, y) => y.monto - x.monto).map((x) => fila(x, "USD")).concat(PM.sort((x, y) => (y.usdV || 0) - (x.usdV || 0)).map((x) => fila(x, x.mon)));
+  const valCCL = pos.reduce((s2, x) => s2 + (aCCL(x.monto, "USD") || 0), 0) + PM.reduce((s2, x) => s2 + (aCCL(x.monto, x.mon) || 0), 0);
+  const html = `<div id="miaBonos" class="plist-grupo"><div class="plist-h"><h3>Bonos, letras y ON</h3><span class="sub">${filas.length} ${filas.length === 1 ? "posición" : "posiciones"}${c && c.prox ? ` · próximo cobro ${fd(c.prox.f).slice(0, 5)} (${usd(c.prox.v)})` : ""}${c ? ` · intereses 12 meses ${usd(c.int12)}` : ""}${tir != null ? ` · TIR en dólares ${pc1(tir)}` : ""}</span></div>
+    ${filas.join("")}
     ${c ? `<details class="fold"><summary><span>Calendario de cobros (bonos en dólares)</span></summary>${c.html}</details>` : ""}
-    <div class="row-btns"><button type="button" class="btn ghost sm" data-ir-bonos>Editar en Argentina → Mi renta</button></div></section>`;
-  return { html, val, cos, n: pos.length + PM.length };
+    <div class="row-btns"><button type="button" class="btn ghost sm" data-ir-bonos>Agregar o editar en Argentina → Mi renta</button></div></div>`;
+  return { html, valCCL, n: filas.length };
 });

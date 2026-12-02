@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021945";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021953";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -528,7 +528,7 @@ function renderDash(root, A, o) {
     const como = PREF.enPesos() ? "en pesos (CEDEAR al dólar CCL), como tu broker" : PREF.brokerActivo() ? "en dólar MEP, como tu broker" : "en dólar CCL (precio en EE. UU.)";
     sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera</div><div class="saldo-v">${usd(val)}</div><div class="saldo-c">${como} · <button type="button" class="tkl" data-cambiar-val>cambiar</button></div></div>
       <div class="saldo-d"><span>Hoy <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small></span><span>Capital aportado <b>${usd(cost)}</b></span></div>`;
-    sal.hidden = false;
+    sal.hidden = false; sal.dataset.v = String(val);
     const cb = sal.querySelector("[data-cambiar-val]"); if (cb) cb.onclick = () => document.getElementById("prefBtn").click();
   } else if (o.money && has && !A.pond) {
     sal.innerHTML = `<div class="saldo-x">Para ver el <b>saldo de tu cartera</b>, cargá la cantidad de acciones en todas tus compras (o importá el archivo de tu broker).</div>`; sal.hidden = false;
@@ -1290,15 +1290,23 @@ function renderComportamiento(A) {
 // Se valúan con los precios de la solapa Argentina; solo se carga ese módulo si hay bonos.
 function renderBonosMia(pl) {
   if (!pl) return;
+  const root = $("dMia"), chip = root && root.querySelector('[data-k="nab"]'), sal = root && root.querySelector('[data-k="saldo"]');
+  const limpiar = () => { const v = pl.querySelector("#miaBonos"); if (v) v.remove(); const sb = sal && sal.querySelector(".saldo-bonos"); if (sb) sb.remove(); };
   let L = []; try { L = JSON.parse(localStorage.getItem("cc.bonos." + ((window.__auth && window.__auth.uid) || "anon")) || "[]"); } catch (e) { L = []; }
-  const viejo = pl.querySelector("#miaBonos");
-  if (!Array.isArray(L) || !L.some((b) => b && b.t && b.vn > 0)) { if (viejo) viejo.remove(); return; }
+  if (!Array.isArray(L) || !L.some((b) => b && b.t && b.vn > 0)) { limpiar(); return; }
   modulo("argentina.js").then(() => window.__misBonosCartera && window.__misBonosCartera()).then((r) => {
-    const v = pl.querySelector("#miaBonos"); if (v) v.remove();
-    if (!r) return;
+    limpiar(); if (!r) return;
+    // los bonos van en la MISMA lista de posiciones abiertas, después de las acciones
+    const vacio = pl.querySelector(".empty"); if (vacio) vacio.remove();
     pl.insertAdjacentHTML("beforeend", r.html);
     const b = pl.querySelector("[data-ir-bonos]");
     if (b) b.onclick = () => { try { localStorage.setItem("ag.sub", "mia"); } catch (e) { /* opcional */ } show("arg"); setTimeout(() => { const c = document.getElementById("ag-mis"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 500); };
+    if (chip) { const nA = pl.querySelectorAll(".prow:not(.bono)").length; chip.textContent = `${nA} ${nA === 1 ? "acción" : "acciones"} · ${r.n} ${r.n === 1 ? "bono" : "bonos"}`; }
+    // el saldo: lo de las acciones + los bonos (todo en la moneda que elegiste)
+    if (sal && !sal.hidden && r.valCCL > 0) {
+      const vA = +sal.dataset.v || 0;
+      sal.insertAdjacentHTML("beforeend", `<div class="saldo-bonos"><span>Bonos, letras y ON <b>${usd(r.valCCL)}</b></span><span>Total con todo <b>${usd(vA + r.valCCL)}</b></span></div>`);
+    }
   }).catch(() => {});
 }
 

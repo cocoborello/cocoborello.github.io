@@ -338,7 +338,7 @@ test.describe("Importar: acciones argentinas y bonos", () => {
     await page.evaluate(() => window.__show("mia"));
     await page.click('#dMia [data-st="pos"]').catch(() => {});
     await expect(page.locator("#miaBonos")).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("#miaBonos .mb-fila")).toHaveCount(5);
+    await expect(page.locator("#miaBonos .prow.bono")).toHaveCount(5);
     await expect(page.locator("#miaBonos")).toContainText("Letra en pesos");
     await expect(page.locator("#miaBonos")).toContainText("$ 71.475"); // 5.000 nominales de TX28 a $ 1.429,50
     expect(errores.concat(consola)).toEqual([]);
@@ -462,5 +462,20 @@ test("en Argentina → Mi renta se puede agregar a mano un bono en pesos (DICP) 
   // un código que no cotiza avisa
   await page.fill("#agPesT", "XXXX9"); await page.fill("#agPesV", "10"); await page.click("#agPesGo");
   await expect(page.locator("#agPesMsg")).toContainText("No encontré");
+  expect(errores).toEqual([]);
+});
+
+test("bonos que vendiste no quedan en tu cartera y los bonos van dentro de Posiciones abiertas con el total", async ({ page }) => {
+  const errores = await abrir(page); await sesion(page);
+  // un bono viejo guardado de una importación anterior: el archivo dice que se vendió entero
+  await page.evaluate(() => localStorage.setItem("cc.bonos.prueba", JSON.stringify([{ t: "GD30D", vn: 500, pc: 50.1, imp: 1 }, { t: "GD35D", vn: 100, imp: 1 }, { t: "AE38D", vn: 200 }])));
+  await importar(page, B("bonos-vendidos.csv"), "reemplazar");
+  const bonos = await page.evaluate(() => JSON.parse(localStorage.getItem("cc.bonos.prueba") || "[]").map((b) => b.t).sort());
+  expect(bonos).toEqual(["AE38D", "AL30D"]); // GD30D vendido; GD35D importado antes y no está en el archivo (Reemplazar); AE38D cargado a mano
+  await page.click('#dMia [data-st="pos"]').catch(() => {});
+  await expect(page.locator("#mAb #miaBonos .prow.bono")).toHaveCount(2, { timeout: 15_000 });
+  await expect(page.locator('#dMia [data-k="nab"]')).toHaveText("1 acción · 2 bonos"); // AAPL del archivo + los 2 bonos
+  await page.click('#dMia [data-st="res"]').catch(() => {});
+  await expect(page.locator(".saldo-bonos")).toContainText("Total con todo");
   expect(errores).toEqual([]);
 });

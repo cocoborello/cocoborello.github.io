@@ -1,0 +1,5 @@
+Fecha;Tipo;Ticker;Cantidad;Precio;Moneda
+10/03/2026;Compra;GD30D;500;50,10;Dólares
+10/04/2026;Venta;GD30D;500;51,20;Dólares
+15/05/2026;Compra;AL30D;300;49,00;Dólares
+05/01/2026;Compra;AAPL;60;20.533,59;Pesos

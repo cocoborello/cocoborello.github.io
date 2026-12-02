@@ -246,7 +246,7 @@ const atSeries = (s, d) => { if (!s || !s.length || s[0][0] > d) return null; le
 
 // ---------- estado del importador ----------
 let RINFO_G = {};
-let ROWS = null, DET = null, RESULT = null, MERGED = null, MEP = null, CCL = null, DIVRES = [], RATIO_OVR = {}, PEND = [], BONOSIMP = [];
+let ROWS = null, DET = null, RESULT = null, MERGED = null, MEP = null, CCL = null, DIVRES = [], RATIO_OVR = {}, PEND = [], BONOSIMP = [], BONOSVENDIDOS = [];
 
 // ---------- acciones de la bolsa porteña y bonos ----------
 // METR, BYMA, TXAR…: no son CEDEARs, son acciones argentinas. La app las sigue como "METR.BA" (en dólares al CCL del día).
@@ -296,13 +296,17 @@ function bonoDe(raw) {
 }
 // parece renta fija aunque la app no la siga (TX26, PR17, DICP, LECAP…): mejor explicarlo que pedir su precio
 const pareceRentaFija = (t, fila) => (BONOS_IDX && BONOS_IDX.pesos.has(t)) || /^(TX|TZX|TV|TY|TO|TC|PR|DICP|DIP0|PARP|CUAP|BPY|BPO|BP[A-D]\d|S\d{2}[A-Z]\d|T\d{2}[A-Z]\d|X\d{2}[A-Z]\d|LEC|BONCAP|BONTE|BONCER|GD|AL|AE)\d*[A-Z0-9]*$/.test(t) && /\d/.test(t) || /\bbono|obligac|letra|lecap|boncap|\bon\b|\bcer\b|bopreal/.test(fila);
-function guardarBonosImp() {
-  if (!BONOSIMP.length) return 0;
+function guardarBonosImp(reemplazar) {
+  if (!BONOSIMP.length && !BONOSVENDIDOS.length && !reemplazar) return 0;
   try {
     const uid = (window.__auth && window.__auth.uid) || "anon", k = "cc.bonos." + uid;
     let L = []; try { L = JSON.parse(localStorage.getItem(k) || "[]"); } catch (e) { L = []; }
     if (!Array.isArray(L)) L = [];
-    // el archivo manda: si el bono ya estaba cargado, se actualizan sus nominales y su precio de compra
+    // el archivo manda: si el bono ya estaba cargado, se actualizan sus nominales y su precio de compra; si el archivo
+    // dice que lo vendiste todo, se borra. Con "Reemplazar", los bonos importados antes que el archivo no trae se borran
+    // (los que cargaste a mano se conservan).
+    const enArch = new Set(BONOSIMP.map((b) => b.t));
+    L = L.filter((x) => !BONOSVENDIDOS.includes(x.t) && !(reemplazar && x.imp && !enArch.has(x.t)));
     BONOSIMP.forEach((b) => { const i = L.findIndex((x) => x.t === b.t); if (i >= 0) L[i] = { ...L[i], ...b }; else L.push(b); });
     localStorage.setItem(k, JSON.stringify(L.filter((b) => b.t && b.vn > 0)));
     if (window.__pushActivo && window.__pushActivo() && window.__pushResinc) window.__pushResinc();
@@ -465,7 +469,7 @@ async function run() {
     const x = bops[i]; if (!x.mov) continue;
     if (bops.some((o) => !o.mov && o.t === x.t && o.side === x.side && Math.abs(o.q - x.q) <= Math.max(1e-6, x.q * 0.001) && dias(o.f, x.f) <= 7)) { bops.splice(i, 1); skip.otros++; }
   }
-  BONOSIMP = [];
+  BONOSIMP = []; BONOSVENDIDOS = [];
   // bonos que ya no cotizan (TX26 venció): se avisa la fecha en vez de "no lo sigue"
   skip.vencidos = {};
   if (skip.rentaPesos.size) await Promise.all([...skip.rentaPesos].slice(0, 15).map(async (t) => { const d = await ultimoDia(t); if (d && d < hoy) { skip.vencidos[t] = d; skip.rentaPesos.delete(t); } }));
@@ -482,7 +486,8 @@ async function run() {
       if (px) { const x1 = Math.abs(Math.log(px / hoyP)), x100 = Math.abs(Math.log((px * 100) / hoyP)); if (x100 < x1) px *= 100; }
       a.vn += b.q; a.costo += px ? (b.q * px) / 100 : NaN;
     });
-    BONOSIMP = Object.entries(acc).filter(([, a]) => a.vn > 0.5).map(([t, a]) => ({ t, vn: Math.round(a.vn), pc: isFinite(a.costo) && a.costo > 0 ? round((a.costo / a.vn) * 100, 2) : null, ...(a.gen ? { g: 1, mon: a.gen.mon } : {}) }));
+    BONOSIMP = Object.entries(acc).filter(([, a]) => a.vn > 0.5).map(([t, a]) => ({ t, vn: Math.round(a.vn), pc: isFinite(a.costo) && a.costo > 0 ? round((a.costo / a.vn) * 100, 2) : null, imp: 1, ...(a.gen ? { g: 1, mon: a.gen.mon } : {}) }));
+    BONOSVENDIDOS = Object.entries(acc).filter(([, a]) => a.vn <= 0.5).map(([t]) => t); // el archivo dice que ya no los tenés
   }
   const bonosTxt = BONOSIMP.length ? ` <br>También encontré <b>${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono, letra u ON" : "bonos, letras y ON"}</b> (${BONOSIMP.map((b) => `${esc(b.t)}: ${b.vn.toLocaleString("es-AR")} nominales${b.mon === "ARS" ? " en pesos" : ""}`).join(", ")}). Al guardar se suman a <b>Tus bonos y ON</b>, en la solapa Argentina → Mi renta, donde ves cuánto valen hoy y cuándo cobrás.` : "";
   if (!ops.length && !divRows.length) {
@@ -810,7 +815,7 @@ async function guardar(entries, divs, reemplazar) {
   const btns = [$("impAdd"), $("impRep")]; btns.forEach((x) => (x.disabled = true));
   $("impDone").className = "msg"; $("impDone").textContent = "Guardando en tu cuenta…";
   guardarRatios();
-  const nd = M().applyDiv(divs, reemplazar), nb = guardarBonosImp();
+  const nd = M().applyDiv(divs, reemplazar), nb = guardarBonosImp(reemplazar);
   const r = await Promise.resolve(M().apply(entries, true));
   if (PEND.length) M().pedir(PEND);
   const g = M().resumenGuardado ? M().resumenGuardado() : null;

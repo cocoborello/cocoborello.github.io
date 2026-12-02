@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612021945";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612021953";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -18,6 +18,26 @@ const ready = FB_CONFIG && FB_CONFIG.apiKey && !/PEGAR/.test(FB_CONFIG.apiKey);
 // Modo demo (?demo en el link): una cartera de ejemplo inventada, para mostrar la app en un stream o un video
 // sin entrar a ninguna cuenta. No se conecta a Firebase ni guarda nada en la nube.
 const DEMO = new URLSearchParams(location.search).has("demo");
+
+// ---------- candado al abrir la app (huella, cara o el bloqueo del celular) ----------
+// Una sola vez por apertura y antes de mostrar nada: no depende de que cargue Firebase. Usa el desbloqueo del propio
+// teléfono (WebAuthn): si no tiene huella, el sistema pide el PIN, el patrón o la contraseña del celular.
+const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const claveBio = () => { try { return Object.keys(localStorage).find((k) => k.startsWith("cc.bio.")) || null; } catch (e) { return null; } };
+function candado() {
+  const k = claveBio(), uid = k && k.slice(7), lock = $("lock"); if (!lock) return;
+  if (!k || DEMO || sessionStorageSafe.get("cc.unlocked") === uid) { lock.hidden = true; document.body.style.overflow = ""; return; }
+  lock.hidden = false; document.body.style.overflow = "hidden";
+  $("lockGo").onclick = async () => {
+    try {
+      await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: "public-key", id: b64u(localSafe.get(k)) }], userVerification: "required", timeout: 60000 } });
+      sessionStorageSafe.set("cc.unlocked", uid); lock.hidden = true; document.body.style.overflow = "";
+    } catch (e) { $("lockTxt").textContent = "No se pudo desbloquear. Probá de nuevo (huella, cara o el bloqueo de tu celular) o entrá con tu contraseña."; }
+  };
+  $("lockOut").onclick = () => { localSafe.del(k); sessionStorageSafe.del("cc.unlocked"); lock.hidden = true; document.body.style.overflow = ""; if (window.__salir) window.__salir(); };
+}
+candado();
+window.__candado = candado;
 if (DEMO) demo();
 else if (!ready) {
   $("authOff").hidden = false;
@@ -195,15 +215,15 @@ async function start() {
     const b = $("bioBtn");
     if (!bioOK || !current || !keep()) { b.hidden = true; return; }
     b.hidden = false;
-    b.textContent = localSafe.get(bioKey()) ? "Quitar desbloqueo con huella" : "Activar desbloqueo con huella";
+    b.textContent = localSafe.get(bioKey()) ? "Quitar el desbloqueo al abrir la app" : "Pedir huella o desbloqueo del celular al abrir la app";
   }
   $("keep").addEventListener("change", bioUI);
   $("bioBtn").onclick = async () => {
-    if (localSafe.get(bioKey())) { localSafe.del(bioKey()); $("bioMsg").textContent = "Listo, ya no se pide la huella."; bioUI(); return; }
+    if (localSafe.get(bioKey())) { localSafe.del(bioKey()); $("bioMsg").textContent = "Listo, la app ya no pide desbloqueo al abrirse."; bioUI(); return; }
     try {
       const cred = await navigator.credentials.create({ publicKey: {
         challenge: rnd(),
-        rp: { name: "Cartera Coco" },
+        rp: { name: "Coco Borello Capital" },
         user: { id: new TextEncoder().encode(current.uid).slice(0, 64), name: current.email || current.uid, displayName: current.displayName || current.email || "Usuario" },
         pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
@@ -211,28 +231,16 @@ async function start() {
       } });
       localSafe.set(bioKey(), b64(cred.rawId));
       sessionStorageSafe.set("cc.unlocked", current.uid);
-      $("bioMsg").textContent = "Listo: la próxima vez que abras Mi cartera te pide la huella o la cara.";
+      // un solo candado por celular: si había otra cuenta con candado en este dispositivo, se reemplaza
+      try { Object.keys(localStorage).filter((k) => k.startsWith("cc.bio.") && k !== bioKey()).forEach((k) => localStorage.removeItem(k)); } catch (er) { /* nada */ }
+      $("bioMsg").textContent = "Listo: cada vez que abras la app te va a pedir la huella, la cara o el desbloqueo de tu celular.";
     } catch (e) { $("bioMsg").textContent = "No se activó la huella" + (e && e.name === "NotAllowedError" ? " (cancelado)." : ": " + (e && e.message || e)); }
     bioUI();
   };
 
-  function hideLock() { $("lock").hidden = true; document.body.style.overflow = ""; }
-  function maybeLock() {
-    const id = current && localSafe.get(bioKey());
-    const onMia = !$("p-mia").hidden;
-    if (id && onMia && sessionStorageSafe.get("cc.unlocked") !== current.uid) { $("lock").hidden = false; document.body.style.overflow = "hidden"; }
-    else hideLock();
-  }
-  new MutationObserver(maybeLock).observe($("p-mia"), { attributes: true, attributeFilter: ["hidden"] });
-  $("lockGo").onclick = async () => {
-    const id = localSafe.get(bioKey());
-    try {
-      await navigator.credentials.get({ publicKey: { challenge: rnd(), allowCredentials: [{ type: "public-key", id: unb64(id) }], userVerification: "required", timeout: 60000 } });
-      sessionStorageSafe.set("cc.unlocked", current.uid);
-      hideLock();
-    } catch (e) { $("lockTxt").textContent = "No se pudo desbloquear. Probá de nuevo o entrá con tu contraseña."; }
-  };
-  $("lockOut").onclick = () => { localSafe.del(bioKey()); sessionStorageSafe.del("cc.unlocked"); hideLock(); salir(); };
+  // el candado es uno solo, al abrir la app (ver candado() arriba); acá solo se revisa si cambió la cuenta
+  function maybeLock() { candado(); }
+  window.__salir = () => salir();
 }
 
 
