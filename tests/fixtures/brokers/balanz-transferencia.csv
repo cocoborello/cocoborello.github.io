@@ -1,0 +1,19 @@
+﻿Movimientos de cuenta comitente
+Comitente: 999999 - TITULAR DE PRUEBA
+Período: 01/01/2026 al 30/11/2026
+
+Concertación;Liquidación;Descripción;Tipo Instrumento;Ticker;Cantidad;Precio;Importe;Moneda
+02/01/2026;02/01/2026;Depósito de fondos / Transferencia 000123;;;;;3.000.000,00;Pesos
+05/01/2026;06/01/2026;Boleto / 7001001 / COMPRA / 60 / AAPL / $ / 20.533,59;Cedears;AAPL;60;20.533,59;-1.239.407,49;Pesos
+12/02/2026;13/02/2026;Boleto / 7001002 / COMPRA / 30 / MSFT / $ / 19.621,85;Cedears;MSFT;30;19.621,85;-592.187,43;Pesos
+12/02/2026;13/02/2026;Boleto / 7001003 / COMPRA / 48 / NVDA / $ / 11.410,35;Cedears;NVDA;48;11.410,35;-550.982,98;Pesos
+20/02/2026;20/02/2026;Suscripción FCI / Balanz Money Market - Clase A;FCI;BCMM;150.000;1,00;-150.000,00;Pesos
+02/03/2026;09/03/2026;Caución colocadora / Plazo 7 días;Cauciones;;1;500.000,00;-500.000,00;Pesos
+20/03/2026;23/03/2026;Boleto / 7001004 / VENTA / 20 / AAPL / $ / 18.233,46;Cedears;AAPL;-20;18.233,46;362.494,23;Pesos
+02/04/2026;06/04/2026;Boleto / 7001005 / COMPRA / 1000 / AL30 / $ / 85.200;Bonos;AL30;1.000;85.200,00;-852.000,00;Pesos
+14/05/2026;15/05/2026;Boleto / 7001006 / COMPRA / 25 / KOD / US$ / 16,61;Cedears;KOD;25;16,61;-417,74;Dólares
+18/05/2026;18/05/2026;Dividendo en efectivo / AAPL;Cedears;AAPL;;;0,52;Dólares
+18/05/2026;18/05/2026;Retención impuesto dividendo / AAPL;Cedears;AAPL;;;-0,16;Dólares
+09/07/2026;09/07/2026;Renta y Amortización / AL30;Bonos;AL30;;;41.250,50;Pesos
+10/10/2026;10/10/2026;Transferencia de títulos / Egreso a otro agente;Cedears;MSFT;-30;;;Pesos
+;;Total;;;;;-481.250,55;

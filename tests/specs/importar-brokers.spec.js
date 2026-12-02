@@ -342,37 +342,32 @@ test.describe("Importar: acciones argentinas y bonos", () => {
   });
 });
 
-test.describe("Compará con tu broker (tenencia de Balanz)", () => {
-  test("el PDF de posición consolidada cierra lo que ya no está, vende lo que sobra y suma lo que falta", async ({ page }) => {
+test.describe("Activos que ya vendiste no quedan abiertos", () => {
+  test("reimportar con Agregar reemplaza lo importado antes con otra fecha (liquidación) o mal calculado", async ({ page }) => {
     const errs = await preparar(page);
-    await importar(page, B("balanz-movimientos.csv")); // deja abiertos AAPL 2, MSFT 1, NVDA 2, KO 5 (acciones de EE. UU.)
-    expect(await resumen(page)).toMatchObject({ MSFT: { abierta: 1 }, NVDA: { abierta: 2 } });
-    await page.setInputFiles("#concFile", FIXT(B("balanz-posicion-consolidada.pdf")));
-    const res = page.locator("#concRes");
-    await expect(res).toContainText("al 01/12/2026", { timeout: 20_000 });
-    await expect(res.locator(".conc-f.conc-no-esta")).toContainText("MSFT"); // la vendió y el archivo no lo trae
-    await expect(res.locator(".conc-f.conc-sobra")).toContainText("NVDA"); // 24 CEDEAR = 1 acción; la app tenía 2
-    await expect(res.locator(".conc-f.conc-falta")).toContainText("MELI"); // 60 CEDEAR = 0,5 acción, comprados antes del archivo
-    await expect(res.locator(".conc-f.conc-ok")).toHaveCount(2); // AAPL y KO coinciden
-    await expect(res).not.toContainText("BALANZ AHORRO"); // el FCI no es una acción
-    await page.check('#concRes .conc-f.conc-falta input[type="checkbox"]');
-    await page.click("#concAplicar");
-    await expect(page.locator("#concMsg")).toContainText("Listo");
+    // importación vieja: las mismas compras de AAPL, MSFT y NVDA pero con la fecha de liquidación (un día después),
+    // otra cantidad (ratio viejo) y la venta de AAPL anotada otro día: antes quedaban compras abiertas que nadie cerraba
+    await page.evaluate(() => window.__setMia([
+      { id: "AAPL-2026-01-06-imp-viejo1", data: { t: "AAPL", f: "2026-01-06", q: 3.2, px: 250 } },
+      { id: "MSFT-2026-02-13-imp-viejo2", data: { t: "MSFT", f: "2026-02-13", q: 1.1, px: 400 } },
+      { id: "NVDA-2026-02-13-imp-viejo3", data: { t: "NVDA", f: "2026-02-13", q: 2, px: 180, fv: "2026-03-24", pv: 170 } },
+      { id: "SPY-2025-06-01-manual", data: { t: "SPY", f: "2025-06-01", q: 1, px: 590 } }, // cargada a mano: se conserva
+    ]));
+    await importar(page, B("balanz-movimientos.csv"));
     const r = await resumen(page);
-    expect(r.MSFT.abierta).toBe(0);
-    expect(r.NVDA.abierta).toBeCloseTo(1, 6);
-    expect(r.MELI.abierta).toBeCloseTo(0.5, 6);
-    expect(r.AAPL.abierta).toBeCloseTo(2, 6);
-    await expect(res).toContainText("Todo coincide");
+    expect(r.AAPL).toEqual({ abierta: 2, vendida: 1 }); // solo lo del archivo
+    expect(r.MSFT).toEqual({ abierta: 1, vendida: 0 });
+    expect(r.NVDA).toEqual({ abierta: 2, vendida: 0 }); // la venta vieja (que el archivo no trae) no queda
+    expect(r.SPY).toEqual({ abierta: 1, vendida: 0 });
     expect(errs()).toEqual([]);
   });
 
-  test("también se puede pegar la tenencia como texto", async ({ page }) => {
-    await preparar(page);
-    await importar(page, B("balanz-movimientos.csv"));
-    await page.click("#concBox summary");
-    await page.fill("#concTxt", "AAPL 40\nKO 25\nNVDA 48\nMSFT 30");
-    await page.click("#concLeer");
-    await expect(page.locator("#concRes")).toContainText("Todo coincide");
+  test("una transferencia de títulos a otro broker cierra la posición", async ({ page }) => {
+    const errs = await preparar(page);
+    await importar(page, B("balanz-transferencia.csv"));
+    const r = await resumen(page);
+    expect(r.MSFT).toEqual({ abierta: 0, vendida: 1 }); // 30 CEDEAR = 1 acción, transferida el 10/10
+    expect(r.AAPL).toEqual({ abierta: 2, vendida: 1 });
+    expect(errs()).toEqual([]);
   });
 });

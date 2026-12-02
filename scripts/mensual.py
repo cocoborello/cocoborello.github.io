@@ -132,7 +132,7 @@ def main():
             cuerpo, texto = armar(s, mes_txt, ini, fin, P, news, coco)
             m = MIMEMultipart("alternative")
             m["Subject"] = f"Tu {mes_txt} en números | Resumen del mes"
-            m["From"] = formataddr(("Cartera Coco Borello", user))
+            m["From"] = formataddr(("Coco Borello Capital", user))
             m["To"] = s["email"]
             m["Date"] = formatdate(localtime=False)  # fecha y un identificador único: sin ellos los filtros desconfían
             m["Message-ID"] = make_msgid(domain=user.split("@")[-1])

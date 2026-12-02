@@ -342,12 +342,19 @@ async function run() {
       continue;
     }
     let side = /venta|vta\b|sell|rescate/.test(tipoTxt) ? "V" : /compra|cpra\b|buy|suscrip/.test(tipoTxt) ? "C" : null;
+    // transferencia de títulos a otro broker (egreso) o desde otro broker (ingreso): cuenta como venta o compra al
+    // precio de mercado de ese día (el archivo no trae precio). Sin esto, lo transferido quedaba abierto para siempre.
+    let transf = false;
+    if (!side && /transfer|egreso|ingreso|retiro de t|recepci/.test(tipoTxt) && !/fondos|dinero|efectivo|pesos|dolares|cuenta bancaria|cbu|ratio|split|canje|cambio|conversi/.test(tipoTxt) && mp.cant != null && r[mp.ticker]) {
+      const qn = toNum(r[mp.cant], style);
+      if (qn && isFinite(qn)) { side = qn < 0 || /egreso|retiro|salida|envio|a otro/.test(tipoTxt) ? "V" : "C"; transf = true; }
+    }
     if (!side && mp.cant != null && !/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador|ratio|split|canje|retencion|impuesto|comision/.test(tipoTxt)) {
       const qn = toNum(r[mp.cant], style); // "Operación de mercado" con cantidad 40 o −20: el signo dice si es compra o venta
       if (qn && isFinite(qn)) side = qn < 0 ? "V" : "C";
     }
     if (!side) { skip.otros++; continue; }
-    if (/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
+    if (!transf && /caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
     let tk = pickTicker(r[mp.ticker], S);
     if (!tk) { skip.datos++; continue; }
     if (!S[tk.t]) { const lo = localDe(tk, S); if (lo) tk = lo; }
@@ -370,6 +377,7 @@ async function run() {
     const q = Math.abs(toNum(r[mp.cant], style));
     let price = mp.precio != null ? Math.abs(toNum(r[mp.precio], style)) : NaN;
     if (!(price > 0) && mp.importe != null && q > 0) price = Math.abs(toNum(r[mp.importe], style)) / q;
+    if (transf && q > 0 && !(price > 0)) { const u0 = at(tk.t, f); if (u0) { ops.push({ side, t: tk.t, raw: tk.raw, f, q, price: u0, cur: "USC", ratio: tk.ratio, imp: null, transf: true }); continue; } }
     if (!(q > 0) || !(price > 0)) { skip.datos++; continue; }
     const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
     let cur = curSel !== "auto" ? curSel
@@ -440,7 +448,7 @@ async function run() {
   const mult = (o) => o.cur === "USC" ? 1 : o.cur === "USD" ? (ccl(o.f) && mep(o.f) ? ccl(o.f) / mep(o.f) : CCL_MEP) : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null);
   const nice = (r) => { if (!(r > 0)) return null; const sn = snap(r); if (sn) return sn; const p = Math.pow(10, Math.floor(Math.log10(r)) - 1); return Math.round(r / p) * p; };
   const rT = {};
-  ops.forEach((o) => { if (o.ratio != null) return; const u = at(o.t, o.f); if (!u) return; const m = mult(o); if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
+  ops.forEach((o) => { if (o.ratio != null || o.transf) return; const u = at(o.t, o.f); if (!u) return; const m = mult(o); if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
   const ratioT = {};
   for (const t in rT) {
     const a = rT[t].sort((x, y) => x - y), med = a[a.length >> 1];
@@ -456,6 +464,7 @@ async function run() {
     if (RATIO_OVR[o.t]) { o.ratio = RATIO_OVR[o.t]; return; }
     if (o.ratio != null || !ratioT[o.t]) return;
     o.ratio = ratioT[o.t];
+    if (o.transf) return;
     // si esta operación da un ratio el doble (o la mitad) que el resto, hubo un cambio de ratio: se usa el suyo
     const u = at(o.t, o.f), m = mult(o);
     if (u && m) { const e = (u * m) / o.price, sn = snap(e); if (sn && Math.abs(Math.log(e / o.ratio)) > Math.log(1.6)) o.ratio = sn; }
@@ -466,6 +475,10 @@ async function run() {
   for (const o of ops) {
     const u = at(o.t, o.f);
     o.us = u;
+    if (o.transf) { // transferencia de títulos: al precio de mercado de ese día, con el ratio del activo
+      o.ratio = o.ratio || RATIO_OVR[o.t] || ratioT[o.t] || CEDEAR[o.t] || APR[o.t] || (o.t.endsWith(".BA") ? 1 : null);
+      o.usd = o.ratio ? u : null; o.qU = o.ratio ? o.q / o.ratio : null; continue;
+    }
     if (o.ratio == null && u) {
       if (o.cur === "USD" || o.cur === "USC") { const r0 = (u * mult(o)) / o.price; o.ratio = r0 > 0.8 && r0 < 1.25 ? 1 : snap(r0); }
       else { const m = mep(o.f); o.ratio = m ? snap((u * m) / o.price) : null; }
@@ -515,7 +528,7 @@ async function run() {
   // ¿qué período cubre el archivo? Si termina hace rato, seguro faltan movimientos (por ejemplo, ventas posteriores)
   { const fs2 = ops.map((o) => o.f).concat(divRows.map((d2) => d2.f)).sort(), f1 = fs2[fs2.length - 1];
     if (f1) { const dias = (new Date(hoy) - new Date(f1)) / 864e5;
-      txt += dias > 60 ? `<div class="imp-pend"><b>Este archivo va del ${fd(fs2[0])} al ${fd(f1)}.</b> Si compraste o vendiste después, esas operaciones no están: importá también los movimientos posteriores con <b>"Agregar"</b> (no se duplica nada), o al terminar usá <b>"Compará con tu broker"</b> (abajo) para dejar la cartera igual a tu tenencia de hoy.</div>`
+      txt += dias > 60 ? `<div class="imp-pend"><b>Este archivo va del ${fd(fs2[0])} al ${fd(f1)}.</b> Si compraste o vendiste después, esas operaciones no están: importá también los movimientos posteriores con <b>"Agregar"</b> (no se duplica nada).</div>`
         : ` <span class="sub">El archivo va del ${fd(fs2[0])} al ${fd(f1)}.</span>`; } }
   txt += bonosTxt;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
@@ -525,9 +538,6 @@ async function run() {
 // ratios de CEDEAR que ya usó este usuario (se guardan en el dispositivo al confirmar una importación)
 const RKEY = () => "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");
 // ratio de CEDEAR conocido (tabla o aprendido de tus importaciones), para la calculadora de Gráficos
-// para "Compará con tu broker": el mismo reconocimiento de tickers que el importador (alias, D/C, acciones porteñas)
-window.__impTicker = (raw, S) => { let tk = pickTicker(raw, S); if (tk && !S[tk.t]) { const lo = localDe(tk, S); if (lo) tk = lo; } return tk; };
-window.__impSnap = (r) => snap(r);
 window.__ratioCedear = (t) => { const a = ratiosGuardados(); return a[t] || CEDEAR[t] || null; };
 function ratiosGuardados() { try { return JSON.parse(localStorage.getItem(RKEY()) || "{}"); } catch (e) { return {}; } }
 function guardarRatios() { try { const R = ratiosGuardados(); for (const t in RINFO_G) if (RINFO_G[t].r) R[t] = RINFO_G[t].r; localStorage.setItem(RKEY(), JSON.stringify(R)); } catch (e) { /* sin almacenamiento */ } }
@@ -568,10 +578,17 @@ function idDe(e) {
 // (archivos que se pisan en fechas o el mismo archivo dos veces) no se duplican, y las ventas nuevas cierran compras viejas.
 function combinar(actual, nuevas) {
   const ops = [];
+  // El archivo manda en su período: para cada activo que trae, lo que se había IMPORTADO antes con fecha dentro del
+  // período del archivo se reemplaza por lo del archivo. Así una importación vieja (con otra fecha, la de liquidación,
+  // u otro ratio) no deja compras duplicadas que después ninguna venta cierra. Lo cargado a mano se conserva siempre.
+  const desde = nuevas.length ? nuevas.reduce((m, o) => (o.f < m ? o.f : m), nuevas[0].f) : null, enArchivo = new Set(nuevas.map((o) => o.t));
+  const pisa = (e, f) => desde && enArchivo.has(e.t) && /-imp-/.test(String(e.id || "")) && f >= desde;
+  combinar.reemplazadas = 0;
   actual.forEach((e) => {
+    if (pisa(e, e.f)) { combinar.reemplazadas++; return; }
     if (!(e.q > 0)) { ops.push({ side: "C", t: e.t, f: e.f, q: null, px: e.px, sinQ: true }); return; }
     ops.push({ side: "C", t: e.t, f: e.f, q: e.q, px: e.px });
-    if (e.fv) ops.push({ side: "V", t: e.t, f: e.fv, q: e.q, px: e.pv });
+    if (e.fv && !pisa(e, e.fv)) ops.push({ side: "V", t: e.t, f: e.fv, q: e.q, px: e.pv }); // la venta, si cae en el período, la trae el archivo
   });
   const agr = (L) => { const m = new Map(); L.forEach((o) => { if (o.sinQ) return; const k = `${o.side}|${o.t}|${o.f}`; const x = m.get(k) || { side: o.side, t: o.t, f: o.f, q: 0, v: 0 }; x.q += o.q; x.v += o.q * o.px; m.set(k, x); }); return m; };
   const A = agr(ops), N = agr(nuevas), out = [];

@@ -328,7 +328,7 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:{BG}"><tr><td align="center" style="padding:24px 10px">
 <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 2px 10px rgba(16,24,40,.06)">
 
-<tr><td style="background:#060a14;padding:0"><a href="{APP}" style="text-decoration:none"><img src="{APP}email-header.png" width="600" alt="Coco Borello · Análisis, trading y educación" style="display:block;width:100%;max-width:600px;height:auto;border:0;color:#ffffff;font:800 22px {FONT};padding:0"></a></td></tr>
+<tr><td style="background:#060a14;padding:0"><a href="{APP}" style="text-decoration:none"><img src="{APP}email-header.png" width="600" alt="Coco Borello Capital · Análisis, trading y educación" style="display:block;width:100%;max-width:600px;height:auto;border:0;color:#ffffff;font:800 22px {FONT};padding:0"></a></td></tr>
 <tr><td style="background:#0b1324;padding:12px 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
   <td style="font:700 12px {FONT};color:#2ee59d;letter-spacing:.12em;text-transform:uppercase">Resumen del día</td>
   <td align="right" style="font:13px {FONT};color:#a9b6cc">{ESC(fecha_larga(fecha))}</td></tr></table></td></tr>
@@ -356,11 +356,11 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
 <tr><td style="background:#f7f9fc;border-top:1px solid {LINE};padding:22px 24px 26px">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
     <td width="48" valign="top"><img src="{APP}logo-256.png" width="40" height="40" alt="" style="display:block;border-radius:20px;border:2px solid #2ee59d"></td>
-    <td valign="top" style="padding-left:10px"><div style="font:800 14px {FONT};color:{INK}">Coco Borello</div>
+    <td valign="top" style="padding-left:10px"><div style="font:800 14px {FONT};color:{INK}">Coco Borello Capital</div>
     <div style="font:12px {FONT};color:{MUT}">Análisis · Trading · Educación</div>
     <div style="font:12px {FONT};margin-top:4px"><a href="{APP}" style="color:{ACC};text-decoration:none;font-weight:700">App</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/@cocoborello" style="color:{ACC};text-decoration:none;font-weight:700">YouTube</a></div></td></tr></table>
   <p style="margin:16px 0 0;font:12px/1.55 {FONT};color:{MUT}">Resumen armado automáticamente con los precios de cierre (Yahoo Finance) y los titulares del día de medios financieros. Es información, no una recomendación de compra o venta.</p>
-  <p style="margin:10px 0 0;font:12px/1.55 {FONT};color:{MUT}">Te llega porque tu cuenta de la app Cartera Coco Borello está suscripta al resumen. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".</p>
+  <p style="margin:10px 0 0;font:12px/1.55 {FONT};color:{MUT}">Te llega porque tu cuenta de la app Coco Borello Capital está suscripta al resumen. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".</p>
 </td></tr>
 </table></td></tr></table></body></html>"""
     texto = (f"{titulo}\n{fecha_larga(fecha)}\n\n" + "\n\n".join(res.get("resumen", [])) + "\n\n" + "\n".join("• " + k for k in claves)
@@ -466,7 +466,7 @@ def main():
             cuerpo, texto = armar(s, res, news, coco_t, precios, mep)
             m = MIMEMultipart("alternative")
             m["Subject"] = f"{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
-            m["From"] = formataddr(("Cartera Coco Borello", user))
+            m["From"] = formataddr(("Coco Borello Capital", user))
             m["To"] = s["email"]
             m["Date"] = formatdate(localtime=False)  # fecha y un identificador único: sin ellos los filtros desconfían
             m["Message-ID"] = make_msgid(domain=user.split("@")[-1])
