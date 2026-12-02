@@ -441,7 +441,7 @@ def main():
     if solo:
         subs = [s for s in subs if s["email"].lower() == solo] or [{"email": solo, "on": True, "mia": False, "tickers": []}]
     coco_t = sorted({e["t"] for e in cartera.get("entradas", []) if e.get("pv") is None})
-    user, pwd = os.environ["GMAIL_USER"], os.environ["GMAIL_APP_PASSWORD"]
+    user, pwd = os.environ["GMAIL_USER"].strip(), "".join(os.environ["GMAIL_APP_PASSWORD"].split())
     enviados = 0
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=60) as smtp:
         smtp.login(user, pwd)
