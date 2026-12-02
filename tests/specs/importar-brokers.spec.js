@@ -287,3 +287,40 @@ test.describe("Importar: fallas encontradas y corregidas", () => {
     expect(await resumen(page)).toEqual({ AAPL: { abierta: 2, vendida: 0 } });
   });
 });
+
+test.describe("Importar: acciones argentinas y bonos", () => {
+  // la base ampliada (rama "datos") simulada: METR.BA cotiza en pesos
+  const rutas = async (page) => {
+    await page.route(/raw\.githubusercontent\.com\/.*\/datos\/universo\.json/, (r) => r.fulfill({ json: { t: ["METR.BA"] } }));
+    const t = [], c = []; for (let d = new Date("2026-09-01"); d <= new Date("2026-12-01"); d.setDate(d.getDate() + 1)) { if (d.getDay() % 6) { t.push(d.toISOString().slice(0, 10)); c.push(2000); } }
+    await page.route(/raw\.githubusercontent\.com\/.*\/datos\/velas\/METR\.BA\.json/, (r) => r.fulfill({ json: { t, c } }));
+  };
+  test("METR va como acción porteña en US$, AL30/GD30D/ON van a Tus bonos, TX26 se explica y JMIA se pide", async ({ page }) => {
+    const consola = [];
+    page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR_|gstatic\.com|binance|WebSocket connection/.test(m.text())) consola.push(m.text()); });
+    const errores = await abrir(page, { rutas }); await sesion(page);
+    await importar(page, B("acciones-locales-y-bonos.csv"));
+    const L = await posiciones(page);
+    const metr = L.filter((e) => e.t === "METR.BA");
+    expect(metr.length).toBe(1);
+    expect(metr[0].q).toBe(300);
+    cerca(metr[0].px, 2000 / 1617.3, 0.03); // 2.000 pesos al CCL del 15/10
+    const sum = await resumenImp(page);
+    expect(sum).toMatch(/Tus bonos y ON/);
+    expect(sum).toMatch(/TX26/);
+    expect(sum).toMatch(/JMIA/);
+    const bonos = await page.evaluate(() => JSON.parse(localStorage.getItem("cc.bonos.prueba") || "[]"));
+    const B2 = Object.fromEntries(bonos.map((b) => [b.t, b]));
+    expect(Object.keys(B2).sort()).toEqual(["AL30D", "GD30D", "MGCTD"]);
+    expect(B2.AL30D.vn).toBe(600);
+    cerca(B2.AL30D.pc, 75000 / 1539.7, 0.02); // pesos cada 100 nominales al MEP del día
+    cerca(B2.GD30D.pc, 50.1, 0.001);
+    cerca(B2.MGCTD.pc, (1500 * 100) / 1539.7, 0.02); // venía "por 1 nominal": se lleva a 100
+    // y aparecen en Mi cartera
+    await page.evaluate(() => window.__show("mia"));
+    await page.click('#dMia [data-st="pos"]').catch(() => {});
+    await expect(page.locator("#miaBonos")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("#miaBonos .mb-fila")).toHaveCount(3);
+    expect(errores.concat(consola)).toEqual([]);
+  });
+});

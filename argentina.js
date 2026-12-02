@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612021253";
-import { puntaje } from "./fundamental.js?v=202612021253";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021253";
+import { mapaCalor } from "./mapacalor.js?v=202612021604";
+import { puntaje } from "./fundamental.js?v=202612021604";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021604";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -677,3 +677,18 @@ function cablear(box) {
 }
 window.__argentina = render;
 window.__argDatos = () => cargar().then(() => A);
+// "Tus bonos y ON" también en Mi cartera (los que cargaste a mano o vinieron en el archivo de tu broker)
+window.__misBonosCartera = () => cargar().then(() => {
+  const I = Object.fromEntries(instrumentos().map((x) => [x.t, x]));
+  const pos = misBonos().filter((b) => I[b.t] && b.vn > 0).map((b) => ({ t: b.t, n: I[b.t].n, g: I[b.t].g, p: I[b.t].p, a: I[b.t].a, vn: b.vn, pc: b.pc || null, monto: (b.vn * I[b.t].p) / 100, costo: b.pc ? (b.vn * b.pc) / 100 : null }));
+  if (!pos.length) return null;
+  const val = pos.reduce((s2, x) => s2 + x.monto, 0), cos = pos.every((x) => x.costo) ? pos.reduce((s2, x) => s2 + x.costo, 0) : null, c = calendario(pos), tir = tirCartera(pos);
+  const fila = (x) => { const r = x.costo ? x.monto / x.costo - 1 : null;
+    return `<li class="mb-fila"><div class="mb-n"><b translate="no">${esc(x.t)}</b><span>${esc(x.n || x.g)}</span></div><div class="mb-q"><span>${nf(x.vn, 0)} nominales a ${usd(x.p, 2)}</span>${x.pc ? `<span>compra ${usd(x.pc, 2)}</span>` : ""}</div><div class="mb-v"><b>${usd(x.monto)}</b>${r != null ? `<span class="${cls(r)}">${r > 0 ? "+" : ""}${pc1(r)}</span>` : ""}</div></li>`; };
+  const html = `<section class="card" id="miaBonos"><div class="card-h"><div><h2>Tus bonos y ON</h2><span class="sub">precios en dólares cada 100 nominales · se guardan en este dispositivo</span></div></div>
+    <div class="rf-tiles"><div><span>Valen hoy</span><b>${usd(val)}</b></div>${cos ? `<div><span>Resultado (sin cupones cobrados)</span><b class="${cls(val - cos)}">${usd(val - cos)}</b></div>` : ""}<div><span>Próximo cobro</span><b>${c.prox ? fd(c.prox.f).slice(0, 5) + " · " + usd(c.prox.v) : "—"}</b></div><div><span>Intereses próximos 12 meses</span><b class="pos">${usd(c.int12)}</b></div><div><span>TIR al precio de hoy</span><b>${pc1(tir)}</b></div></div>
+    <ul class="mb-lista">${pos.sort((x, y) => y.monto - x.monto).map(fila).join("")}</ul>
+    <details class="fold"><summary><span>Calendario de cobros</span></summary>${c.html}</details>
+    <div class="row-btns"><button type="button" class="btn ghost sm" data-ir-bonos>Editar en Argentina → Mi renta</button></div></section>`;
+  return { html, val, cos, n: pos.length };
+});

@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021253";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021604";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -832,13 +832,21 @@ async function universoAmplio() {
 function cargarExtra(ts) {
   const falt = [...new Set(ts)].filter((t) => t && !(PRS && PRS[t]) && !EXTRA[t]);
   if (!falt.length) return Promise.resolve(false);
-  return universoAmplio().then((U) => {
+  // las acciones porteñas (".BA") necesitan el CCL histórico para pasarse a dólares: si todavía no llegó, se espera
+  const cclListo = falt.some((t) => t.endsWith(".BA")) && !(CCLH && CCLH.length)
+    ? Promise.resolve(serieDolar("ccl")).then((v) => { if (!(CCLH && CCLH.length) && Array.isArray(v)) CCLH = v.filter((y) => y.venta > 0).map((y) => [String(y.fecha).slice(0, 10), +y.venta]).sort((x, y) => (x[0] < y[0] ? -1 : 1)); }).catch(() => {})
+    : Promise.resolve();
+  return Promise.all([universoAmplio(), cclListo]).then(([U]) => {
     const set = new Set(U.t || []);
     return Promise.all(falt.filter((t) => set.has(t)).map((t) => {
       if (!EXTRA_P.has(t)) EXTRA_P.set(t, fetch(DATOS + "velas/" + encodeURIComponent(t) + ".json").then((r) => (r.ok ? r.json() : null)).then((v) => {
         if (!v || !v.t) return;
         const ini = PR && PR.fechas ? PR.fechas[0] : "2023-01-01", out = [];
-        v.t.forEach((d, i) => { if (d >= ini && v.c[i] > 0) out.push([d, v.c[i]]); });
+        // acciones de la bolsa porteña (METR.BA): cotizan en pesos; para la cartera se pasan a dólares con el CCL de cada día,
+        // igual que un CEDEAR (así se comparan con el S&P 500 y se suman al resto en US$)
+        const local = t.endsWith(".BA");
+        if (local && !(CCLH && CCLH.length)) { EXTRA_P.delete(t); return; } // sin CCL todavía: se reintenta después
+        v.t.forEach((d, i) => { if (d >= ini && v.c[i] > 0) { if (!local) out.push([d, v.c[i]]); else { const k = precioEn(CCLH, d); if (k) out.push([d, v.c[i] / k]); } } });
         if (out.length > 5) EXTRA[t] = out;
       }).catch(() => {}));
       return EXTRA_P.get(t);
@@ -913,10 +921,13 @@ function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY 
 // Ese precio pasa a ser el punto de hoy de cada serie: Mi cartera, Cartera Coco, el Inicio y los gráficos se
 // recalculan con la cotización que está corriendo. Se vuelve a pedir cada minuto mientras la app está a la vista.
 let VIVO = null;
+// CCL de hoy: el de DolarApi si está, si no el último del historial
+const cclHoy = () => { const L = window.__dolaresVivo, x = Array.isArray(L) ? L.find((d) => d.casa === "contadoconliqui") : null; return (x && x.venta > 0 && x.venta) || (CCLH && CCLH.length ? CCLH[CCLH.length - 1][1] : null); };
 function conVivo(s) {
   if (!VIVO || !VIVO.p || !VIVO.fecha) return s;
   for (const t in VIVO.p) {
-    const a = s[t], px = VIVO.p[t]; if (!a || !a.length || !(px > 0)) continue;
+    const a = s[t]; let px = VIVO.p[t]; if (!a || !a.length || !(px > 0)) continue;
+    if (t.endsWith(".BA")) { const k = cclHoy(); if (!k) continue; px = px / k; } // en vivo de BYMA (pesos) → dólares al CCL de hoy
     const u = a[a.length - 1];
     if (u[0] === VIVO.fecha) { if (u[1] !== px) s[t] = a.slice(0, -1).concat([[VIVO.fecha, px]]); }
     else if (u[0] < VIVO.fecha) s[t] = a.concat([[VIVO.fecha, px]]);
@@ -1195,8 +1206,26 @@ function renderMia() {
     },
   });
   const pl = $("dMia").querySelector('[data-k="pos"]'); if (pl) pl.id = "mAb";
+  renderBonosMia(pl);
   renderVsCoco(A);
   if (window.__auth && window.__auth.uid) syncSubTickers();
+}
+
+// ---------- bonos y ON en Mi cartera ----------
+// Los que el usuario cargó en Argentina → Mi renta o vinieron en el archivo de su broker (cc.bonos.<uid>).
+// Se valúan con los precios de la solapa Argentina; solo se carga ese módulo si hay bonos.
+function renderBonosMia(pl) {
+  if (!pl) return;
+  let L = []; try { L = JSON.parse(localStorage.getItem("cc.bonos." + ((window.__auth && window.__auth.uid) || "anon")) || "[]"); } catch (e) { L = []; }
+  const viejo = pl.querySelector("#miaBonos");
+  if (!Array.isArray(L) || !L.some((b) => b && b.t && b.vn > 0)) { if (viejo) viejo.remove(); return; }
+  modulo("argentina.js").then(() => window.__misBonosCartera && window.__misBonosCartera()).then((r) => {
+    const v = pl.querySelector("#miaBonos"); if (v) v.remove();
+    if (!r) return;
+    pl.insertAdjacentHTML("beforeend", r.html);
+    const b = pl.querySelector("[data-ir-bonos]");
+    if (b) b.onclick = () => { try { localStorage.setItem("ag.sub", "mia"); } catch (e) { /* opcional */ } show("arg"); setTimeout(() => { const c = document.getElementById("ag-mis"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 500); };
+  }).catch(() => {});
 }
 
 // ---------- Mi cartera vs Cartera Coco (mismo período) ----------

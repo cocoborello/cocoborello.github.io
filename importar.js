@@ -199,7 +199,55 @@ const atSeries = (s, d) => { if (!s || !s.length || s[0][0] > d) return null; le
 
 // ---------- estado del importador ----------
 let RINFO_G = {};
-let ROWS = null, DET = null, RESULT = null, MERGED = null, MEP = null, CCL = null, DIVRES = [], RATIO_OVR = {}, PEND = [];
+let ROWS = null, DET = null, RESULT = null, MERGED = null, MEP = null, CCL = null, DIVRES = [], RATIO_OVR = {}, PEND = [], BONOSIMP = [];
+
+// ---------- acciones de la bolsa porteña y bonos ----------
+// METR, BYMA, TXAR…: no son CEDEARs, son acciones argentinas. La app las sigue como "METR.BA" (en dólares al CCL del día).
+// METRD (en dólares MEP) o METRC (cable) es la misma acción.
+function localDe(tk, S) {
+  if (!tk || /\./.test(tk.t)) return null;
+  const t = tk.raw || tk.t;
+  if (/[DC]$/.test(t) && t.length > 3 && S[t.slice(0, -1) + ".BA"]) return { t: t.slice(0, -1) + ".BA", usd: t.endsWith("C") ? "C" : "D", ratio: 1, raw: t };
+  if (S[t + ".BA"]) return { t: t + ".BA", usd: false, ratio: 1, raw: t };
+  return null;
+}
+// bonos y ON que la solapa Argentina sigue (AL30 → AL30D, DNC3O → DNC3D, BA37D → BPA7D)
+const BOPREAL_ALIAS = { BA37D: "BPA7D", BB37D: "BPB7D", BC37D: "BPC7D", BD37D: "BPD7D", BPOA7: "BPA7D", BPOB7: "BPB7D", BPOC7: "BPC7D", BPOD7: "BPD7D", BPOA8: "BPA8D", BPOB8: "BPB8D" };
+let BONOS_IDX = null;
+async function cargarBonos() {
+  if (BONOS_IDX) return BONOS_IDX;
+  try {
+    if (!window.__argDatos && window.__modulo) await window.__modulo("argentina.js");
+    const A = window.__argDatos ? await window.__argDatos() : null, idx = {};
+    ((A && A.bonos) || []).forEach((b) => { if (b.p > 0) idx[b.t] = { p: b.p, n: b.n || b.t }; });
+    ((A && A.ons) || []).forEach((b) => { if (b.ok && b.p > 0) idx[b.t] = { p: b.p, n: b.emisor || b.n || b.t }; });
+    // renta fija en pesos (letras, CER, dólar linked): se reconoce para explicarla, pero no se suma
+    const pesos = new Set([...(A && A.letras) || [], ...(A && A.cer) || [], ...(A && A.dl) || []].map((x) => x.t));
+    BONOS_IDX = { idx, pesos };
+  } catch (e) { BONOS_IDX = { idx: {}, pesos: new Set() }; }
+  return BONOS_IDX;
+}
+function bonoDe(raw) {
+  if (!BONOS_IDX) return null;
+  const t = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), I = BONOS_IDX.idx;
+  for (const c of [BOPREAL_ALIAS[t], t, t + "D", t.replace(/[OCD]$/, "") + "D"]) if (c && I[c]) return c;
+  return null;
+}
+// parece renta fija aunque la app no la siga (TX26, PR17, DICP, LECAP…): mejor explicarlo que pedir su precio
+const pareceRentaFija = (t, fila) => (BONOS_IDX && BONOS_IDX.pesos.has(t)) || /^(TX|TZX|TV|TY|TO|TC|PR|DICP|DIP0|PARP|CUAP|BPY|BPO|BP[A-D]\d|S\d{2}[A-Z]\d|T\d{2}[A-Z]\d|X\d{2}[A-Z]\d|LEC|BONCAP|BONTE|BONCER|GD|AL|AE)\d*[A-Z0-9]*$/.test(t) && /\d/.test(t) || /\bbono|obligac|letra|lecap|boncap|\bon\b|\bcer\b|bopreal/.test(fila);
+function guardarBonosImp() {
+  if (!BONOSIMP.length) return 0;
+  try {
+    const uid = (window.__auth && window.__auth.uid) || "anon", k = "cc.bonos." + uid;
+    let L = []; try { L = JSON.parse(localStorage.getItem(k) || "[]"); } catch (e) { L = []; }
+    if (!Array.isArray(L)) L = [];
+    // el archivo manda: si el bono ya estaba cargado, se actualizan sus nominales y su precio de compra
+    BONOSIMP.forEach((b) => { const i = L.findIndex((x) => x.t === b.t); if (i >= 0) L[i] = { ...L[i], ...b }; else L.push(b); });
+    localStorage.setItem(k, JSON.stringify(L.filter((b) => b.t && b.vn > 0)));
+    if (window.__pushActivo && window.__pushActivo() && window.__pushResinc) window.__pushResinc();
+    return BONOSIMP.length;
+  } catch (e) { return 0; }
+}
 
 const drop = $("drop");
 ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
@@ -235,8 +283,11 @@ async function run() {
   let S = M().series(); const mp = DET.map;
   if (M().cargarSeries && mp.ticker != null) {
     const pedir = new Set();
-    ROWS.slice(DET.hi + 1).forEach((r) => { const tk = pickTicker(r[mp.ticker], S); if (tk && !S[tk.t]) pedir.add(tk.t); });
-    if (pedir.size) { $("impMsg").textContent = "Buscando los precios de " + [...pedir].slice(0, 8).join(", ") + "…"; S = await M().cargarSeries([...pedir]); $("impMsg").textContent = ""; }
+    ROWS.slice(DET.hi + 1).forEach((r) => { const tk = pickTicker(r[mp.ticker], S); if (tk && !S[tk.t]) { pedir.add(tk.t);
+      // también la acción de la bolsa porteña (METR → METR.BA; METRD → METR.BA)
+      if (!/\./.test(tk.t)) { const b = tk.raw || tk.t; pedir.add(b + ".BA"); if (/[DC]$/.test(b) && b.length > 3) pedir.add(b.slice(0, -1) + ".BA"); } } });
+    if (pedir.size) { $("impMsg").textContent = "Buscando los precios de " + [...pedir].filter((t) => !t.endsWith(".BA")).slice(0, 8).join(", ") + "…"; S = await M().cargarSeries([...pedir]); $("impMsg").textContent = ""; }
+    if ([...pedir].some((t) => !S[t] && !t.endsWith(".BA"))) await cargarBonos();
   }
   const at = (t, d) => atSeries(S[t], d);
   const mode = document.querySelector("input[name=mode]:checked").value;
@@ -256,7 +307,7 @@ async function run() {
   const style = numStyle(data, [mp.cant, mp.precio, mp.importe], ROWS.delim);
 
   // 1) interpretar filas
-  const ops = [], divRows = [], skip = { otros: 0, sinPrecio: new Map(), pend: new Set(), fecha: 0, datos: 0 };
+  const ops = [], divRows = [], bops = [], skip = { otros: 0, sinPrecio: new Map(), pend: new Set(), rentaPesos: new Set(), fecha: 0, datos: 0 };
   for (const r of data) {
     const tipoTxt = norm(mp.tipo != null ? r[mp.tipo] : r.join(" "));
     const filaTxt = norm(r.join(" "));
@@ -283,8 +334,21 @@ async function run() {
     }
     if (!side) { skip.otros++; continue; }
     if (/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
-    const tk = pickTicker(r[mp.ticker], S);
+    let tk = pickTicker(r[mp.ticker], S);
     if (!tk) { skip.datos++; continue; }
+    if (!S[tk.t]) { const lo = localDe(tk, S); if (lo) tk = lo; }
+    if (!S[tk.t]) { // ¿bono u obligación negociable? va a "Tus bonos y ON" (solapa Argentina)
+      const bt = bonoDe(tk.raw || tk.t), f = toDate(r[mp.fecha]);
+      if (bt) {
+        const q = Math.abs(toNum(r[mp.cant], style));
+        let price = mp.precio != null ? Math.abs(toNum(r[mp.precio], style)) : NaN;
+        if (!(price > 0) && mp.importe != null && q > 0) price = Math.abs(toNum(r[mp.importe], style)) / q;
+        const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
+        const cur = curSel === "ARS" ? "ARS" : curSel === "USD" || curSel === "USC" ? "USD" : /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS" : /dolar|usd|u\$s|us\$|mep|cable|^[dc]$/.test(monTxt) ? "USD" : /[DC]$/.test(tk.raw || "") ? "USD" : null;
+        if (q > 0 && f) { bops.push({ t: bt, side, q, price: price > 0 ? price : null, cur, f }); continue; }
+      }
+      if (pareceRentaFija(tk.raw || tk.t, filaTxt)) { skip.rentaPesos.add(tk.raw || tk.t); continue; }
+    }
     if (!S[tk.t]) { skip.sinPrecio.set(tk.t, (skip.sinPrecio.get(tk.t) || 0) + 1); if (/^[A-Z]{1,5}(\.[A-Z])?$/.test(tk.t) && !/bono|obligac|letra|caucion|\bon\b|fci|fondo/.test(norm(r.join(" ")))) skip.pend.add(tk.t); continue; }
     const f = toDate(r[mp.fecha]);
     if (!f || f > hoy) { skip.fecha++; continue; }
@@ -301,7 +365,25 @@ async function run() {
     const imp = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN; // con comisiones e impuestos
     ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 ? imp : null });
   }
-  if (!ops.length && !divRows.length) { show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return; }
+  BONOSIMP = [];
+  if (bops.length) {
+    if (bops.some((b) => b.cur !== "USD") && MEP == null) MEP = (await loadMEP()) || false;
+    const mepB = (d) => (MEP ? atSeries(MEP, d) : null), acc = {};
+    bops.sort((a, b) => (a.f < b.f ? -1 : 1)).forEach((b) => {
+      const a = (acc[b.t] = acc[b.t] || { vn: 0, costo: 0 }), hoyP = BONOS_IDX.idx[b.t].p;
+      if (b.side === "V") { const sale = Math.min(b.q, a.vn); if (a.vn > 0) a.costo *= 1 - sale / a.vn; a.vn -= sale; return; }
+      // precio en US$ cada 100 nominales: en pesos se pasa con el MEP del día; si vino "por 1 nominal" se lleva a 100
+      let px = b.price; if (px && b.cur !== "USD") { const m = mepB(b.f); px = m ? px / m : (px / hoyP > 20 ? null : px); }
+      if (px) { const x1 = Math.abs(Math.log(px / hoyP)), x100 = Math.abs(Math.log((px * 100) / hoyP)); if (x100 < x1) px *= 100; }
+      a.vn += b.q; a.costo += px ? (b.q * px) / 100 : NaN;
+    });
+    BONOSIMP = Object.entries(acc).filter(([, a]) => a.vn > 0.5).map(([t, a]) => ({ t, vn: Math.round(a.vn), pc: isFinite(a.costo) && a.costo > 0 ? round((a.costo / a.vn) * 100, 2) : null }));
+  }
+  const bonosTxt = BONOSIMP.length ? ` <br>También encontré <b>${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono u obligación negociable" : "bonos y obligaciones negociables"}</b> (${BONOSIMP.map((b) => `${esc(b.t)}: ${b.vn.toLocaleString("es-AR")} nominales`).join(", ")}). Al guardar se suman a <b>Tus bonos y ON</b>, en la solapa Argentina → Mi renta, donde ves cuánto valen hoy y cuándo cobrás.` : "";
+  if (!ops.length && !divRows.length) {
+    if (BONOSIMP.length) { RESULT = []; DIVRES = []; MERGED = fifo(combinar(M().list(), [])); PEND = [...skip.pend]; show([], "No encontré compras ni ventas de acciones o CEDEARs." + bonosTxt + (PEND.length ? `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b> todavía no ${PEND.length === 1 ? "tiene" : "tienen"} precios en la app. Al guardar los pedimos: GitHub los suma esta noche (después de las 19 h). Mañana volvé a importar este mismo archivo con <b>"Agregar"</b> y se suman solos, sin duplicar nada.</div>` : "") + skipText(skip, start)); return; }
+    show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return;
+  }
 
   // 1b) unir boletos partidos: misma operación, mismo activo, mismo día y misma moneda = una sola,
   //     con la cantidad total y el precio promedio ponderado.
@@ -356,7 +438,7 @@ async function run() {
     if (u && m) { const e = (u * m) / o.price, sn = snap(e); if (sn && Math.abs(Math.log(e / o.ratio)) > Math.log(1.6)) o.ratio = sn; }
   });
   const RINFO = (RINFO_G = {}); // para mostrar y corregir en la vista previa
-  ops.forEach((o) => { if (o.cur === "ARS" || (o.ratio && o.ratio !== 1)) RINFO[o.t] = { r: o.ratio, med: rT[o.t] ? rT[o.t].sort((x, y) => x - y)[rT[o.t].length >> 1] : null, ovr: !!RATIO_OVR[o.t], conocido: CEDEAR[o.t] === o.ratio, apr: !RATIO_OVR[o.t] && APR[o.t] === o.ratio && CEDEAR[o.t] !== o.ratio }; });
+  ops.forEach((o) => { if (!o.t.endsWith(".BA") && (o.cur === "ARS" || (o.ratio && o.ratio !== 1))) RINFO[o.t] = { r: o.ratio, med: rT[o.t] ? rT[o.t].sort((x, y) => x - y)[rT[o.t].length >> 1] : null, ovr: !!RATIO_OVR[o.t], conocido: CEDEAR[o.t] === o.ratio, apr: !RATIO_OVR[o.t] && APR[o.t] === o.ratio && CEDEAR[o.t] !== o.ratio }; });
   let fallback = 0;
   for (const o of ops) {
     const u = at(o.t, o.f);
@@ -403,6 +485,7 @@ async function run() {
   if (dist.length && M().list().length) txt += `<div class="imp-pend"><b>Ojo:</b> en ${dist.length === 1 ? "una operación" : dist.length + " operaciones"} (${esc(dist.slice(0, 4).join(", "))}${dist.length > 4 ? "…" : ""}) tu cartera ya tiene una compra o venta del mismo activo y día con otra cantidad, y "Agregar" toma la del archivo. <b>Si son de dos brokers distintos</b>, importá cada uno en su propia cartera (arriba de Mi cartera, en el selector de carteras) y vas a ver el total en "Todas".</div>`;
   if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior, importá primero ese y después este con "Agregar".`;
   if (PEND.length) txt += `<div class="imp-pend"><b>${PEND.join(", ")}</b> todavía no ${PEND.length === 1 ? "tiene" : "tienen"} precios en la app. Ya lo pedimos: GitHub los suma esta noche (después de las 19 h). Mañana volvé a importar este mismo archivo con <b>"Agregar"</b> y se suma solo, sin duplicar lo demás.</div>`;
+  txt += bonosTxt;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
   show(RESULT, txt + skipText(skip, start));
 }
@@ -482,18 +565,20 @@ const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
 function skipText(s, start) {
   const parts = [];
-  const sp = [...s.sinPrecio.keys()].filter((t) => !s.pend.has(t));
-  if (sp.length) { const l = sp.slice(0, 12).join(", "); parts.push(`sin precios en la app: ${l}${sp.length > 12 ? "…" : ""} (bonos, fondos u otros activos que no son acciones)`); }
-  if (s.otros) parts.push(`${s.otros} movimientos que no son compras o ventas (depósitos, dividendos, cauciones…)`);
+  const lista = (L) => L.slice(0, 12).map(esc).join(", ") + (L.length > 12 ? "…" : "");
+  const rp = [...(s.rentaPesos || [])], sp = [...s.sinPrecio.keys()].filter((t) => !s.pend.has(t) && !rp.includes(t));
+  if (rp.length) parts.push(`${lista(rp)}: bonos, letras o fondos en pesos que la app no sigue en tu cartera (no son acciones)`);
+  if (sp.length) parts.push(`${lista(sp)}: activos sin precio en la app`);
+  if (s.otros) parts.push(`${s.otros} ${s.otros === 1 ? "movimiento" : "movimientos"} de dinero que no son compras ni ventas (depósitos, cobros de cupones, cauciones, impuestos…): no hace falta importarlos`);
   if (s.fecha) parts.push(`${s.fecha} filas sin fecha válida`);
-  if (s.datos) parts.push(`${s.datos} filas sin especie, cantidad o precio`);
-  return parts.length ? `<br>Se saltearon: ${parts.join("; ")}.` : "";
+  if (s.datos) parts.push(`${s.datos} filas sin especie, cantidad o precio (suelen ser renglones de saldo o de dinero)`);
+  return parts.length ? `<br>Lo que no entró:<ul class="imp-skip">${parts.map((x) => `<li>${x}</li>`).join("")}</ul>` : "";
 }
 
 function show(list, html) {
   $("impSum").innerHTML = html;
-  const ok = !!((list && list.length) || (list && DIVRES.length));
-  $("impAdd").disabled = !ok; $("impRep").disabled = !ok;
+  const ok = !!((list && list.length) || (list && DIVRES.length) || (list && BONOSIMP.length));
+  $("impAdd").disabled = !ok; $("impRep").disabled = !ok || !(RESULT && RESULT.length);
   if (!ok) { $("impPrev").innerHTML = ""; return; }
   if (!list.length) { $("impPrev").innerHTML = ""; return; }
   // agrupado por activo, como queda en la cartera
@@ -513,7 +598,7 @@ async function guardar(entries, divs, reemplazar) {
   const btns = [$("impAdd"), $("impRep")]; btns.forEach((x) => (x.disabled = true));
   $("impDone").className = "msg"; $("impDone").textContent = "Guardando en tu cuenta…";
   guardarRatios();
-  const nd = M().applyDiv(divs, reemplazar);
+  const nd = M().applyDiv(divs, reemplazar), nb = guardarBonosImp();
   const r = await Promise.resolve(M().apply(entries, true));
   if (PEND.length) M().pedir(PEND);
   const g = M().resumenGuardado ? M().resumenGuardado() : null;
@@ -525,7 +610,7 @@ async function guardar(entries, divs, reemplazar) {
   }
   $("impDone").className = "msg ok";
   try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: reemplazar ? "importar-reemplazar" : "importar-agregar", title: "importó un archivo", event: true }); } catch (e) { /* opcional */ }
-  $("impDone").innerHTML = `<b>✓ Guardado en tu cuenta:</b> ${g ? `${g.activos} activos en cartera (${esc(g.tickers.join(", "))}) y ${g.ops} operaciones` : "listo"}${nd ? ` · ${nd} cobro(s) de dividendos` : ""}.`;
+  $("impDone").innerHTML = `<b>✓ Guardado en tu cuenta:</b> ${g ? `${g.activos} activos en cartera (${esc(g.tickers.join(", "))}) y ${g.ops} operaciones` : "listo"}${nd ? ` · ${nd} cobro(s) de dividendos` : ""}${nb ? ` · ${nb} ${nb === 1 ? "bono u ON" : "bonos y ON"} en Argentina → Mi renta` : ""}.`;
   done();
 }
 $("impAdd").onclick = () => { if (RESULT && MERGED) guardar(MERGED.entries, DIVRES, false); };
