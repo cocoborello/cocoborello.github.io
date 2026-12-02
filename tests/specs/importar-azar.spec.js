@@ -61,7 +61,7 @@ function generar(seed) {
   }
   // acciones de la bolsa porteña y CEDEARs que no están en la base (se buscan al instante en data912, simulado)
   const bonos = {};
-  for (const [t, clave, pesos, r] of [["METR", "METR.BA", 2000, 1], ["JMIA", "JMIA", 9000, 2]]) {
+  for (const [t, clave, pesos, r] of [["METR", "METR.BA", 2000, 1], ["ZJMA", "ZJMA", 9000, 2]]) {
     if (!si(0.3)) continue;
     const ds = Array.from({ length: 1 + Math.floor(R() * 3) }, () => uno(fechas.filter((d) => d >= "2026-09-01"))).sort();
     let tengo = 0;
@@ -179,8 +179,8 @@ test.describe("Importador con archivos al azar", () => {
       await p.route(/raw\.githubusercontent\.com\/.*\/datos\/universo\.json/, ok({ t: [] }));
       await p.route(/data912\.com\/historical\//, ok({ Error: "no tengo ese ticker" }));
       await p.route(/data912\.com\/historical\/stocks\/METR$/, ok(velas(2000)));
-      await p.route(/data912\.com\/historical\/cedears\/JMIA$/, ok(velas(9000)));
-      await p.route(/data912\.com\/live\/usa_stocks/, ok([{ symbol: "JMIA", c: (9000 / 1752.6) * 2 }]));
+      await p.route(/data912\.com\/historical\/cedears\/ZJMA$/, ok(velas(9000)));
+      await p.route(/data912\.com\/live\/usa_stocks/, ok([{ symbol: "ZJMA", c: (9000 / 1752.6) * 2 }]));
       await p.route(/data912\.com\/live\/arg_bonds/, ok([{ symbol: "TX28", c: 1429.5 }, { symbol: "AL30", c: 81920 }]));
       await p.route(/data912\.com\/live\/arg_notes/, ok([{ symbol: "S29E7", c: 107.42 }]));
       await p.route(/data912\.com\/live\/arg_corp/, ok([]));

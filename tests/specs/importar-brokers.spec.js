@@ -289,7 +289,7 @@ test.describe("Importar: fallas encontradas y corregidas", () => {
 });
 
 test.describe("Importar: acciones argentinas y bonos", () => {
-  // data912 simulado: METR (BYMA, en pesos), el CEDEAR de JMIA (en pesos) y el precio de JMIA en EE. UU.
+  // data912 simulado: METR (BYMA, en pesos), el CEDEAR de ZJMA (en pesos) y el precio de ZJMA en EE. UU.
   const rutas = async (page) => {
     await page.route(/raw\.githubusercontent\.com\/.*\/datos\/universo\.json/, (r) => r.fulfill({ json: { t: [] } }));
     const serie = (px) => { const L = []; for (let d = new Date("2026-09-01"); d <= new Date("2026-12-01"); d.setDate(d.getDate() + 1)) if (d.getDay() % 6) L.push({ date: d.toISOString().slice(0, 10), o: px, h: px, l: px, c: px, v: 1 }); return L; };
@@ -301,10 +301,10 @@ test.describe("Importar: acciones argentinas y bonos", () => {
     await page.route(/data912\.com\/live\/arg_notes/, vivo([{ symbol: "S29E7", c: 107.42, pct_change: 0 }]));
     await page.route(/data912\.com\/live\/arg_corp/, vivo([]));
     await page.route(/data912\.com\/historical\/stocks\/METR$/, (r) => r.fulfill({ json: serie(2000), headers: { "access-control-allow-origin": "*" } }));
-    await page.route(/data912\.com\/historical\/cedears\/JMIA$/, (r) => r.fulfill({ json: serie(9000), headers: { "access-control-allow-origin": "*" } }));
-    await page.route(/data912\.com\/live\/usa_stocks/, (r) => r.fulfill({ json: [{ symbol: "JMIA", c: (9000 / 1752.6) * 2 }], headers: { "access-control-allow-origin": "*" } }));
+    await page.route(/data912\.com\/historical\/cedears\/ZJMA$/, (r) => r.fulfill({ json: serie(9000), headers: { "access-control-allow-origin": "*" } }));
+    await page.route(/data912\.com\/live\/usa_stocks/, (r) => r.fulfill({ json: [{ symbol: "ZJMA", c: (9000 / 1752.6) * 2 }], headers: { "access-control-allow-origin": "*" } }));
   };
-  test("METR y JMIA se buscan al instante; bonos en dólares y en pesos van a Tus bonos; TX26 vencido se explica", async ({ page }) => {
+  test("METR y ZJMA se buscan al instante; bonos en dólares y en pesos van a Tus bonos; TX26 vencido se explica", async ({ page }) => {
     const consola = [];
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR_|gstatic\.com|binance|WebSocket connection/.test(m.text())) consola.push(m.text()); });
     const errores = await abrir(page, { rutas }); await sesion(page);
@@ -314,7 +314,7 @@ test.describe("Importar: acciones argentinas y bonos", () => {
     expect(metr.length).toBe(1);
     expect(metr[0].q).toBe(300);
     cerca(metr[0].px, 2000 / 1617.3, 0.03); // 2.000 pesos al CCL del 15/10
-    const jmia = L.filter((e) => e.t === "JMIA");
+    const jmia = L.filter((e) => e.t === "ZJMA");
     expect(jmia.length).toBe(1);
     expect(jmia[0].q).toBe(5); // 10 CEDEAR con ratio 2 = 5 acciones
     cerca(jmia[0].px, (9000 / 1670) * 2, 0.03);
@@ -339,5 +339,40 @@ test.describe("Importar: acciones argentinas y bonos", () => {
     await expect(page.locator("#miaBonos")).toContainText("Letra en pesos");
     await expect(page.locator("#miaBonos")).toContainText("$ 71.475"); // 5.000 nominales de TX28 a $ 1.429,50
     expect(errores.concat(consola)).toEqual([]);
+  });
+});
+
+test.describe("Compará con tu broker (tenencia de Balanz)", () => {
+  test("el PDF de posición consolidada cierra lo que ya no está, vende lo que sobra y suma lo que falta", async ({ page }) => {
+    const errs = await preparar(page);
+    await importar(page, B("balanz-movimientos.csv")); // deja abiertos AAPL 2, MSFT 1, NVDA 2, KO 5 (acciones de EE. UU.)
+    expect(await resumen(page)).toMatchObject({ MSFT: { abierta: 1 }, NVDA: { abierta: 2 } });
+    await page.setInputFiles("#concFile", FIXT(B("balanz-posicion-consolidada.pdf")));
+    const res = page.locator("#concRes");
+    await expect(res).toContainText("al 01/12/2026", { timeout: 20_000 });
+    await expect(res.locator(".conc-f.conc-no-esta")).toContainText("MSFT"); // la vendió y el archivo no lo trae
+    await expect(res.locator(".conc-f.conc-sobra")).toContainText("NVDA"); // 24 CEDEAR = 1 acción; la app tenía 2
+    await expect(res.locator(".conc-f.conc-falta")).toContainText("MELI"); // 60 CEDEAR = 0,5 acción, comprados antes del archivo
+    await expect(res.locator(".conc-f.conc-ok")).toHaveCount(2); // AAPL y KO coinciden
+    await expect(res).not.toContainText("BALANZ AHORRO"); // el FCI no es una acción
+    await page.check('#concRes .conc-f.conc-falta input[type="checkbox"]');
+    await page.click("#concAplicar");
+    await expect(page.locator("#concMsg")).toContainText("Listo");
+    const r = await resumen(page);
+    expect(r.MSFT.abierta).toBe(0);
+    expect(r.NVDA.abierta).toBeCloseTo(1, 6);
+    expect(r.MELI.abierta).toBeCloseTo(0.5, 6);
+    expect(r.AAPL.abierta).toBeCloseTo(2, 6);
+    await expect(res).toContainText("Todo coincide");
+    expect(errs()).toEqual([]);
+  });
+
+  test("también se puede pegar la tenencia como texto", async ({ page }) => {
+    await preparar(page);
+    await importar(page, B("balanz-movimientos.csv"));
+    await page.click("#concBox summary");
+    await page.fill("#concTxt", "AAPL 40\nKO 25\nNVDA 48\nMSFT 30");
+    await page.click("#concLeer");
+    await expect(page.locator("#concRes")).toContainText("Todo coincide");
   });
 });

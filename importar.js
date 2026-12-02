@@ -512,6 +512,11 @@ async function run() {
   // (precio por 100 nominales, moneda equivocada, ratio que cambió). No se toca: se avisa para revisarla.
   const raros = mode === "mep" ? ops.filter((o) => o.side === "C" && o.us > 0 && o.usd > 0 && Math.abs(Math.log(o.usd / o.us)) > Math.log(1.35)) : [];
   if (raros.length) txt += `<div class="imp-pend"><b>Revisá ${raros.length === 1 ? "esta compra" : "estas compras"}:</b> el costo quedó muy distinto del precio de ese día. ${raros.slice(0, 5).map((o) => `${esc(o.t)} el ${fd(o.f)}: te quedó a US$ ${o.usd.toLocaleString("es-AR", { maximumFractionDigits: 2 })} por acción y ese día cotizaba US$ ${o.us.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`).join("; ")}${raros.length > 5 ? "…" : ""}. Si el ratio del CEDEAR no es el correcto, corregilo en la tabla de abajo.</div>`;
+  // ¿qué período cubre el archivo? Si termina hace rato, seguro faltan movimientos (por ejemplo, ventas posteriores)
+  { const fs2 = ops.map((o) => o.f).concat(divRows.map((d2) => d2.f)).sort(), f1 = fs2[fs2.length - 1];
+    if (f1) { const dias = (new Date(hoy) - new Date(f1)) / 864e5;
+      txt += dias > 60 ? `<div class="imp-pend"><b>Este archivo va del ${fd(fs2[0])} al ${fd(f1)}.</b> Si compraste o vendiste después, esas operaciones no están: importá también los movimientos posteriores con <b>"Agregar"</b> (no se duplica nada), o al terminar usá <b>"Compará con tu broker"</b> (abajo) para dejar la cartera igual a tu tenencia de hoy.</div>`
+        : ` <span class="sub">El archivo va del ${fd(fs2[0])} al ${fd(f1)}.</span>`; } }
   txt += bonosTxt;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
   show(RESULT, txt + skipText(skip, start));
@@ -520,6 +525,9 @@ async function run() {
 // ratios de CEDEAR que ya usó este usuario (se guardan en el dispositivo al confirmar una importación)
 const RKEY = () => "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");
 // ratio de CEDEAR conocido (tabla o aprendido de tus importaciones), para la calculadora de Gráficos
+// para "Compará con tu broker": el mismo reconocimiento de tickers que el importador (alias, D/C, acciones porteñas)
+window.__impTicker = (raw, S) => { let tk = pickTicker(raw, S); if (tk && !S[tk.t]) { const lo = localDe(tk, S); if (lo) tk = lo; } return tk; };
+window.__impSnap = (r) => snap(r);
 window.__ratioCedear = (t) => { const a = ratiosGuardados(); return a[t] || CEDEAR[t] || null; };
 function ratiosGuardados() { try { return JSON.parse(localStorage.getItem(RKEY()) || "{}"); } catch (e) { return {}; } }
 function guardarRatios() { try { const R = ratiosGuardados(); for (const t in RINFO_G) if (RINFO_G[t].r) R[t] = RINFO_G[t].r; localStorage.setItem(RKEY(), JSON.stringify(R)); } catch (e) { /* sin almacenamiento */ } }

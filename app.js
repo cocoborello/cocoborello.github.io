@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021703";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021713";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1130,6 +1130,20 @@ window.__mia = {
     const c = cartSel(); if (c && c !== "Principal") entries.forEach((e) => { if (!e.c) e.c = c; });
     if (replace) MIA = MIA.filter((m) => !enCart(m)); // "Reemplazar" solo toca la cartera que estás viendo
     MIA.push(...entries); const ok = saveMia(); renderMia(); renderNews(); return ok; },
+  // "Compará con tu broker": lo abierto por activo y los ajustes (venta o compra al precio de mercado de la fecha de la tenencia)
+  abiertas: () => { const o = {}; MIAv().forEach((m) => { if (m.pv != null) return; const x = o[m.t] || (o[m.t] = { q: 0, sinQ: 0, f0: m.f }); if (m.q > 0) x.q += m.q; else x.sinQ++; if (m.f < x.f0) x.f0 = m.f; }); return o; },
+  precio: (t, f) => makeAt(allSeries())(t, f),
+  ajustar(lista, f) {
+    const at = makeAt(allSeries()), err = [], nuevos = [];
+    for (const a of lista) {
+      const p = at(a.t, f);
+      if (!(p > 0)) { err.push(`${a.t}: no hay precio para el ${fd(f)}`); continue; }
+      if (a.vender) { const e = sellFIFO(a.t, f, a.todo ? 0 : a.vender, p); if (e) err.push(e); }
+      else if (a.comprar > 0) nuevos.push({ id: `${a.t}-${f}-conc-${Math.random().toString(36).slice(2, 8)}`, t: a.t, f, px: rnd(p, 4), q: rnd(a.comprar, 6), ...(cartSel() && cartSel() !== "Principal" ? { c: cartSel() } : {}) });
+    }
+    MIA.push(...nuevos); saveMia(); renderMia(); renderNews(); reIni();
+    return err;
+  },
   resumenGuardado: () => ({ ops: MIAv().length, activos: new Set(MIAv().filter((m) => !m.fv).map((m) => m.t)).size, tickers: [...new Set(MIAv().filter((m) => !m.fv).map((m) => m.t))].sort() }),
   applyDiv(list, replace) {
     const Au = window.__auth; if (!Au || !Au.putDiv) return 0;
@@ -1184,6 +1198,7 @@ function sellFIFO(t, f, qty, p) {
 // lo que está guardado en la cuenta, activo por activo (para comparar con el broker)
 function renderRevision() {
   const box = $("revTbl"); if (!box) return;
+  if (!window.__conciliar && $("concFile")) modulo("conciliar.js").catch(() => {}); // "Compará con tu broker"
   let R = {}; try { R = JSON.parse(LS.get("cc.ratios." + ((window.__auth && window.__auth.uid) || "anon")) || "{}"); } catch (e) { R = {}; }
   const g = {};
   MIAv().forEach((m) => { const x = g[m.t] || (g[m.t] = { q: 0, n: 0, f0: m.f, sinQ: 0, ce: 0 }); x.n++; if (m.f < x.f0) x.f0 = m.f; if (m.fv) { x.ce++; return; } if (m.q > 0) x.q += m.q; else x.sinQ++; });

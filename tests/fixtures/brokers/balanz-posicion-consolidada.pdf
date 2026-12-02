@@ -1,0 +1,47 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 698 >>
+stream
+BT /F1 10 Tf 40 800 Td 14 TL
+(Balanz Capital Valores S.A.U.) Tj T*
+(Posicion consolidada al 01/12/2026) Tj T*
+(Comitente: 000000 - Cuenta de prueba) Tj T*
+(Moneda Pesos) Tj T*
+(Especie Descripcion Cantidad Precio Monto %) Tj T*
+(Acciones / CEDEARs) Tj T*
+(AAPL CEDEAR APPLE INC. 40 22.150,00 886.000,00 31,2%) Tj T*
+(NVDA CEDEAR NVIDIA CORP. 24 9.870,50 236.892,00 8,3%) Tj T*
+(KO CEDEAR COCA COLA CO. 25 19.010,00 475.250,00 16,7%) Tj T*
+(MELI CEDEAR MERCADOLIBRE INC. 60 26.540,00 1.592.400,00 41,5%) Tj T*
+(Fondos Comunes de Inversion) Tj T*
+(BALANZ AHORRO FCI BALANZ AHORRO PESOS CLASE A 1.000 52,10 52.100,00 1,8%) Tj T*
+(Disponible Pesos 123.456,78) Tj T*
+(Total 3.366.098,78 100,0%) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000990 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1087
+%%EOF
