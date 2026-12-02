@@ -1618,3 +1618,19 @@ body.sig-on .inst-fab { display: none; } /* mientras se ve el aviso, el botón d
 .bf-emi th { text-align: left; color: var(--mut); font-weight: 600; width: 40%; }
 dialog.gcfg.ag-det:has(.bf-datos) { width: min(1100px, calc(100vw - 24px)); }
 .bf-datos .bf-col:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); border-right: 0; }
+
+/* Fundamentales: resumen del puntaje y valor intrínseco con medidor */
+.fs-res { margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.fs-res.lr-g { border-color: color-mix(in srgb, var(--pos) 45%, transparent); } .fs-res.lr-r { border-color: color-mix(in srgb, var(--neg) 45%, transparent); } .fs-res.lr-y { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.fs-ver { font-size: 17px; display: flex; align-items: center; gap: 6px; }
+.fs-res p { margin: 6px 0 0; line-height: 1.5; }
+.vrc-top { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 16px; align-items: center; }
+.vrc-g { width: 100%; height: auto; }
+.vrc-tx { font: 600 11px var(--f); fill: var(--mut); }
+.vrc-n { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.vrc-n > div { display: grid; gap: 2px; }
+.vrc-n span { font-size: 13px; color: var(--mut); }
+.vrc-n b { font: 800 24px/1.1 var(--f-num); font-variant-numeric: tabular-nums; }
+.vrc-n small { font-size: 12px; color: var(--mut); }
+.vrc .dc-kpi { margin-top: 12px; }
+@media (max-width: 620px) { .vrc-top { grid-template-columns: 1fr; } .vrc-g { max-width: 240px; margin: 0 auto; } .vrc-n { grid-template-columns: 1fr 1fr 1fr; } .vrc-n b { font-size: 19px; } }

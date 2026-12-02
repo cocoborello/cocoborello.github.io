@@ -17,11 +17,16 @@ for (const t of ["NVDA", "JPM"]) {
     const dc = page.locator("#gFund .dc");
     await expect(dc).toBeVisible({ timeout: 15_000 });
     await expect(dc.locator(".lr-t")).toHaveText(/Comprar|Esperar|Evitar|Seguir|Interesante|Sin datos/);
-    await expect(dc).toContainText("Convicción");
+    await expect(page.locator("#gFund")).toContainText("Convicción");
     await expect(page.locator("#gFund .fs-c")).toHaveCount(6);
     await expect(page.locator("#gFund .fs-nota")).toHaveText(/^[A-E]$/);
+    // lo primero: el puntaje general con el resumen de por qué tiene esa nota; después "Qué hacer"
+    await expect(page.locator("#gFund > section.card").nth(1)).toHaveClass(/\bfs\b/);
+    await expect(page.locator("#gFund .fs .fs-res")).toContainText(/La sostienen|Ningún pilar se destaca/);
     if (t === "NVDA") {
-      await expect(dc).toContainText("Valor intrínseco"); await expect(dc.locator(".vi .vi-r")).toHaveCount(2);
+      const vr = page.locator("#gFund .vrc"); // el valor intrínseco va más abajo, en su propia tarjeta con el medidor
+      await expect(vr).toContainText("Valor intrínseco"); await expect(vr.locator("svg.vrc-g")).toBeVisible(); await expect(vr.locator(".vrc-m tbody tr")).toHaveCount(3);
+      expect(await page.evaluate(() => { const c = [...document.querySelectorAll("#gFund > section.card")]; return c.indexOf(document.querySelector("#gFund .vrc")) > c.indexOf(document.querySelector("#gFund .dc")); })).toBe(true);
       await expect(page.locator("#gFund")).toContainText("% del sector");
     }
     // tocar un pilar abre su detalle

@@ -335,7 +335,29 @@ export async function puntaje(t, base = "data/") {
     cats: cats.filter((c) => PESOS[c.k]).map((c) => ({ t: c.t, score: c.score })) };
 }
 
-// ---------- tarjeta de decisión: veredicto, valor intrínseco, a favor / en contra, chequeos profesionales ----------
+// ---------- valor intrínseco: medidor barata / justa / cara, los números y cada método ----------
+function valorCard(t, x, VR, D, kpi) {
+  if (!VR) return "";
+  const p = x.precio, prem = p / VR.vr - 1, k = Math.max(-0.5, Math.min(0.5, prem)), ang = k * 180; // −50 % → izquierda, +50 % → derecha
+  const R = 80, cx = 100, cy = 96, pt = (deg, r = R) => { const a = ((deg - 90) * Math.PI) / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  const arco = (d0, d1, col) => { const [x0, y0] = pt(d0), [x1, y1] = pt(d1); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${col}" stroke-width="16" fill="none"/>`; };
+  const [nx, ny] = pt(ang, R - 22);
+  const estado = prem <= -0.2 ? ["Barata", "pos"] : prem <= -0.05 ? ["Algo barata", "pos"] : prem < 0.05 ? ["Precio justo", ""] : prem < 0.2 ? ["Algo cara", "neg"] : ["Cara", "neg"];
+  return `<section class="card vrc"><div class="card-h"><div><h2>Valor intrínseco</h2><span class="sub">lo que vale ${esc(t)} según sus números, contra lo que cotiza</span></div><span class="chip">${esc(estado[0])}</span></div>
+    <div class="vrc-top">
+      <svg class="vrc-g" viewBox="0 0 200 112" role="img" aria-label="${esc(t)} cotiza ${esc(pcs(prem, 0))} ${prem < 0 ? "por debajo" : "por encima"} de su valor intrínseco: ${esc(estado[0].toLowerCase())}">
+        ${arco(-90, -54, "var(--pos)")}${arco(-54, -18, "color-mix(in srgb, var(--pos) 55%, var(--warn))")}${arco(-18, 18, "var(--warn)")}${arco(18, 54, "color-mix(in srgb, var(--neg) 55%, var(--warn))")}${arco(54, 90, "var(--neg)")}
+        <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="7" fill="var(--ink)"/>
+        <text x="16" y="110" class="vrc-tx">Barata</text><text x="184" y="110" text-anchor="end" class="vrc-tx">Cara</text>
+      </svg>
+      <div class="vrc-n"><div><span>Cotiza hoy</span><b>${M(p)}</b></div><div><span>Debería valer</span><b class="${VR.vr >= p ? "pos" : "neg"}">${M(VR.vr)}</b><small>rango ${M(VR.lo)} a ${M(VR.hi)}</small></div><div><span>${VR.pot >= 0 ? "Podría subir" : "Tendría que bajar"}</span><b class="${VR.pot >= 0 ? "pos" : "neg"}">${pcs(VR.pot, 0)}</b><small>hasta su valor intrínseco</small></div></div>
+    </div>
+    <div class="dc-kpi">${kpi}</div>
+    <div class="tbl-wrap"><table class="mtab vrc-m"><thead><tr><th>Método</th><th class="n">Valor</th><th class="n">Contra hoy</th></tr></thead><tbody>${VR.metodos.map((m) => `<tr><td><b>${esc(m.k)}</b><small class="sub" style="display:block">${esc(m.d)}</small></td><td class="n">${M(m.v)}</td><td class="n ${m.v >= p ? "pos" : "neg"}">${pcs(m.v / p - 1, 0)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">El valor intrínseco es la mediana de ${VR.metodos.length} métodos independientes. Es una estimación: sirve para comparar, no es un precio objetivo.</p></section>`;
+}
+
+// ---------- tarjeta de decisión: veredicto, a favor / en contra, chequeos profesionales ----------
 function lectura(t, x, f, cats, total, VR, D) {
   const filas = cats.filter((c) => PESOS[c.k]).flatMap((c) => c.filas.filter((r) => r.c === "g" || r.c === "r").map((r) => ({ ...r, cat: c.t })));
   // una de cada categoría primero, así se ve el panorama completo y no cuatro de lo mismo
@@ -365,27 +387,15 @@ function lectura(t, x, f, cats, total, VR, D) {
   const li = (L, cl) => L.map((r) => `<li><span class="fp ${cl}">${esc(r.txt)}</span> ${esc(r.l)}${r.rel != null ? ` <small class="sub">· mejor que el ${Math.round(r.rel * 100)} % de su sector</small>` : ""}</li>`).join("");
   const p = x.precio;
   const kpi = [
-    VR && `<div class="dc-k"><span>Valor intrínseco</span><b>${M(VR.vr)}</b><small>rango ${M(VR.lo)} a ${M(VR.hi)}</small></div>`,
     VR && `<div class="dc-k"><span>Margen de seguridad</span><b class="${VR.mos >= 0 ? "pos" : "neg"}">${pcs(VR.mos, 0)}</b><small>${VR.mos >= 0 ? "cotiza por debajo de su valor" : "cotiza por encima de su valor"}</small></div>`,
     `<div class="dc-k"><span>${D.compra ? "Zona de compra" : "Precio de hoy"}</span><b>${D.compra ? "≤ " + M(D.compra) : M(p)}</b><small>${D.compra ? `${pcs(D.compra / p - 1, 0)} desde hoy (15 % bajo su valor)` : x.vivo ? "en vivo" : "último cierre"}</small></div>`,
     `<div class="dc-k"><span>Convicción</span><b>${D.conv}</b><small>${D.conv === "Alta" ? "datos completos y métodos que coinciden" : D.conv === "Media" ? "datos parciales o métodos dispares" : "pocos datos: tomalo con pinzas"}</small></div>`,
   ].filter(Boolean).join("");
-  const vi = VR ? (() => {
-    const mx = Math.max(p, VR.vr) * 1.15, w = (v) => Math.max(2, Math.min(100, (v / mx) * 100)).toFixed(1), barato = VR.vr >= p, desc = 1 - p / VR.vr;
-    const rlo = w(VR.lo), rhi = w(VR.hi), corta = VR.hi > mx;
-    return `<div class="vi" role="img" aria-label="Cotiza ${esc(M(p))}; debería valer ${esc(M(VR.vr))}">
-      <div class="vi-r"><span>Cotiza hoy</span><div class="vi-t"><i class="vi-b vi-p" style="width:${w(p)}%"></i></div><b>${M(p)}</b></div>
-      <div class="vi-r"><span>Debería valer</span><div class="vi-t"><i class="vi-b ${barato ? "vi-g" : "vi-n"}" style="width:${w(VR.vr)}%"></i><i class="vi-rg${corta ? " corta" : ""}" style="left:${rlo}%;width:${Math.max(1, rhi - rlo)}%" title="Rango de los métodos: ${esc(M(VR.lo))} a ${esc(M(VR.hi))}"></i><i class="vi-hoy" style="left:${w(p)}%"></i></div><b class="${barato ? "pos" : "neg"}">${M(VR.vr)}</b></div>
-      <p class="vi-d ${barato ? "pos" : "neg"}">${barato ? `Cotiza <b>${pc0(desc)} por debajo</b> de lo que vale: podría subir <b>${pcs(VR.pot, 0)}</b> hasta su valor intrínseco.` : `Cotiza <b>${pc0(-VR.mos)} por encima</b> de lo que vale: tendría que bajar <b>${pcs(VR.pot, 0)}</b> para quedar en su valor intrínseco.`}</p>
-      <p class="note vi-n2">La línea fina es el rango entre el método más bajo (${M(VR.lo)}) y el más alto (${M(VR.hi)}); la marca vertical, el precio de hoy.</p></div>`; })() : "";
-  const barra = VR ? (() => { const lo = Math.min(VR.lo, p) * 0.95, hi = Math.max(VR.hi, p) * 1.05, P = (v) => (((v - lo) / (hi - lo || 1)) * 100).toFixed(1);
-    return `<div class="vr"><div class="vr-b"><span class="vr-r" style="left:${P(VR.lo)}%;width:${P(VR.hi) - P(VR.lo)}%"></span>${VR.metodos.map((m) => `<i class="vr-m" style="left:${P(m.v)}%" title="${esc(m.k)}: ${M(m.v)}"></i>`).join("")}<i class="vr-v" style="left:${P(VR.vr)}%"></i><i class="vr-p" style="left:${P(p)}%"></i></div>
-      <div class="legend"><span><i style="background:var(--ink)"></i>Precio de hoy</span><span><i style="background:var(--accent)"></i>Valor intrínseco</span><span><i style="background:var(--mut)"></i>Cada método</span></div>
-      <details class="fold vr-met"><summary><span>Cómo se calcula el valor intrínseco</span></summary><table class="mtab"><tbody>${VR.metodos.map((m) => `<tr><td><b>${esc(m.k)}</b><small class="sub" style="display:block">${esc(m.d)}</small></td><td class="n">${M(m.v)}</td><td class="n ${m.v >= p ? "pos" : "neg"}">${pcs(m.v / p - 1, 0)}</td></tr>`).join("")}</tbody></table><p class="note">El valor intrínseco es el del medio cuando hay tres métodos, o el más bajo cuando hay dos (para no exagerar). Es una estimación con supuestos (crecimiento, tasa de descuento): sirve para ubicar el precio, no es un número exacto.</p></details></div>`; })() : "";
+  lectura.valor = valorCard(t, x, VR, D, kpi);
   return `<section class="card lr dc lr-${D.c}"><div class="card-h"><div><span class="lbl">Qué hacer con ${esc(t)}</span><h2 class="lr-t"><span class="dc-ic" aria-hidden="true">${D.ic}</span> ${esc(D.t)}</h2></div><span class="chip">Nota ${nota(total)} · ${total ?? "—"}/100</span></div>
-    <p class="lr-d">${D.d}${x.vivo ? " Calculado con el precio de ahora." : ""}</p>
+    <p class="lr-d sub">${x.vivo ? "Calculado con el precio de ahora. " : ""}El porqué está en el resumen de arriba; acá, el detalle a favor y en contra.</p>
     ${D.aviso ? `<p class="dc-av"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> ${esc(D.aviso)}</p>` : ""}
-    ${vi}<div class="dc-kpi">${kpi}</div>${barra}
+    ${VR ? "" : `<div class="dc-kpi">${kpi}</div>`}
     ${fuertes.length || debiles.length ? `<div class="lr-fc">${fuertes.length ? `<div><b class="pos">A favor</b><ul>${li(fuertes, "g")}</ul></div>` : ""}${debiles.length ? `<div><b class="neg">En contra</b><ul>${li(debiles, "r")}</ul></div>` : ""}</div>` : ""}
     ${chk.length ? `<div class="dc-chk">${chk.map((c) => `<div class="dc-c ${c.c}"><span>${esc(c.t)}</span><b>${esc(c.v)}</b><small>${esc(c.d)}</small></div>`).join("")}</div>` : ""}
     ${bal ? `<p class="sub lr-p">${bal}</p>` : ""}${notas}
@@ -419,6 +429,10 @@ export async function renderFundamental(box, t, base = "data/", sinDatos = null)
   const VR = valorRazonable(x, f, SEC); x.mos = VR ? VR.mos : null; // el margen de seguridad también puntúa en Valuación
   const cats = evaluar(x, f.sector, SEC), total = totalDe(cats), D = decidir(x, f, cats, total, VR);
   const pil = cats.filter((c) => PESOS[c.k]), nInd = pil.reduce((s, c) => s + c.n, 0);
+  // resumen de POR QUÉ tiene esa nota: el veredicto, los pilares que la sostienen y los que la bajan
+  const ord = pil.filter((c) => c.score != null).sort((a, b) => b.score - a.score), altos = ord.filter((c) => c.score >= 65).slice(0, 3), bajos = ord.filter((c) => c.score < 45).slice(-3).reverse();
+  const resumen = `<div class="fs-res lr-${D.c}"><div class="fs-ver"><span class="dc-ic" aria-hidden="true">${D.ic}</span> <b>${esc(D.t)}</b></div><p>${D.d}</p>
+    <p class="sub">${altos.length ? `La sostienen <b>${altos.map((c) => `${esc(c.t.toLowerCase())} (${c.score})`).join(", ")}</b>.` : "Ningún pilar se destaca."} ${bajos.length ? `La bajan <b>${bajos.map((c) => `${esc(c.t.toLowerCase())} (${c.score})`).join(", ")}</b>.` : "Ningún pilar está flojo."}${VR ? ` Según sus números vale ${M(VR.vr)} y cotiza ${M(x.precio)}.` : ""}</p></div>`;
   const score = `<section class="card fs"><div class="fs-main"><div class="fs-ring" style="--p:${total || 0};--c:${colorScore(total)}"><b>${total ?? "—"}</b><span>de 100</span></div>
     <div><div class="lbl">Puntaje fundamental</div><div class="mid" style="color:${colorScore(total)}"><span class="fs-nota" style="border-color:${colorScore(total)}">${nota(total)}</span> ${textoScore(total)}</div><p class="sub">Resume ${nInd} indicadores clásicos y modernos en 6 pilares${SEC && SEC.s && SEC.s[f.sector] ? `, comparando cada uno con las demás empresas de ${esc(SECTORES[f.sector] || f.sector)}` : ""}. Pesan más la calidad del negocio y la valuación (25 % cada una), después el crecimiento (20 %), la solidez (15 %), la tendencia (10 %) y analistas y accionistas (5 %).</p></div></div>
     <div class="fs-cats">${pil.map((c) => `<a class="fs-c" href="#fc-${c.k}"><span>${esc(c.t)} <small>${Math.round(PESOS[c.k] * 100)} %</small></span><div class="bar-t"><i style="width:${c.score ?? 0}%;background:${colorScore(c.score)}"></i></div><b style="color:${colorScore(c.score)}">${c.score ?? "—"}</b></a>`).join("")}</div>
@@ -444,7 +458,8 @@ export async function renderFundamental(box, t, base = "data/", sinDatos = null)
     ${tabla("Balance", f.balance, [["activos", "Activos"], ["pasivos", "Pasivos"], ["pn", "Patrimonio"], ["caja", "Caja"], ["deuda", "Deuda"]])}
     ${tabla("Flujo de fondos", f.flujos, [["flujo_operativo", "Flujo operativo"], ["capex", "Inversiones (capex)"], ["fcf", "Flujo de caja libre"], ["recompras", "Recompra de acciones"], ["dividendos", "Dividendos pagados"]])}</section>`;
 
-  box.innerHTML = head + lectura(t, x, f, cats, total, VR, D) + score + obj + rango + catsHTML + est +
+  const lec = lectura(t, x, f, cats, total, VR, D);
+  box.innerHTML = head + score.replace('<div class="fs-cats">', resumen + '<div class="fs-cats">') + lec + (lectura.valor || "") + obj + rango + catsHTML + est +
     `<p class="note" style="margin:14px 2px 0">Datos de Yahoo Finance, actualizados el ${esc(String(f.actualizado || "").split("-").reverse().join("/"))}. Los colores combinan referencias generales con la comparación contra su sector (en bancos y aseguradoras la deuda y la liquidez se leen distinto y no se puntúan). Es información para analizar, no una recomendación de compra o venta.</p>`;
   // los accesos a cada pilar abren su tarjeta (sin tocar la dirección de la página)
   box.querySelectorAll(".fs-c").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const d = box.querySelector(a.getAttribute("href")); if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } }));
