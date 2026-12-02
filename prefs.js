@@ -105,3 +105,18 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciarUI); else iniciarUI();
 })();
+
+// ---------- vibración al tocar (respuesta física): barra de abajo, solapas y secciones ----------
+// Android: navigator.vibrate (solo después de un toque, que es justo cuando se usa). iPhone (Safari 18+): un interruptor
+// nativo escondido da un "toque" del motor de vibración. Se respeta "reducir movimiento" y la preferencia cc.vibrar=0.
+(function () {
+  let sw = null;
+  const ios = () => { if (!sw) { const l = document.createElement("label"), i = document.createElement("input"); i.type = "checkbox"; i.setAttribute("switch", ""); l.style.cssText = "position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none"; l.setAttribute("aria-hidden", "true"); i.tabIndex = -1; l.appendChild(i); document.body.appendChild(l); sw = l; } sw.click(); };
+  window.__vibrar = (ms = 8) => {
+    try { if (localStorage.getItem("cc.vibrar") === "0") return; } catch (e) { /* sin almacenamiento */ }
+    try { if (navigator.vibrate) { navigator.vibrate(ms); return; } if (/iP(hone|ad|od)/.test(navigator.userAgent)) ios(); } catch (e) { /* sin vibración */ }
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-bnav],.tab,[data-st],[data-ags],[data-gs],.as-fab,.as-sug button,[data-fu]")) window.__vibrar(8);
+  }, true);
+})();

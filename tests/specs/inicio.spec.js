@@ -99,19 +99,21 @@ test("la barra de abajo navega en el celular", async ({ page }, info) => {
 
 test.describe("animación de apertura", () => {
   test.use({ reducedMotion: "no-preference" });
-  test("aparece cada vez que se abre, espera el toque y vibra", async ({ page }) => {
+  test("aparece al abrir, entra sola sin tocar, tocar la salta y la app vibra al tocar", async ({ page }) => {
     await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
     await page.addInitScript(() => { navigator.vibrate = (p) => { (window.__vibs = window.__vibs || []).push(p); return true; }; });
     await page.goto("/index.html");
     await expect(page.locator("#splash")).toBeVisible();
-    await page.waitForTimeout(3000);
-    await expect(page.locator("#splash")).toBeVisible(); // espera el toque (hasta 7 segundos)
-    await page.locator("#splash").click();
-    await expect(page.locator("#splash")).toBeHidden({ timeout: 3000 });
-    expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(0);
+    await expect(page.locator(".sp-velas i")).toHaveCount(8);
+    await expect(page.locator("#splash")).toBeHidden({ timeout: 4500 }); // entra sola (~2,6 s), sin "tocá para entrar"
+    expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(0); // vibra en las pisadas
     await page.reload();
-    await expect(page.locator("#splash")).toBeVisible(); // vuelve a aparecer al abrir de nuevo
-    await expect(page.locator("#splash")).toBeHidden({ timeout: 9000 }); // sin tocar, entra sola
+    await expect(page.locator("#splash")).toBeVisible();
+    await page.locator("#splash").click();
+    await expect(page.locator("#splash")).toBeHidden({ timeout: 1500 }); // tocar la salta
+    const antes = await page.evaluate(() => window.__vibs.length);
+    await page.locator('#t-graf, .bnav [data-bnav="graf"]').locator("visible=true").first().click();
+    expect(await page.evaluate(() => window.__vibs.length)).toBeGreaterThan(antes); // respuesta física al tocar la barra
   });
 });
 

@@ -1033,7 +1033,7 @@ div.mk { cursor: default; }
 .sp-dust i:nth-child(4) { --dx: 70px; --dy: -14px; } .sp-dust i:nth-child(5) { --dx: 44px; --dy: -26px; animation-delay: .62s; } .sp-dust i:nth-child(6) { --dx: 22px; --dy: -8px; animation-delay: .94s; }
 .sp-t { position: relative; font: 800 42px/1 var(--f-num); margin-top: 18px; opacity: 0; transform: translateY(8px); animation: spUp .45s 1.25s ease-out forwards; }
 .sp-s { position: relative; font: 600 15px var(--f); color: #a9c8e6; opacity: 0; animation: spUp .45s 1.4s ease-out forwards; }
-.splash.sp-out { animation: spOut .36s ease-in forwards; }
+.splash.sp-out { animation: spOut .5s cubic-bezier(.6, 0, .8, .2) forwards; }
 @keyframes spIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes spDrop { to { transform: none; opacity: 1; } }
 @keyframes spStomp { 0% { transform: none; } 30% { transform: translateY(6px) scale(1.04, .95) rotate(-2deg); } 60% { transform: translateY(-3px) rotate(1.5deg); } 100% { transform: none; } }
@@ -1045,7 +1045,7 @@ div.mk { cursor: default; }
 @keyframes spDraw { to { stroke-dashoffset: 0; } }
 @keyframes spFade { to { opacity: 1; } }
 @keyframes spUp { to { opacity: 1; transform: none; } }
-@keyframes spOut { to { opacity: 0; transform: scale(1.04); visibility: hidden; } }
+@keyframes spOut { to { opacity: 0; transform: translateY(-6%); visibility: hidden; } }
 /* con "reducir movimiento" (o "quitar animaciones" en Android) la apertura se ve igual, pero solo con fundidos */
 @media (prefers-reduced-motion: reduce) {
   .splash, .sp-logo, .sp-t, .sp-s, .sp-line, .sp-area { animation-duration: .6s !important; animation-delay: 0s !important; }
@@ -1174,11 +1174,6 @@ div.mk { cursor: default; }
 .demo-bar a { color: inherit; margin-left: 8px; }
 
 /* apertura: aviso "Tocá para entrar" y pisotón al tocar */
-.sp-toca { position: relative; margin-top: 18px; font: 600 13px var(--f); color: #7cc4f5; opacity: 0; animation: spUp .4s 1.6s ease-out forwards, spTitila 1.4s 2s ease-in-out infinite; }
-@keyframes spTitila { 50% { opacity: .45; } }
-.splash.sp-pisa .sp-logo { animation: spStomp .3s ease-out, spStomp .3s .16s ease-out !important; }
-.splash.sp-pisa { animation: spShake .35s ease-out !important; }
-@media (prefers-reduced-motion: reduce) { .sp-toca { animation: spUp .4s 1s ease-out forwards; } }
 
 /* ---------- sub-solapas (Resumen, Posiciones, Análisis, Cargar) más visibles ---------- */
 .subnav { gap: 6px; padding: 6px; border: 1.5px solid var(--accent-line); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
@@ -1477,3 +1472,18 @@ html { scroll-padding-top: calc(var(--hdr, 112px) + 8px); }
 .pc-sp { grid-column: 2 / -1; font-size: 13.5px; } .pc-sp b { font-variant-numeric: tabular-nums; }
 .pc-sp.pos { color: var(--pos); } .pc-sp.neg { color: var(--neg); } .pc-sp .sub { color: var(--mut); }
 @media (max-width: 420px) { .pc-val { font-size: 21px; } .pc-g { font-size: 14.5px; } .prow.pc { grid-template-columns: 40px minmax(0, 1fr) auto; } .prow.pc .av { width: 40px; height: 40px; } }
+
+/* apertura: velas que suben detrás del logo y contador (un solo momento, ~2,6 s; entra sola) */
+.sp-velas { position: absolute; left: 50%; bottom: 0; width: min(560px, 110vw); height: 46vh; transform: translateX(-50%); display: flex; align-items: flex-end; justify-content: space-between; gap: 3%; padding: 0 4%; opacity: .55; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to top, #000 30%, transparent); mask-image: linear-gradient(to top, #000 30%, transparent); }
+.sp-velas i { position: relative; flex: 1; height: var(--h); border-radius: 4px 4px 0 0; background: linear-gradient(to top, rgba(46,229,157,.05), rgba(46,229,157,.45)); transform: scaleY(0); transform-origin: bottom; animation: spVela .55s cubic-bezier(.2, .8, .2, 1) forwards; }
+.sp-velas i::after { content: ""; position: absolute; left: 50%; top: -14%; width: 2px; height: 128%; transform: translateX(-50%); background: rgba(46,229,157,.4); border-radius: 1px; }
+.sp-velas i.r { background: linear-gradient(to top, rgba(255,107,129,.05), rgba(255,107,129,.4)); } .sp-velas i.r::after { background: rgba(255,107,129,.35); }
+.sp-velas i:nth-child(1) { --h: 22%; animation-delay: .05s; } .sp-velas i:nth-child(2) { --h: 30%; animation-delay: .12s; } .sp-velas i:nth-child(3) { --h: 26%; animation-delay: .19s; }
+.sp-velas i:nth-child(4) { --h: 40%; animation-delay: .26s; } .sp-velas i:nth-child(5) { --h: 36%; animation-delay: .33s; } .sp-velas i:nth-child(6) { --h: 52%; animation-delay: .40s; }
+.sp-velas i:nth-child(7) { --h: 62%; animation-delay: .47s; } .sp-velas i:nth-child(8) { --h: 78%; animation-delay: .54s; }
+@keyframes spVela { to { transform: scaleY(1); } }
+.sp-num { position: relative; margin-top: 10px; font: 800 26px/1 var(--f-num); color: #2ee59d; font-variant-numeric: tabular-nums; opacity: 0; animation: spUp .35s 1.25s ease-out forwards; text-shadow: 0 0 18px rgba(46,229,157,.45); }
+@media (prefers-reduced-motion: reduce) { .sp-velas i { animation: spFade .5s forwards; transform: none; opacity: 0; } .sp-num { animation-delay: 0s !important; } }
+/* el temblor de la pisada no deja ver los bordes de la página de atrás */
+.splash { inset: -14px; }
