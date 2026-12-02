@@ -310,7 +310,12 @@ export async function puntaje(t, base = "data/") {
   if (!f) return null;
   if (f.etf) return { etf: true, nombre: f.nombre || t };
   const x = derivar(f), cats = evaluar(x, f.sector, SEC), total = totalDe(cats), VR = valorRazonable(x, f, SEC), D = decidir(x, f, cats, total, VR);
-  return { nombre: f.nombre || t, total, nota: nota(total), texto: textoScore(total), decision: D.t, valor: VR && VR.vr, mos: VR && VR.mos, cats: cats.filter((c) => PESOS[c.k]).map((c) => ({ t: c.t, score: c.score })) };
+  const rs = cats.filter((c) => PESOS[c.k]).flatMap((c) => c.filas.filter((r) => r.pts != null && (r.c === "g" || r.c === "r")));
+  const pros = rs.filter((r) => r.c === "g").sort((a, b) => b.pts - a.pts).slice(0, 3).map((r) => ({ l: r.l, v: r.txt }));
+  const contras = rs.filter((r) => r.c === "r").sort((a, b) => a.pts - b.pts).slice(0, 3).map((r) => ({ l: r.l, v: r.txt }));
+  return { nombre: f.nombre || t, sector: SECTORES[f.sector] || f.sector, total, nota: nota(total), texto: textoScore(total), decision: D.t, dc: D.c, desc: D.d, conv: D.conv, compra: D.compra, aviso: D.aviso,
+    precio: x.precio, vivo: !!x.vivo, valor: VR && VR.vr, lo: VR && VR.lo, hi: VR && VR.hi, mos: VR && VR.mos, pros, contras, ars: f.moneda === "ARS" || String(t).endsWith(".BA"),
+    cats: cats.filter((c) => PESOS[c.k]).map((c) => ({ t: c.t, score: c.score })) };
 }
 
 // ---------- tarjeta de decisión: veredicto, valor intrínseco, a favor / en contra, chequeos profesionales ----------

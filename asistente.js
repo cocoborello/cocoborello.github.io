@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612020057";
-import { puntaje } from "./fundamental.js?v=202612020057";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612020112";
+import { puntaje } from "./fundamental.js?v=202612020112";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -15,6 +15,10 @@ const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-
 const NOREC = `<p class="as-n">Es información para analizar, no una recomendación de compra o venta.</p>`;
 
 const PRESETS = [
+  ["oport", "¿Qué empresas conviene mirar hoy?"],
+  ["chequeo", "Hacele un chequeo a mi cartera"],
+  ["vivo", "¿Cómo está el mercado ahora?"],
+  ["dolar", "¿A cuánto está el dólar?"],
   ["resumen", "Haceme un resumen de mi cartera"],
   ["extremos", "¿Cuáles son mis mejores y peores posiciones?"],
   ["riesgo", "¿Qué tan diversificada y riesgosa está?"],
@@ -40,7 +44,11 @@ const SIGUE = {
   movimientos: [["resumen", "Resumen de mi cartera"], ["dividendos", "Dividendos cobrados"]],
   agenda: [["dividendos", "Dividendos"], ["noticias", "Noticias"]],
   mercado: [["noticias", "Noticias de mis activos"], ["resumen", "¿Cómo afecta a mi cartera?"]],
-  ticker: [["alertaAyuda", "Crear una alerta de precio"], ["resumen", "Resumen de mi cartera"]],
+  ticker: [["decT", "¿La compro?"], ["alertaAyuda", "Crear una alerta de precio"], ["oport", "Otras oportunidades"]],
+  oport: [["chequeo", "Chequear mi cartera"], ["vivo", "¿Cómo está el mercado?"]],
+  chequeo: [["oport", "¿Qué podría sumar?"], ["riesgo", "¿Estoy diversificado?"], ["porque", "¿Por qué gano o pierdo?"]],
+  vivo: [["oport", "¿Qué conviene mirar?"], ["dolar", "¿Y el dólar?"], ["resumen", "¿Cómo va mi cartera?"]],
+  dolar: [["vivo", "¿Cómo está Wall Street?"], ["glosMep", "¿Qué es el dólar MEP?"]],
 };
 
 // ---------- glosario ----------
@@ -63,6 +71,27 @@ const GLOS = [
   [/rsi/, "RSI", "Indicador de 0 a 100 que mide la fuerza de las subas y bajas recientes. Más de 70 suele indicar sobrecompra; menos de 30, sobreventa."],
   [/macd/, "MACD", "Diferencia entre dos medias móviles exponenciales. Cuando cruza su línea de señal hacia arriba se considera una señal alcista."],
   [/dividend.*yield|rendimiento por dividendo/, "Rendimiento por dividendo", "Dividendos anuales divididos el precio de la acción. Un 3 % significa que cobrás 3 dólares al año por cada 100 invertidos."],
+  [/valor intrinseco|valor razonable|precio justo/, "Valor intrínseco", "Lo que debería valer una acción según lo que gana y va a ganar la empresa. La app lo estima con tres métodos (ganancias, flujo de caja descontado y analistas) y toma el del medio. Si cotiza por debajo, hay margen de seguridad."],
+  [/margen de seguridad/, "Margen de seguridad", "La distancia entre el valor intrínseco y el precio. Comprar con margen (por ejemplo, 15 % debajo de lo que vale) te protege si la estimación estaba un poco equivocada."],
+  [/\broic\b/, "ROIC", "Retorno sobre el capital invertido: cuánto gana el negocio por cada dólar puesto en él (deuda + capital). Si supera el 9-10 %, que es lo que cuesta ese capital, la empresa crea valor."],
+  [/piotroski/, "Piotroski F-Score", "Nueve pruebas contables que comparan el último año con el anterior (ganancias, caja, deuda, liquidez, márgenes, eficiencia). 7 a 9: la empresa mejora; 0 a 3: se deteriora."],
+  [/altman/, "Altman Z-Score", "Mide el riesgo de quiebra combinando liquidez, ganancias acumuladas, rentabilidad, valor de mercado y ventas. Más de 3 es zona segura; menos de 1,8, zona de riesgo."],
+  [/\bpeg\b/, "PEG", "El P/E dividido el crecimiento esperado de las ganancias. Ajusta lo caro por lo que crece: menos de 1 suele ser atractivo."],
+  [/flujo de caja libre|\bfcf\b|free cash/, "Flujo de caja libre", "La plata que le queda a la empresa después de pagar todo y de invertir en el negocio. Es lo que puede usar para dividendos, recompras o pagar deuda."],
+  [/regla del 40/, "Regla del 40", "Crecimiento de ventas más margen de flujo de caja libre. Si suma más de 40 %, la empresa crece y genera caja a la vez; se usa mucho para tecnológicas."],
+  [/\bvix\b/, "VIX", "El \"índice del miedo\": mide cuánta volatilidad esperan los inversores en el S&P 500 para los próximos 30 días. Menos de 15 es calma; más de 30, miedo."],
+  [/\bccl\b|contado con liqui/, "Dólar CCL", "Contado con liquidación: el dólar que surge de comprar un activo en pesos en Argentina y venderlo en dólares afuera. Es el que se usa para calcular el precio de los CEDEARs."],
+  [/brecha/, "Brecha cambiaria", "La diferencia porcentual entre un dólar financiero (MEP o CCL) y el oficial."],
+  [/riesgo pais/, "Riesgo país", "La tasa extra que paga Argentina sobre los bonos del Tesoro de EE. UU., en centésimas de punto: 600 = 6 % anual más. Si baja, los bonos argentinos suben."],
+  [/\btir\b/, "TIR", "Tasa interna de retorno: lo que rinde por año un bono si lo comprás hoy y lo tenés hasta el final, cobrando todos sus pagos."],
+  [/paridad/, "Paridad", "El precio del bono dividido su valor técnico (lo que vale según sus condiciones). 80 % quiere decir que cotiza con un 20 % de descuento."],
+  [/duration|duracion/, "Duration", "Cuántos años tarda, en promedio, en devolverte la plata un bono. También indica cuánto se mueve su precio si cambian las tasas: más duration, más movimiento."],
+  [/lecap|boncap/, "LECAP y BONCAP", "Letras y bonos del Tesoro en pesos a tasa fija: comprás con descuento y al vencimiento cobrás el capital más los intereses. Sirven para ganarle a la inflación si la tasa es mayor."],
+  [/\bcer\b/, "Bonos CER", "Bonos en pesos que ajustan por inflación. Su TIR real es lo que ganás por encima de la inflación."],
+  [/dollar linked|dolar linked/, "Dollar linked", "Bonos en pesos que ajustan por el dólar oficial mayorista. Protegen contra una devaluación del oficial."],
+  [/\bon\b|obligacion negociable/, "Obligación negociable (ON)", "Un bono que emite una empresa (YPF, Pampa, Telecom…) para financiarse. Paga intereses, en general en dólares, y se opera en la bolsa argentina."],
+  [/venta en corto|short/, "Venta en corto", "Apostar a la baja: se vende una acción prestada para recomprarla más barata. Mucho corto indica que muchos esperan que baje."],
+  [/dilucion/, "Dilución", "Cuando la empresa emite acciones nuevas, cada acción vieja representa una parte más chica del negocio. Lo contrario es la recompra."],
 ];
 
 // ---------- respuestas ----------
@@ -250,19 +279,127 @@ function dividendos(d) {
 async function ticker(d, t) {
   let h = `<p><b>${esc(t)}</b>${d.nombre && d.nombre(t) && d.nombre(t) !== t ? ` · ${esc(d.nombre(t))}` : ""}</p><ul>`;
   const s = d.serie(t);
-  if (s && s.length > 1) { const [f, p] = s[s.length - 1], ch = p / s[s.length - 2][1] - 1; h += `<li>Cierre del ${fd(f)}: <b>${window.money ? window.money(p, 2, { ocultable: false }) : nf(p, 2)}</b> <b class="${cl(ch)}">${pc(ch)}</b></li>`; }
+  const V = window.__vivo, vp = V && V.p && V.p[t], va = V && V.a && V.a[t];
+  if (vp > 0) h += `<li>${V.abierto ? "Ahora" : "Último precio"}: <b>${window.money ? window.money(vp, 2, { ocultable: false }) : nf(vp, 2)}</b>${va > 0 ? ` <b class="${cl(vp / va - 1)}">${pc(vp / va - 1, 2)}</b> en el día` : ""}</li>`;
+  else if (s && s.length > 1) { const [f, p] = s[s.length - 1], ch = p / s[s.length - 2][1] - 1; h += `<li>Cierre del ${fd(f)}: <b>${window.money ? window.money(p, 2, { ocultable: false }) : nf(p, 2)}</b> <b class="${cl(ch)}">${pc(ch)}</b></li>`; }
   const g = okMia(d) ? d.grupos(d.mia).find((x) => x.t === t) : null;
   if (g) h += `<li>En tu cartera: <b class="${cl(g.r)}">${pc(g.r)}</b> desde la compra (S&P ${pc(g.rs)}), peso <b>${pu(g.w)}</b>.</li>`;
   let p = await puntaje(t).catch(() => null);
   if (!p) p = await puntaje(t, `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`).catch(() => null);
   if (p && p.etf) h += `<li>Es un ETF: en Fundamental ves gastos, rendimientos y composición.</li>`;
-  else if (p && p.total != null) h += `<li>Puntaje fundamental: <b>${p.total}/100 · ${esc(p.texto)}</b>. ${p.cats.filter((c) => c.score != null).map((c) => `${esc(c.t)} ${c.score}`).join(" · ")}.</li>`;
+  else if (p && p.total != null) {
+    h += `<li>Opinión: <b class="${p.dc === "g" ? "pos" : p.dc === "r" ? "neg" : "warn"}">${esc(p.decision)}</b> · nota <b>${p.nota}</b> (${p.total}/100).${p.valor ? ` Valor intrínseco <b>${M2(p.valor, p.ars)}</b> (${p.mos >= 0 ? `cotiza ${nf((1 - p.precio / p.valor) * 100, 0)} % por debajo` : `cotiza ${nf((p.precio / p.valor - 1) * 100, 0)} % por encima`}).` : ""}</li>`;
+    h += `<li class="as-s">${p.cats.filter((c) => c.score != null).map((c) => `${esc(c.t)} ${c.score}`).join(" · ")}</li>`;
+    if (p.aviso) h += `<li>📅 ${esc(p.aviso)}</li>`;
+  }
   else h += `<li>Todavía no tengo su análisis fundamental completo.</li>`;
   const n = d.newsFor([t]);
   if (n.length) h += `<li>Última noticia (${fd(n[0].f)}): ${esc(n[0].ti)}</li>`;
   h += `</ul><p class="as-a"><button type="button" data-fund="${esc(t)}">Ver fundamental</button><button type="button" data-graf="${esc(t)}">Ver gráfico</button></p>`;
   return h + NOREC;
 }
+// ---------- opinión de compra o venta de una acción (con la ficha fundamental) ----------
+const RAMA = `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`;
+const fichaDe = async (t) => (await puntaje(t).catch(() => null)) || (await puntaje(t, RAMA).catch(() => null));
+const M2 = (x, ars) => (x == null ? "—" : ars ? "$ " + nf(x, x >= 1000 ? 0 : 2) : window.money ? window.money(x, 2, { ocultable: false }) : "US$ " + nf(x, 2));
+function opinionHTML(t, p, vender, g) {
+  if (!p || p.total == null) return `<p>Todavía no tengo el análisis fundamental completo de ${tk(t)} para darte una opinión.</p>`;
+  const col = p.dc === "g" ? "pos" : p.dc === "r" ? "neg" : "warn";
+  let h = `<p class="as-dec ${col}"><b>${esc(p.decision)}</b> · nota ${p.nota} (${p.total}/100, ${esc(p.texto.toLowerCase())})</p><p>${p.desc}</p><ul>`;
+  if (p.valor) h += `<li>Valor intrínseco <b>${M2(p.valor, p.ars)}</b> contra un precio de <b>${M2(p.precio, p.ars)}</b>${p.vivo ? " (en vivo)" : ""}: ${p.mos >= 0 ? `cotiza <b class="pos">${nf((1 - p.precio / p.valor) * 100, 0)} % por debajo</b> de lo que vale` : `cotiza <b class="neg">${nf((p.precio / p.valor - 1) * 100, 0)} % por encima</b> de lo que vale`}.</li>`;
+  if (p.compra && !vender) h += `<li>Zona de compra: <b>${M2(p.compra, p.ars)} o menos</b> (15 % debajo de su valor).</li>`;
+  if (p.pros.length) h += `<li><span class="pos">A favor:</span> ${p.pros.map((x) => `${esc(x.l.replace(/ \(.*\)$/, ""))} ${esc(x.v)}`).join(" · ")}.</li>`;
+  if (p.contras.length) h += `<li><span class="neg">En contra:</span> ${p.contras.map((x) => `${esc(x.l.replace(/ \(.*\)$/, ""))} ${esc(x.v)}`).join(" · ")}.</li>`;
+  if (p.aviso) h += `<li>📅 ${esc(p.aviso)}</li>`;
+  h += `</ul>`;
+  if (vender) {
+    if (!g) h += `<p>No la tenés en tu cartera.</p>`;
+    else {
+      const r = [];
+      if (p.dc === "r") r.push("los números se deterioraron: tiene sentido revisar si seguís confiando en el negocio");
+      else if (p.mos != null && p.mos < -0.25) r.push("ya cotiza bastante por encima de su valor: podrías tomar parte de la ganancia");
+      else r.push("los fundamentos siguen sanos: no hay una razón de números para vender");
+      if (g.w > 0.3) r.push(`pesa ${pu(g.w, 0)} de tu cartera, mucha concentración en una sola acción`);
+      h += `<p><b>Sobre vender:</b> la tenés <b class="${cl(g.r)}">${pc(g.r)}</b> desde la compra; ${r.join("; ")}.</p>`;
+    }
+  }
+  return h + `<p class="as-s">Convicción ${esc(p.conv.toLowerCase())}: ${p.conv === "Alta" ? "datos completos y métodos que coinciden" : p.conv === "Media" ? "datos parciales o métodos que no coinciden del todo" : "pocos datos, tomalo con pinzas"}.</p>`;
+}
+async function decisionTicker(d, t, vender) {
+  const p = await fichaDe(t), g = okMia(d) ? d.grupos(d.mia).find((x) => x.t === t) : null;
+  ULTIMO_T = t;
+  return `<p><b>${esc(t)}</b>${p && p.nombre && p.nombre !== t ? ` · ${esc(p.nombre)}` : ""}</p>` + opinionHTML(t, p, vender, g) +
+    `<p class="as-a"><button type="button" data-fund="${esc(t)}">Ver la ficha completa</button><button type="button" data-graf="${esc(t)}">Ver gráfico</button></p>` + NOREC;
+}
+
+// ---------- oportunidades: las empresas que sigue la app con mejor nota y precio ----------
+const NO_ACC = new Set(["SPY", "QQQ", "DIA", "IWM", "EEM", "EWZ", "GLD", "SLV", "XLE", "XLF", "ARKK", "IBIT", "IVV", "VOO", "SPCX"]);
+async function oportunidades(d) {
+  const T = Object.keys(d.series || {}).filter((t) => !NO_ACC.has(t));
+  const L = (await Promise.all(T.map(async (t) => [t, await puntaje(t).catch(() => null)]))).filter(([, p]) => p && !p.etf && p.total != null);
+  if (!L.length) return "<p>Todavía no tengo los datos fundamentales cargados. Probá en unos segundos.</p>";
+  const ORD = { "Comprar": 0, "Comprar de a poco": 1, "Esperar confirmación": 2, "Interesante": 3, "Esperar mejor precio": 4 };
+  const buenas = L.filter(([, p]) => ORD[p.decision] != null && p.decision !== "Esperar mejor precio" && p.total >= 60)
+    .sort((a, b) => ORD[a[1].decision] - ORD[b[1].decision] || (b[1].mos ?? -1) - (a[1].mos ?? -1) || b[1].total - a[1].total).slice(0, 6);
+  const caras = L.filter(([, p]) => p.decision === "Esperar mejor precio").sort((a, b) => b[1].total - a[1].total).slice(0, 3);
+  const evitar = L.filter(([, p]) => p.dc === "r").map(([t]) => t).slice(0, 6);
+  const fila = ([t, p]) => `<li>${tk(t)} <b class="${p.dc === "g" ? "pos" : "warn"}">${esc(p.decision)}</b> · nota ${p.nota}${p.mos != null ? ` · ${p.mos >= 0 ? `<span class="pos">${nf((1 - p.precio / p.valor) * 100, 0)} % bajo su valor</span>` : `<span class="neg">${nf((p.precio / p.valor - 1) * 100, 0)} % sobre su valor</span>`}` : ""}${p.aviso ? " · 📅 balance cerca" : ""}</li>`;
+  let h = `<p><b>Empresas para mirar hoy</b> <span class="as-s">de ${L.length} que sigue la app, con su nota fundamental y su valor intrínseco</span></p>`;
+  h += buenas.length ? `<ul>${buenas.map(fila).join("")}</ul>` : "<p>Hoy ninguna junta buena nota y buen precio a la vez.</p>";
+  if (caras.length) h += `<p><b>Muy buenas, pero caras</b> (esperar un mejor precio):</p><ul>${caras.map(fila).join("")}</ul>`;
+  if (evitar.length) h += `<p class="as-s">Con números flojos: ${evitar.join(", ")}.</p>`;
+  return h + `<p class="as-s">Tocá un ticker para ver su opinión completa.</p>` + NOREC;
+}
+
+// ---------- chequeo de la cartera con los fundamentales de cada posición ----------
+async function chequeo(d) {
+  if (!okMia(d)) return sinCartera(d);
+  const G = d.grupos(d.mia), P = await Promise.all(G.map(async (g) => [g, await fichaDe(g.t)]));
+  const ok2 = P.filter(([, p]) => p && !p.etf && p.total != null);
+  if (!ok2.length) return "<p>Todavía no tengo el análisis fundamental de tus posiciones.</p>";
+  const pond = ok2.reduce((s2, [g, p]) => s2 + g.w * p.total, 0) / ok2.reduce((s2, [g]) => s2 + g.w, 0);
+  const nt = pond >= 80 ? "A" : pond >= 65 ? "B" : pond >= 50 ? "C" : pond >= 35 ? "D" : "E";
+  const flojas = ok2.filter(([, p]) => p.dc === "r"), caras = ok2.filter(([, p]) => p.mos != null && p.mos < -0.25), fuertes = ok2.filter(([, p]) => p.dc === "g").sort((a, b) => b[1].total - a[1].total);
+  const bal = ok2.filter(([, p]) => p.aviso && /Presenta/.test(p.aviso));
+  let h = `<p><b>Chequeo de tu cartera</b></p><p>Nota promedio de tus empresas (ponderada por peso): <b>${nt} · ${nf(pond, 0)}/100</b>. ${pond >= 65 ? "Tenés, en general, negocios de calidad." : pond >= 50 ? "Una cartera correcta, con algunas posiciones para revisar." : "Varias posiciones con números flojos."}</p><ul>`;
+  if (fuertes.length) h += `<li><span class="pos">Sólidas y a buen precio:</span> ${fuertes.slice(0, 5).map(([g]) => tk(g.t)).join(" ")}</li>`;
+  if (flojas.length) h += `<li><span class="neg">Para revisar (números flojos):</span> ${flojas.map(([g, p]) => `${tk(g.t)} <span class="as-s">${esc(p.contras.map((x) => x.l.replace(/ \(.*\)$/, "")).slice(0, 2).join(", "))}</span>`).join(" ")}</li>`;
+  if (caras.length) h += `<li><span class="warn">Muy por encima de su valor:</span> ${caras.map(([g, p]) => `${tk(g.t)} <span class="as-s">${nf((p.precio / p.valor - 1) * 100, 0)} % arriba</span>`).join(" ")}</li>`;
+  if (bal.length) h += `<li>📅 Presentan balance pronto: ${bal.map(([g]) => tk(g.t)).join(" ")}</li>`;
+  const sin = P.filter(([, p]) => !p || p.total == null).map(([g]) => g.t).filter((t) => !NO_ACC.has(t));
+  h += `</ul>${sin.length ? `<p class="as-s">Sin análisis completo: ${sin.join(", ")}.</p>` : ""}`;
+  return h + NOREC;
+}
+
+// ---------- mercado y dólar en vivo ----------
+function mercadoVivo(d) {
+  const V = window.__vivo; if (!V || !V.p) return mercado(d);
+  const P = V.p, A = V.a || {}, ch = (k) => (P[k] > 0 && A[k] > 0 ? P[k] / A[k] - 1 : null);
+  const hora = V.ts ? new Date(V.ts).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+  let h = `<p><b>El mercado ${V.abierto ? "ahora" : "en la última rueda"}</b> <span class="as-s">${V.abierto ? "en vivo" : "cerrado"}${hora ? " · " + hora : ""}</span></p><ul>`;
+  const ix = [["^GSPC", "S&P 500"], ["^IXIC", "Nasdaq"], ["^DJI", "Dow Jones"]].filter(([k]) => ch(k) != null);
+  if (ix.length) h += `<li>${ix.map(([k, n]) => `${n} <b class="${cl(ch(k))}">${pc(ch(k), 2)}</b>`).join(" · ")}</li>`;
+  if (P["^VIX"]) { const v = P["^VIX"]; h += `<li>VIX ${nf(v, 1)}: ${v < 14 ? "calma total" : v < 18 ? "tranquilo" : v < 24 ? "algo de nervios" : v < 30 ? "nervioso" : "miedo"}.</li>`; }
+  const T = Object.keys(P).filter((k) => /^[A-Z][A-Z.]{0,5}$/.test(k)), cs = T.map(ch).filter((x) => x != null), su = cs.filter((x) => x > 0.0005).length;
+  if (cs.length > 50) h += `<li>Suben <b class="pos">${su}</b> y bajan <b class="neg">${cs.filter((x) => x < -0.0005).length}</b> de ${cs.length} acciones: ${su / cs.length >= 0.6 ? "día de compras" : su / cs.length <= 0.4 ? "día de ventas" : "mercado dividido"}.</li>`;
+  const S = [["XLK", "tecnología"], ["XLF", "financieras"], ["XLE", "energía"], ["XLV", "salud"], ["XLY", "consumo discrecional"], ["XLP", "consumo básico"], ["XLI", "industria"], ["XLB", "materiales"], ["XLU", "servicios públicos"], ["XLRE", "inmobiliario"], ["XLC", "comunicaciones"]].map(([k, n]) => [n, ch(k)]).filter((x) => x[1] != null).sort((a, b) => b[1] - a[1]);
+  if (S.length > 2) h += `<li>Lo que más sube: <b>${S[0][0]}</b> ${pc(S[0][1])}; lo que más baja: <b>${S[S.length - 1][0]}</b> ${pc(S[S.length - 1][1])}.</li>`;
+  if (okMia(d)) { const M = d.grupos(d.mia).map((g) => [g.t, ch(g.t)]).filter((x) => x[1] != null).sort((a, b) => b[1] - a[1]);
+    if (M.length) h += `<li>En tu cartera: mejor ${tk(M[0][0])} <b class="${cl(M[0][1])}">${pc(M[0][1])}</b>${M.length > 1 ? `, peor ${tk(M[M.length - 1][0])} <b class="${cl(M[M.length - 1][1])}">${pc(M[M.length - 1][1])}</b>` : ""}.</li>`; }
+  h += `</ul>`;
+  const R = d.res; if (R && R.titulo) h += `<p class="as-s">Resumen de la última rueda: ${esc(R.titulo)}.</p>`;
+  return h;
+}
+async function dolar() {
+  let L = window.__dolaresVivo;
+  if (!L) { try { const r = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" }); if (r.ok) L = window.__dolaresVivo = await r.json(); } catch (e) { /* sin conexión */ } }
+  if (!L || !L.length) return "<p>No pude traer la cotización del dólar ahora. Probá en un rato.</p>";
+  const v = (c) => (L.find((x) => x.casa === c) || {}).venta, mep = v("bolsa"), ccl = v("contadoconliqui"), of = v("oficial"), bl = v("blue"), my = v("mayorista");
+  const f = (x) => (x ? "$ " + nf(x, 2) : "—");
+  return `<p><b>El dólar ahora</b> <span class="as-s">precio de venta</span></p><ul><li>MEP <b>${f(mep)}</b> · CCL <b>${f(ccl)}</b></li><li>Oficial <b>${f(of)}</b>${my ? ` · mayorista ${f(my)}` : ""}${bl ? ` · blue ${f(bl)}` : ""}</li>${mep && of ? `<li>Brecha MEP vs. oficial: <b>${pc(mep / of - 1)}</b></li>` : ""}${mep && ccl ? `<li>El CCL está ${pc(ccl / mep - 1)} sobre el MEP (es el que usan los CEDEARs).</li>` : ""}</ul>` +
+    `<p class="as-a"><button type="button" data-ir="arg">Ver la solapa Argentina</button></p>`;
+}
+
 function agenda(d) {
   if (!okMia(d)) return sinCartera(d);
   if (!d.cal) return "<p>El calendario de resultados y dividendos se actualiza cada día hábil a la noche; todavía no está disponible.</p>";
@@ -272,7 +409,7 @@ function agenda(d) {
   return `<p><b>Próximos eventos de tus activos</b></p><ul>${L.slice(0, 8).map((x) => `<li><b>${fd(x.f)}</b> · ${tk(x.t)} ${N[x.k]}</li>`).join("")}</ul><p class="as-s">Para cobrar un dividendo hay que tener la acción antes de la fecha ex-dividendo.</p>`;
 }
 function ayuda() {
-  return `<p>Puedo ayudarte con:</p><ul><li>Un resumen de tu cartera, cuánto ganaste este mes o en el año, y por qué.</li><li>"¿Cuánto tengo en IBIT?", "¿qué compré y vendí?", "¿cuánto tengo en tecnología?".</li><li>"NVDA vs AMD": compara dos acciones.</li><li>"Avisame si AAPL baja de 200": crea una alerta.</li><li>"¿Cuánto compro con 500?": reparte según tu objetivo.</li><li>Tus mejores y peores posiciones, el riesgo y la diversificación.</li><li>La comparación con la Cartera Coco y con el S&P 500.</li><li>El resumen del mercado del día y las noticias de tus activos.</li><li>Cualquier acción: escribí el ticker (por ejemplo <b>NVDA</b>) y te doy su puntaje fundamental.</li><li>Conceptos: Sharpe, beta, alfa, P/E, ROE, CEDEAR, dólar MEP, RSI…</li></ul>`;
+  return `<p>Puedo ayudarte con:</p><ul><li><b>"¿Compro NVDA?"</b>, "¿vendo TSLA?", "¿cuánto vale AMD?": te doy la opinión con su valor intrínseco.</li><li><b>"¿Qué compro?"</b>: las empresas con mejor nota y precio de hoy.</li><li><b>"Chequeá mi cartera"</b>: la nota de tus empresas y cuáles revisar.</li><li><b>"¿Cómo está el mercado?"</b> y <b>"¿a cuánto está el dólar?"</b>, en vivo.</li><li>Un resumen de tu cartera, cuánto ganaste este mes o en el año, y por qué.</li><li>"¿Cuánto tengo en IBIT?", "¿qué compré y vendí?", "¿cuánto tengo en tecnología?".</li><li>"NVDA vs AMD": compara dos acciones.</li><li>"Avisame si AAPL baja de 200": crea una alerta.</li><li>"¿Cuánto compro con 500?": reparte según tu objetivo.</li><li>Tus mejores y peores posiciones, el riesgo y la diversificación.</li><li>La comparación con la Cartera Coco y con el S&P 500.</li><li>El resumen del mercado del día y las noticias de tus activos.</li><li>Cualquier acción: escribí el ticker (por ejemplo <b>NVDA</b>) y te doy su puntaje fundamental.</li><li>Conceptos: Sharpe, beta, alfa, P/E, ROE, CEDEAR, dólar MEP, RSI…</li></ul>`;
 }
 
 // ---------- intención ----------
@@ -280,11 +417,11 @@ const TICK_STOP = new Set(["MI", "LA", "EL", "DE", "QUE", "UN", "Y", "O", "A", "
 const lev = (a, b) => { if (Math.abs(a.length - b.length) > 1) return 9; const m = []; for (let i = 0; i <= a.length; i++) { m[i] = [i]; for (let j = 1; j <= b.length; j++) m[i][j] = i ? Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : j; } return m[a.length][b.length]; };
 // ¿la frase tiene alguna de estas palabras (o una parecida, con un error de tipeo)?
 const tiene = (n, claves) => { const pal = n.split(/[^a-z0-9ñ]+/).filter(Boolean); return claves.some((c) => (c.includes(" ") ? n.includes(c) : pal.some((w) => w.startsWith(c) || (c.length >= 5 && w.length >= 5 && lev(w.slice(0, c.length), c) <= 1)))); };
-let ULTIMO = null;
+let ULTIMO = null, ULTIMO_T = null;
 async function responder(q, k) {
   const d = window.__datos ? window.__datos() : null;
   if (!d) return "<p>Estoy cargando los datos de la app, probá de nuevo en unos segundos.</p>";
-  const F = { resumen, extremos, riesgo, vscoco, mercado, noticias, dividendos, agenda, porque, movimientos, sector, coco, mes: (x) => periodo(x, "mes"), anio: (x) => periodo(x, "anio"), hoy: (x) => periodo(x, "hoy"), objetivo: (x) => planObjetivo(x, ""), alertaAyuda: () => crearAlerta(d, "") };
+  const F = { oport: oportunidades, chequeo, vivo: mercadoVivo, dolar, decT: (x) => (ULTIMO_T ? decisionTicker(x, ULTIMO_T, false) : oportunidades(x)), glosMep: () => glosario("mep"), resumen, extremos, riesgo, vscoco, mercado, noticias, dividendos, agenda, porque, movimientos, sector, coco, mes: (x) => periodo(x, "mes"), anio: (x) => periodo(x, "anio"), hoy: (x) => periodo(x, "hoy"), objetivo: (x) => planObjetivo(x, ""), alertaAyuda: () => crearAlerta(d, "") };
   const ir = (key) => { ULTIMO = key; return F[key](d); };
   if (k && F[k]) return ir(k);
   const n = norm(q);
@@ -295,13 +432,23 @@ async function responder(q, k) {
     const mins = q.split(/[^A-Za-z.]+/).map((w) => w.toUpperCase()).filter((w) => w.length >= 2 && !TICK_STOP.has(w) && (conoc.has(w) || d.serie(w)));
     cand = [...new Set(cand.concat(mins))];
   }
+  if (/^(gracias|genial|buenisimo|perfecto|joya|dale)\b/.test(n)) { ULTIMO = null; return "<p>¡De nada! Si querés, preguntame por otra acción o por tu cartera.</p>"; }
   if (/^(hola|buenas|buen dia|buenas tardes|buenas noches|que tal)\b/.test(n)) { ULTIMO = "resumen"; return `<p>¡Hola! ¿En qué te ayudo?</p>` + ayuda(); }
   if (tiene(n, ["avisa", "alerta", "notifica"])) { ULTIMO = "ticker"; return crearAlerta(d, q); }
   if (tiene(n, ["cuanto compro", "como reparto", "reparto", "rebalance", "objetivo"])) { ULTIMO = "riesgo"; return planObjetivo(d, q); }
   if (cand.length >= 2 && /\bvs\b|versus|contra|compar|o /.test(n)) { ULTIMO = "ticker"; return comparar(d, cand[0], cand[1]); }
+  // "¿la compro?", "¿y su valor?": se refiere a la última acción de la que hablamos
+  const quiere = tiene(n, ["compro", "comprar", "conviene", "vendo", "vender", "vale", "valor", "precio justo", "barata", "cara", "opinas", "recomend", "entro", "salgo"]);
+  const vender = tiene(n, ["vendo", "vender", "salgo", "salir", "desarmo"]);
+  if (!cand.length && ULTIMO_T && quiere && /\b(la|lo|esa|ese|esta|su|sus|y)\b/.test(n)) { ULTIMO = "ticker"; return decisionTicker(d, ULTIMO_T, vender); }
+  if (!cand.length && tiene(n, ["que compro", "que conviene", "oportunidad", "barata", "recomend", "que acciones", "donde invierto", "en que invierto", "que me conviene", "que mirar", "subvaluad"])) return ir("oport");
+  if (tiene(n, ["chequeo", "chequea", "revisa mi", "revisame", "salud de mi", "que vendo", "nota de mi", "analiza mi cartera"])) return ir("chequeo");
+  if (!/(que es|que significa)/.test(n) && tiene(n, ["dolar", "blue", "brecha", "contado con"])) return ir("dolar");
+  if (tiene(n, ["como esta el mercado", "mercado ahora", "en vivo", "wall street hoy", "como abrio", "como cerro", "como viene el mercado"])) return ir("vivo");
   if (/(que es|que significa|explica|como se calcula|definicion)/.test(n) || (n.split(" ").length <= 3 && GLOS.some(([r]) => r.test(n)))) { const g = glosario(n); if (g) { ULTIMO = null; return g; } }
   if (cand.length && tiene(n, ["cuanto tengo", "mi posicion", "tengo en", "cuantas"])) { const r = tenencia(d, cand[0]); if (r) { ULTIMO = "ticker"; return r; } }
-  if (cand.length) { ULTIMO = "ticker"; return (tenencia(d, cand[0]) || "") + (await ticker(d, cand[0])); }
+  if (cand.length && quiere) { ULTIMO = "ticker"; return decisionTicker(d, cand[0], vender); }
+  if (cand.length) { ULTIMO = "ticker"; ULTIMO_T = cand[0]; return (tenencia(d, cand[0]) || "") + (await ticker(d, cand[0])); }
   if (tiene(n, ["por que", "porque", "de donde", "explicame"])) return ir("porque");
   if (tiene(n, ["este mes", "el mes", "mensual"])) return ir("mes");
   if (tiene(n, ["este año", "en el año", "en el ano", "anual", "ytd"])) return ir("anio");
@@ -316,7 +463,7 @@ async function responder(q, k) {
   if (tiene(n, ["noticia", "novedad"])) return ir("noticias");
   if (tiene(n, ["evento", "calendario", "balance", "resultado", "agenda", "se viene"])) return ir("agenda");
   if (tiene(n, ["dividend", "cobre", "cobro"])) return ir("dividendos");
-  if (tiene(n, ["mercado", "hoy", "paso", "wall street", "s&p", "sp500"])) return ir("mercado");
+  if (tiene(n, ["mercado", "hoy", "paso", "wall street", "s&p", "sp500"])) return ir(window.__vivo ? "vivo" : "mercado");
   const g = glosario(n); if (g) return g;
   ULTIMO = null;
   return `<p>No estoy seguro de haber entendido.</p>` + ayuda();

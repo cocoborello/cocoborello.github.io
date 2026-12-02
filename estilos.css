@@ -1392,3 +1392,10 @@ button.pm-i { cursor: pointer; } button.pm-i:hover { border-color: var(--accent-
   .ct-i { padding: 9px 18px; font-size: 14px; } .ct-v { font-size: 19px; }
 }
 @media (min-width: 1001px) { .pm-mb { grid-template-columns: minmax(0, 1fr) auto; } .pm-mb .sub { display: none; } }
+/* asistente: opinión de compra */
+.as-m .warn { color: var(--warn); }
+.as-dec { font-size: 16px; padding: 8px 12px; border-radius: 10px; border-left: 4px solid var(--mut); background: var(--surface-2); }
+.as-dec.pos { border-left-color: var(--pos); } .as-dec.neg { border-left-color: var(--neg); } .as-dec.warn { border-left-color: var(--warn); }
+.as-dec.pos b { color: var(--pos); } .as-dec.neg b { color: var(--neg); } .as-dec.warn b { color: var(--warn); }
+.as-dec.pos, .as-dec.neg, .as-dec.warn { color: var(--ink); }
+.as-m b.pos { color: var(--pos); } .as-m b.neg { color: var(--neg); } .as-m b.warn { color: var(--warn); }
