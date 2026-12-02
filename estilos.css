@@ -1558,3 +1558,16 @@ body.sig-on .inst-fab { display: none; } /* mientras se ve el aviso, el botón d
 .gsel-bar button:hover { background: var(--surface-2); }
 .gsel-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+
+/* Tu forma de operar (win rate + payoff, frecuencia) */
+.cmp-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; }
+.cmp-it { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; }
+.cmp-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cmp-k { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mut); }
+.cmp-k svg { width: 16px; height: 16px; color: var(--pos); }
+.cmp-it h3 { margin: 2px 0 0; font-size: 17px; }
+.cmp-it p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2, var(--ink)); }
+.cmp-pie { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--mut); border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+.cmp-chip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.cmp-chip::before { content: "●"; margin-right: 4px; font-size: 9px; vertical-align: 1px; }
+.cmp-ok { color: var(--pos); } .cmp-mirar { color: #c98a0b; } .cmp-mal { color: var(--neg); } .cmp-info { color: var(--mut); }

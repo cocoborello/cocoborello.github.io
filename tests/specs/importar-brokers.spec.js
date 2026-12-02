@@ -348,10 +348,10 @@ test.describe("Activos que ya vendiste no quedan abiertos", () => {
     // importación vieja: las mismas compras de AAPL, MSFT y NVDA pero con la fecha de liquidación (un día después),
     // otra cantidad (ratio viejo) y la venta de AAPL anotada otro día: antes quedaban compras abiertas que nadie cerraba
     await page.evaluate(() => window.__setMia([
-      { id: "AAPL-2026-01-06-imp-viejo1", data: { t: "AAPL", f: "2026-01-06", q: 3.2, px: 250 } },
-      { id: "MSFT-2026-02-13-imp-viejo2", data: { t: "MSFT", f: "2026-02-13", q: 1.1, px: 400 } },
-      { id: "NVDA-2026-02-13-imp-viejo3", data: { t: "NVDA", f: "2026-02-13", q: 2, px: 180, fv: "2026-03-24", pv: 170 } },
-      { id: "SPY-2025-06-01-manual", data: { t: "SPY", f: "2025-06-01", q: 1, px: 590 } }, // cargada a mano: se conserva
+      { id: "AAPL-2026-01-06-1x9k2a", data: { t: "AAPL", f: "2026-01-06", q: 3.2, px: 250 } },
+      { id: "MSFT-2026-02-13-3kd81z", data: { t: "MSFT", f: "2026-02-13", q: 1.1, px: 400 } },
+      { id: "NVDA-2026-02-13-q0w2e4", data: { t: "NVDA", f: "2026-02-13", q: 2, px: 180, fv: "2026-03-24", pv: 170 } },
+      { id: "SPY-2025-06-01-mj5x2k3a", data: { t: "SPY", f: "2025-06-01", q: 1, px: 590 } }, // cargada a mano: se conserva
     ]));
     await importar(page, B("balanz-movimientos.csv"));
     const r = await resumen(page);

@@ -53,10 +53,13 @@ async function readFile(file) {
   if (/\.xlsx?$/.test(name)) {
     const X = await loadXLSX();
     const wb = X.read(await file.arrayBuffer(), { type: "array" });
-    let best = null;
+    // la hoja buena es la que tiene un encabezado de operaciones (fecha, especie, cantidad…), no la más larga:
+    // muchos Excel traen antes una hoja de "Resumen" o "Saldos"
+    let best = null, bs = -1;
     for (const sn of wb.SheetNames) {
       const rows = X.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: "" });
-      if (!best || rows.length > best.length) best = rows;
+      const d = rows.length ? detect(rows) : null, sc = d ? Object.keys(d.map).length * 1e6 + rows.length : rows.length;
+      if (sc > bs) { bs = sc; best = rows; }
     }
     return best || [];
   }
@@ -66,10 +69,15 @@ async function readFile(file) {
   return parseCSV(txt.replace(/^﻿/, ""));
 }
 
+// cuántas columnas da un renglón con ese separador (lo que va entre comillas no cuenta)
+const campos = (l, d) => { let n = 1, q = false; for (const c of l) { if (c === '"') q = !q; else if (c === d && !q) n++; } return n; };
 function parseCSV(t) {
-  const first = t.split(/\r?\n/).slice(0, 15).join("\n");
+  // el separador es el que da la MISMA cantidad de columnas (2 o más) en más renglones; contar caracteres engaña cuando
+  // la descripción trae muchas comas en un archivo separado por punto y coma
+  const lineas = t.split(/\r\n|\n|\r/).filter((l) => l.trim()).slice(0, 60);
   const cand = [";", ",", "\t", "|"];
-  const delim = cand.map((d) => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const puntaje = (d) => { const cnt = {}; lineas.forEach((l) => { const n = campos(l, d); if (n > 1) cnt[n] = (cnt[n] || 0) + 1; }); const best = Object.entries(cnt).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]; return best ? best[1] * 1000 + +best[0] : 0; };
+  const delim = cand.map((d) => [d, puntaje(d)]).sort((a, b) => b[1] - a[1])[0][0];
   const rows = []; let row = [], cell = "", q = false;
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
@@ -89,7 +97,7 @@ function parseCSV(t) {
 const FIELDS = [
   ["fecha", "Fecha de la operación", true, [[/concert/, 5], [/fecha.*oper/, 4], [/^operad[oa]$|^fecha operad/, 4], [/^fecha$/, 3], [/fecha|date/, 2], [/liquid/, 1]]],
   ["ticker", "Especie / ticker", true, [[/^ticker$|^s[ií]mbolo$|^symbol$/, 5], [/ticker|s[ií]mbolo|symbol/, 4], [/especie/, 4], [/instrumento|activo|c[oó]digo|t[ií]tulo/, 2]]],
-  ["tipo", "Tipo de operación", false, [[/tipo.*op/, 5], [/^operaci[oó]n$|^tipo$|^side$/, 4], [/operaci|movimiento|transac/, 3], [/descrip|concepto|detalle/, 2]]],
+  ["tipo", "Tipo de operación", false, [[/tipo.*op/, 5], [/^operaci[oó]n$|^tipo$|^side$|^op\.?$|^c\/v$|^cv$|^operac\.?$|^tipo op\.?$|^action$|^transaction type$/, 4], [/operaci|movimiento|transac/, 3], [/descrip|concepto|detalle/, 2]]],
   // IOL trae "Cantidad" (pedida) y "Cantidad Operada" (la que se ejecutó): manda la operada
   ["cant", "Cantidad", true, [[/cant.*(operad|ejecutad)/, 6], [/^cantidad$|^cant\.?$|^qty$|^quantity$/, 5], [/cantidad|nominal|t[ií]tulos|quantity/, 3]]],
   ["precio", "Precio", false, [[/precio.*(operad|ejecutad)/, 6], [/^precio$|^price$/, 5], [/precio|price|cotiz/, 3], [/^px\.?$|^p\.?\s?u\.?$|valor unit|unit(ario)? price|^unitario$/, 3]]],
@@ -111,6 +119,15 @@ function detect(rows) {
   FIELDS.forEach(([k, , , rx]) => head.forEach((h, j) => { const n = norm(h); for (const [r, sc] of rx) if (r.test(n)) { scores.push([sc, k, j]); break; } }));
   scores.sort((a, b) => b[0] - a[0]);
   for (const [, k, j] of scores) if (!(k in map) && !used.has(j)) { map[k] = j; used.add(j); }
+  // importe en dos columnas (Débito / Crédito, Debe / Haber): se arma una sola, crédito positivo y débito negativo
+  if (map.importe == null) {
+    const jd = head.findIndex((h) => /^(debitos?|debe|cargo|egresos?)$/.test(norm(h).replace(/[^a-z]/g, ""))), jc = head.findIndex((h) => /^(creditos?|haber|abono|ingresos?)$/.test(norm(h).replace(/[^a-z]/g, "")));
+    if (jd >= 0 && jc >= 0) {
+      const j = head.length; head.push("Importe (crédito − débito)");
+      for (let i = hi + 1; i < rows.length; i++) { const r = rows[i], c = String(r[jc] ?? "").trim(), d = String(r[jd] ?? "").trim(); r[j] = c && !/^0+([.,]0+)?$/.test(c) ? c : d ? (typeof r[jd] === "number" ? -r[jd] : "-" + d) : ""; }
+      map.importe = j;
+    }
+  }
   return { hi, head, map };
 }
 
@@ -133,19 +150,44 @@ function toNum(v, style) {
   const n = parseFloat(s);
   return neg ? -n : n;
 }
+// meses en castellano e inglés (abreviados o completos)
+const MESES = { ene: 1, jan: 1, feb: 2, mar: 3, abr: 4, apr: 4, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12, dec: 12 };
+const mesDe = (w) => MESES[norm(w).slice(0, 3)] || null;
+const iso = (y, m, d) => { y = String(y).length === 2 ? "20" + y : String(y); if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null; return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; };
+// orden de las fechas escritas con números: día/mes (Argentina) o mes/día (EE. UU.). Se decide mirando TODO el archivo:
+// si algún primer número pasa de 12 es día/mes; si algún segundo número pasa de 12, es mes/día.
+let ORDEN_FECHA = "dm";
+function ordenFechas(vals) {
+  let dm = 0, md = 0;
+  vals.forEach((v) => { const m = String(v).trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/); if (!m) return; if (+m[1] > 12) dm++; if (+m[2] > 12) md++; });
+  return md > 0 && dm === 0 ? "md" : "dm";
+}
 function toDate(v) {
   if (typeof v === "number" && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 10); }
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   const s = String(v).trim();
+  if (/^\d{5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 80000) return toDate(+s); // número de Excel guardado como texto
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if (m) return iso(m[1], +m[2], +m[3]);
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
-  if (m) { const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  if (m) return ORDEN_FECHA === "md" ? iso(m[3], +m[1], +m[2]) : iso(m[3], +m[2], +m[1]);
+  // 16-mar-2026 · 16 mar 2026 · 16 de marzo de 2026 · 16-Mar-26
+  m = s.match(/^(\d{1,2})[\s\-/.]*(?:de\s+)?([A-Za-zÁÉÍÓÚáéíóú]{3,})\.?[\s\-/.,]*(?:de(?:l)?\s+)?(\d{2,4})\b/);
+  if (m && mesDe(m[2])) return iso(m[3], mesDe(m[2]), +m[1]);
+  // Mar 16, 2026 · March 16 2026
+  m = s.match(/^([A-Za-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{4})\b/);
+  if (m && mesDe(m[1])) return iso(m[3], mesDe(m[1]), +m[2]);
   return null;
 }
 
 // ---------- tickers ----------
 function pickTicker(raw, S) {
+  // si la celda trae varias palabras ("BCBA:AAPL", "CEDEAR APPLE (AAPL)"), gana la que la app conoce; si ninguna, la primera posible
+  const todos = pickTicker1(raw, S, true);
+  return todos.find((x, i) => (i === 0 || x.raw.length >= 3) && (S[x.t] || ALIAS[x.raw] || x.usd)) || todos[0] || null;
+}
+function pickTicker1(raw, S) {
+  const out = [];
   const up = String(raw).toUpperCase().trim();
   const par = up.match(/\(([A-Z][A-Z0-9.\-]{0,9})\)/);
   const toks = (par ? [par[1]] : []).concat(up.split(/[\s,;:|/()\-–]+/));
@@ -153,16 +195,16 @@ function pickTicker(raw, S) {
     tk = tk.replace(/[^A-Z0-9.]/g, "").replace(/\.(BA|BCBA|BYMA)$/, "").replace(/\.+$/, ""); // MSFT.BA → MSFT · "DIV." → "DIV"
     if (!tk || SKIPWORDS.has(tk) || !/^[A-Z]/.test(tk) || tk.length > 10) continue;
     // "CEDEAR APPLE INC": nombre de empresa en vez de ticker
-    if (!S[tk] && !ALIAS[tk] && tk.length >= 4) { const n = nombreA(S)[tk]; if (n) return { t: n, usd: false, ratio: null, raw: tk }; }
+    if (!S[tk] && !ALIAS[tk] && tk.length >= 4) { const n = nombreA(S)[tk]; if (n) { out.push({ t: n, usd: false, ratio: null, raw: tk }); continue; } }
     let usd = false, t = tk, ratio = null;
     if (ALIAS[t]) [t, ratio] = ALIAS[t];
     else if (!S[t] && /[DC]$/.test(t) && t.length >= 2) { // VD = Visa en dólares MEP
       const b = t.slice(0, -1), tipo = t.endsWith("C") ? "C" : "D"; // D = dólar MEP · C = dólar cable
       if (ALIAS[b]) { [t, ratio] = ALIAS[b]; usd = tipo; } else if (S[b]) { t = b; usd = tipo; }
     }
-    return { t, usd, ratio, raw: tk };
+    out.push({ t, usd, ratio, raw: tk });
   }
-  return null;
+  return out;
 }
 
 // nombre de empresa → ticker ("APPLE" → AAPL), con la primera palabra del nombre de cada activo que tiene la app
@@ -318,6 +360,7 @@ async function run() {
   run.espera = 0;
   const start = S.SPY[0][0], hoy = today();
   const data = ROWS.slice(DET.hi + 1);
+  ORDEN_FECHA = ordenFechas(data.map((r) => r[mp.fecha]));
   const style = numStyle(data, [mp.cant, mp.precio, mp.importe], ROWS.delim);
 
   // 1) interpretar filas
@@ -342,6 +385,7 @@ async function run() {
       continue;
     }
     let side = /venta|vta\b|sell|rescate/.test(tipoTxt) ? "V" : /compra|cpra\b|buy|suscrip/.test(tipoTxt) ? "C" : null;
+    if (!side && mp.tipo != null) { const t1 = tipoTxt.trim(); if (/^(v|vta|s|sld)\.?$/.test(t1)) side = "V"; else if (/^(c|cpa|b)\.?$/.test(t1)) side = "C"; } // "C" / "V"
     // transferencia de títulos a otro broker (egreso) o desde otro broker (ingreso): cuenta como venta o compra al
     // precio de mercado de ese día (el archivo no trae precio). Sin esto, lo transferido quedaba abierto para siempre.
     let transf = false;
@@ -589,6 +633,9 @@ function idDe(e) {
   let h = 5381; for (let i = 0; i < k.length; i++) h = ((h << 5) + h + k.charCodeAt(i)) >>> 0;
   return `${e.t.replace(/[^A-Z0-9]/g, "")}-${e.f}-${h.toString(36)}`;
 }
+// ¿la operación vino de un archivo importado? Las importadas tienen id "TICKER-fecha-hash" (hash de hasta 7 letras,
+// ver idDe); las cargadas a mano, "TICKER-fecha-sello de tiempo" (8 o más). Una venta parcial agrega "-v…" al final.
+const esImportada = (id) => /-imp-/.test(String(id || "")) || /^[A-Z0-9.]+-\d{4}-\d{2}-\d{2}-[a-z0-9]{1,7}(-|$)/.test(String(id || ""));
 // Combina tu cartera actual con las operaciones del archivo.
 // Por cada activo, día y tipo (compra o venta), lo que trae el archivo reemplaza lo guardado: si el archivo repite operaciones
 // (archivos que se pisan en fechas o el mismo archivo dos veces) no se duplican, y las ventas nuevas cierran compras viejas.
@@ -600,13 +647,22 @@ function combinar(actual, nuevas) {
   const desde = nuevas.length ? nuevas.reduce((m, o) => (o.f < m ? o.f : m), nuevas[0].f) : null, hasta = nuevas.length ? nuevas.reduce((m, o) => (o.f > m ? o.f : m), nuevas[0].f) : null;
   const enArchivo = new Set(nuevas.map((o) => o.t));
   // solo DENTRO del período del archivo (desde su primera hasta su última operación): un archivo viejo no toca lo posterior
-  const pisa = (e, f) => desde && enArchivo.has(e.t) && /-imp-/.test(String(e.id || "")) && f >= desde && f <= hasta;
+  // ¿Es el archivo del MISMO broker que lo ya importado? Si repite al menos una operación (mismo activo, lado y
+  // cantidad, con hasta 3 días de diferencia por la fecha de liquidación), sí: entonces el archivo manda en su período.
+  // Si no repite ninguna, es otro broker (o fechas que no se pisan): se suma sin borrar nada.
+  const dd = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
+  const viejas = []; actual.forEach((e) => { if (!esImportada(e.id) || !(e.q > 0)) return; viejas.push({ s: "C", t: e.t, f: e.f, q: e.q }); if (e.fv) viejas.push({ s: "V", t: e.t, f: e.fv, q: e.q }); });
+  const sumaV = new Map(); viejas.forEach((o) => { const k = `${o.s}|${o.t}|${o.f}`; sumaV.set(k, { ...o, q: (sumaV.get(k)?.q || 0) + o.q }); });
+  const mismaFuente = nuevas.some((n) => n.q > 0 && [...sumaV.values()].some((o) => o.s === n.side && o.t === n.t && dd(o.f, n.f) <= 3 && Math.abs(o.q - n.q) <= Math.max(1e-6, 0.01 * n.q)));
+  combinar.mismaFuente = mismaFuente;
+  const pisa = (e, f) => mismaFuente && desde && enArchivo.has(e.t) && esImportada(e.id) && f >= desde && f <= hasta;
   combinar.reemplazadas = 0;
+  // la compra y la venta de cada lote se miran por separado, cada una con SU fecha: una compra dentro del período
+  // la trae el archivo, pero si su venta es posterior al archivo, esa venta se conserva (y al revés)
   actual.forEach((e) => {
-    if (pisa(e, e.f)) { combinar.reemplazadas++; return; }
-    if (!(e.q > 0)) { ops.push({ side: "C", t: e.t, f: e.f, q: null, px: e.px, sinQ: true }); return; }
-    ops.push({ side: "C", t: e.t, f: e.f, q: e.q, px: e.px });
-    if (e.fv && !pisa(e, e.fv)) ops.push({ side: "V", t: e.t, f: e.fv, q: e.q, px: e.pv }); // la venta, si cae en el período, la trae el archivo
+    if (!(e.q > 0)) { if (pisa(e, e.f)) combinar.reemplazadas++; else ops.push({ side: "C", t: e.t, f: e.f, q: null, px: e.px, sinQ: true }); return; }
+    if (pisa(e, e.f)) combinar.reemplazadas++; else ops.push({ side: "C", t: e.t, f: e.f, q: e.q, px: e.px });
+    if (e.fv && !pisa(e, e.fv)) ops.push({ side: "V", t: e.t, f: e.fv, q: e.q, px: e.pv });
   });
   const agr = (L) => { const m = new Map(); L.forEach((o) => { if (o.sinQ) return; const k = `${o.side}|${o.t}|${o.f}`; const x = m.get(k) || { side: o.side, t: o.t, f: o.f, q: 0, v: 0 }; x.q += o.q; x.v += o.q * o.px; m.set(k, x); }); return m; };
   const A = agr(ops), N = agr(nuevas), out = [];

@@ -15,8 +15,10 @@
     menu.hidden = !puede;
     const oculto = +(get("cc.instHide") || 0) > Date.now();
     bar.hidden = !puede || oculto;
-    const fab = $("instFab"); if (fab) { fab.hidden = !puede || !movil || +(get("cc.instFab") || 0) > Date.now(); if (!fab.hidden) bar.hidden = true; }
-    const sm = document.querySelector("#instFabGo small"); if (sm) sm.textContent = ios ? "gratis · 3 pasos" : "gratis · 1 toque";
+    // el botón flotante aparece en el celular siempre que se pueda instalar, y en la compu cuando Chrome/Edge permiten
+    // instalarla directo con un toque (sin pasos)
+    const fab = $("instFab"); if (fab) { fab.hidden = !puede || !(movil || aviso) || +(get("cc.instFab") || 0) > Date.now(); if (!fab.hidden) bar.hidden = true; }
+    const sm = document.querySelector("#instFabGo small"); if (sm) sm.textContent = ios ? "gratis · 3 pasos" : aviso ? "gratis · descarga directa" : "gratis · 1 toque";
   }
   async function instalar() {
     if (aviso) {
@@ -31,6 +33,7 @@
     if (window.__track) window.__track("instalar-pasos");
   }
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); aviso = e; mostrar(); });
+  window.__instalar = { estado: () => ({ aviso: !!aviso, instalada: instalada() }), abrir: () => instalar() };
   window.addEventListener("appinstalled", () => { aviso = null; mostrar(); });
   function iniciar() {
     if (!$("instBar")) return;
