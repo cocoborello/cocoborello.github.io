@@ -1,0 +1,3 @@
+Sofia Sans y Sofia Sans Extra Condensed (Lettersoup, Botio Nikoltchev y Ani Petrova).
+Licencia SIL Open Font License 1.1: https://openfontlicense.org — bajadas de Google Fonts (versión variable, latin y latin-ext).
+Se sirven desde la app para no depender de Google al abrir (más rápido y sin pedidos a terceros).
