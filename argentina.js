@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612022016";
-import { puntaje } from "./fundamental.js?v=202612022016";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612022016";
+import { mapaCalor } from "./mapacalor.js?v=202612022103";
+import { puntaje } from "./fundamental.js?v=202612022103";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612022103";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -43,7 +43,7 @@ function emisorCorto(e) {
 
 // ---------- gráfico de líneas interactivo (SVG) ----------
 // series: [{ n, c, d: [[fecha, valor]] }]; muestra el valor bajo el dedo o el mouse
-const RANGOS = [["1M", 31], ["3M", 92], ["6M", 183], ["1A", 366], ["2A", 731]];
+const RANGOS = [["1M", 31], ["3M", 92], ["6M", 183], ["1A", 366], ["2A", 731], ["Todo", 99999]];
 function grafico(box, series, o = {}) {
   const fmt = o.fmt || ((v) => nf(v)), H = o.alto || 220, P = { l: 4, r: 64, t: 10, b: 22 };
   let W = 640;
@@ -60,7 +60,10 @@ function grafico(box, series, o = {}) {
     const pad = (mx - mn) * 0.08 || 1; mn -= pad; mx += pad;
     const X = (i) => P.l + (i / Math.max(1, n - 1)) * (W - P.l - P.r), Y = (v) => P.t + (1 - (v - mn) / (mx - mn)) * (H - P.t - P.b);
     const ticks = [0, 0.5, 1].map((k) => mn + (mx - mn) * k);
-    const meses = fechas.filter((f, i) => i === 0 || f.slice(5, 7) !== fechas[i - 1].slice(5, 7)).filter((_, i, a) => a.length <= 6 || i % Math.ceil(a.length / 6) === 0);
+    // con más de ~2 años en pantalla, el eje marca los años (2021, 2022…); si no, los meses
+    const largo = fechas.length > 1 && (new Date(fechas[fechas.length - 1]) - new Date(fechas[0])) / 864e5 > 700;
+    const meses = largo ? fechas.filter((f, i) => i > 0 && f.slice(0, 4) !== fechas[i - 1].slice(0, 4)).filter((_, i, a) => a.length <= 7 || i % Math.ceil(a.length / 7) === 0)
+      : fechas.filter((f, i) => i === 0 || f.slice(5, 7) !== fechas[i - 1].slice(5, 7)).filter((_, i, a) => a.length <= 6 || i % Math.ceil(a.length / 6) === 0);
     const path = (s) => s.d.map((p, i) => `${i ? "L" : "M"}${X(idx.get(p[0])).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join("");
     const area = (s) => `${path(s)}L${X(idx.get(s.d[s.d.length - 1][0])).toFixed(1)} ${H - P.b}L${X(idx.get(s.d[0][0])).toFixed(1)} ${H - P.b}Z`;
     box.innerHTML = `<div class="ag-ch">
@@ -68,7 +71,7 @@ function grafico(box, series, o = {}) {
       ${S.length > 1 ? `<div class="ag-ley">${S.map((s) => `<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join("")}</div>` : ""}
       <div class="ag-svg"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.titulo || "Gráfico")}">
         ${ticks.map((v) => `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" class="ag-grid"/><text x="${W - P.r + 6}" y="${Y(v) + 4}" class="ag-tx">${esc(fmt(v))}</text>`).join("")}
-        ${meses.map((f) => `<text x="${X(idx.get(f))}" y="${H - 6}" class="ag-tx">${["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][+f.slice(5, 7) - 1]}${f.slice(5, 7) === "01" ? " " + f.slice(2, 4) : ""}</text>`).join("")}
+        ${meses.map((f) => `<text x="${X(idx.get(f))}" y="${H - 6}" class="ag-tx">${largo ? f.slice(0, 4) : ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][+f.slice(5, 7) - 1] + (f.slice(5, 7) === "01" ? " " + f.slice(2, 4) : "")}</text>`).join("")}
         ${S.length === 1 && o.area !== false ? `<path d="${area(S[0])}" fill="${S[0].c}" opacity=".12"/>` : ""}
         ${S.map((s) => `<path d="${path(s)}" fill="none" stroke="${s.c}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join("")}
         <line class="ag-cx" x1="0" x2="0" y1="${P.t}" y2="${H - P.b}" visibility="hidden"/>
@@ -576,7 +579,7 @@ async function detalle(sim, esBono) {
   if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "agDet"; dlg.className = "gcfg ag-det"; document.body.appendChild(dlg); dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); }
   const a = esBono && x.p > 0 ? analizar(x.t, x.p) : null;
   dlg.innerHTML = `<div class="gcfg-in"><div class="gcfg-h"><h2>${esc(sim)} <small class="sub">${esc(x.n)}${a ? " · ley " + esc(a.ley) : ""}</small></h2><button type="button" class="btn ghost sm" data-cerrar aria-label="Cerrar">×</button></div>
-    <p class="ag-det-p"><b>${esBono ? "US$ " + nf(x.p) : pesos(x.p)}</b> <span class="${cls(x.ch)}">${pc(x.ch)} hoy</span></p>${x.emisor ? `<p class="sub">${esc(x.emisor)} · vence el ${fd(x.venc)} · interés: ${esc(x.interes_txt || "—")} · amortización: ${esc(x.amort_txt || "—")}${x.frec_est ? " · <b>meses de pago estimados</b> (la ficha no los informa)" : ""}</p>` : ""}${a ? fichaBono(a) : x.emisor ? `<p class="note">No se pudo armar el cronograma de esta ON con la ficha de BYMA (${esc(x.motivo || "")}), así que no se calcula la TIR.</p>` : ""}
+    <p class="ag-det-p"><b>${esBono ? "US$ " + nf(x.p) : pesos(x.p)}</b> <span class="${cls(x.ch)}">${pc(x.ch)} hoy</span></p>${x.emisor ? `<p class="sub">${esc(x.emisor)} · vence el ${fd(x.venc)} · interés: ${esc(x.interes_txt || "—")} · amortización: ${esc(x.amort_txt || "—")}${x.frec_est ? " · <b>meses de pago estimados</b> (la ficha no los informa)" : ""}</p>` : ""}${a ? fichaPro(x, a) : x.emisor ? `<p class="note">No se pudo armar el cronograma de esta ON con la ficha de BYMA (${esc(x.motivo || "")}), así que no se calcula la TIR.</p>` : ""}
     <div id="agDetG"><p class="sub">Cargando…</p></div>
     ${!esBono ? `<div class="row-btns"><button type="button" class="btn ghost" data-fund="${esc(x.t)}.BA">Fundamentales y lectura rápida</button>${x.adr ? `<button type="button" class="btn primary" data-graf="${esc(x.adr)}">Ver ${esc(x.adr)} en dólares (Wall Street)</button>` : ""}</div>` : ""}</div>`;
   dlg.querySelector("[data-cerrar]").onclick = () => dlg.close();
@@ -593,8 +596,100 @@ async function detalle(sim, esBono) {
   };
   dlg.querySelectorAll("[data-graf],[data-fund]").forEach((b) => b.addEventListener("click", () => dlg.close()));
   if (!dlg.open) dlg.showModal();
+  if (a) { fichaProCablear(dlg, x, a); return; }
   const s = await serie(sim);
   grafico($("agDetG"), [{ n: sim, c: "#7cc4f5", d: s || [] }], { fmt: (v) => (esBono ? "US$ " + nf(v) : "$ " + nf(v, v > 1000 ? 0 : 2)), titulo: "Precio de " + sim, rango: "6M" });
+}
+
+// ---------- ficha profesional de un bono (como las terminales de renta fija) ----------
+// Datos (técnicos y variaciones por período) + solapas: Gráficos (precio, TIR, paridad, duration con todo el
+// historial), Sensibilidad (precio ±10 % → TIR), Desarrollo (todos los pagos), Simulador (cuánto cobrás con N
+// láminas) y Emisión. El historial sale de data912 (desde 2021) o, si no responde, del guardado de la app.
+const HIST = {};
+const historial = (t) => HIST[t] || (HIST[t] = fetch("https://data912.com/historical/bonds/" + encodeURIComponent(t)).then((r) => (r.ok ? r.json() : null))
+  .then((v) => (Array.isArray(v) && v.length > 20 && v[0].date ? v.filter((x) => x.c > 0).map((x) => [x.date, +x.c]) : null)).catch(() => null)
+  .then((h) => h || serie(t)).then((h) => (Array.isArray(h) ? h : [])));
+const liqDe = (d) => liquidacion(new Date(d + "T12:00:00Z"));
+function fichaPro(x, a) {
+  const tipo = x.emisor ? "Obligación negociable" : /^BP/.test(x.t) ? "BOPREAL (Banco Central)" : "Soberano";
+  const dato = (l, v, id) => `<div><span>${l}</span><b${id ? ` id="${id}"` : ""}>${v}</b></div>`;
+  const per = [["sem", "Semana"], ["mes", "Mes"], ["sml", "Semestre"], ["ytd", "1° de enero"], ["ano", "Año"]];
+  return `<div class="bf-datos">
+      <div class="bf-col">${dato("Símbolo", esc(x.t))}${dato("Emisor", esc(x.emisor || (tipo === "Soberano" ? "República Argentina" : tipo === "BOPREAL (Banco Central)" ? "Banco Central" : "—")))}${dato("Tipo", esc(tipo))}${dato("Ley", esc(a.ley))}${dato("Mercado", "BYMA")}${dato("Moneda", "US$")}${dato("Volumen", x.vol ? nf(x.vol, 0) : "—")}${dato("Precio", "US$ " + nf(a.precio, 2))}${dato("Variación", `<span class="${cls(x.ch)}">${pc(x.ch)}</span>`)}</div>
+      <div class="bf-col">${dato("Valor técnico", nf(a.vt, 2))}${dato("Valor residual", nf(a.residual, 2) + "%")}${dato("Paridad", pc1(a.paridad))}${dato("TIR", pc1(a.tir))}${dato("Duration Macaulay", nf(a.mac, 2))}${dato("Duration modificada", nf(a.mod, 2))}${dato("Convexidad", nf(a.conv, 2))}${dato("Interés corrido", nf(a.corrido, 3))}${dato("Cupón", nf(a.tasa * 100, 3) + "%")}</div>
+      <div class="bf-col">${per.map(([k, l]) => dato(l + " TIR", "…", "bfT" + k)).join("")}${per.map(([k, l]) => dato(l + " precio", "…", "bfP" + k)).join("")}</div>
+    </div>
+    <div class="rf-alerta"><label>Avisame cuando la TIR llegue a <input inputmode="decimal" id="agTirObj" placeholder="${nf(a.tir * 100 + (a.tir > 0.1 ? -1 : 1), 1)}" aria-label="TIR objetivo en por ciento"> %</label><button type="button" class="btn ghost sm" id="agTirOk">Avisame</button><span class="msg" id="agTirMsg" aria-live="polite"></span></div>
+    <div class="bf-tabs" role="tablist" aria-label="Detalle del bono">${[["gra", "Gráficos"], ["sen", "Sensibilidad"], ["des", "Desarrollo"], ["sim", "Simulador"], ["emi", "Emisión"]].map(([k, l], i) => `<button type="button" role="tab" data-bft="${k}" aria-selected="${i === 0}">${l}</button>`).join("")}</div>
+    <div class="bf-p" data-bfp="gra"><div class="bf-g4"><div><h4>Precio</h4><div id="bfGP"><p class="sub">Cargando historial…</p></div></div><div><h4>TIR</h4><div id="bfGT"></div></div><div><h4>Paridad</h4><div id="bfGR"></div></div><div><h4>Duration Macaulay</h4><div id="bfGD"></div></div></div></div>
+    <div class="bf-p" data-bfp="sen" hidden>${sensibilidadHTML(a)}</div>
+    <div class="bf-p" data-bfp="des" hidden>${desarrolloHTML(a)}</div>
+    <div class="bf-p" data-bfp="sim" hidden><div class="bf-sim"><label>Nominales (láminas VN) <input id="bfVN" inputmode="decimal" value="1000"></label><span class="sub">o</span><label>Quiero invertir US$ <input id="bfUSD" inputmode="decimal" placeholder="ej. 5000"></label></div><div id="bfSimR"></div></div>
+    <div class="bf-p" data-bfp="emi" hidden>${emisionHTML(x, a, tipo)}</div>`;
+}
+function sensibilidadHTML(a) {
+  const filas = []; for (let k = 10; k >= -10; k--) { const p = a.precio * (1 + k / 100), b = analizar(a.t, p, a.liq); if (b) filas.push({ k, p, tir: b.tir, v: b.tir / a.tir - 1 }); }
+  return `<div class="tbl-wrap"><table class="mtab bf-t"><thead><tr><th class="n">Precio</th><th class="n">Variación precio</th><th class="n">TIR</th><th class="n">Variación TIR</th></tr></thead><tbody>
+    ${filas.map((f) => `<tr${f.k === 0 ? ' class="bf-hoy"' : ""}><td class="n">${nf(f.p, 2)}</td><td class="n">${nf(f.k, 2)}%</td><td class="n">${nf(f.tir * 100, 2)}</td><td class="n ${cls(-f.v)}">${f.k === 0 ? "0,00%" : (f.v > 0 ? "+" : "") + nf(f.v * 100, 2) + "%"}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Si el bono sube, su TIR baja (y al revés). Cuanto más larga la duration (${nf(a.mod, 2)}), más se mueve el precio cuando cambia la tasa.</p>`;
+}
+function desarrolloHTML(a) {
+  const F = flujos(a.serie);
+  return `<div class="tbl-wrap bf-scroll"><table class="mtab bf-t"><thead><tr><th>Fecha</th><th class="n">Valor residual</th><th class="n">Interés</th><th class="n">Capital</th><th class="n">Cupón</th></tr></thead><tbody>
+    ${F.map((f) => `<tr class="${f.f <= a.liq ? "bf-pago" : a.prox && f.f === a.prox.f ? "bf-hoy" : ""}"><td>${f.f}</td><td class="n">${nf(f.res, 2)}</td><td class="n">${nf(f.int, 2)}</td><td class="n">${nf(f.am, 2)}</td><td class="n"><b>${nf(f.int + f.am, 2)}</b></td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Cada 100 nominales originales, en dólares. En gris, los pagos que ya se hicieron; resaltado, el próximo.</p>`;
+}
+function emisionHTML(x, a, tipo) {
+  const F = flujos(a.serie), fila = (l, v) => `<tr><th>${l}</th><td>${v}</td></tr>`;
+  return `<div class="tbl-wrap"><table class="mtab bf-emi"><tbody>
+    ${fila("Emisor", esc(x.emisor || (tipo === "Soberano" ? "República Argentina" : "Banco Central de la República Argentina")))}${fila("Tipo", esc(tipo))}${fila("Ley", esc(a.ley))}
+    ${x.clase ? fila("Clase", esc(x.clase)) : ""}${fila("Emisión", fd(x.emision || "2020-09-04"))}${fila("Vencimiento", fd(a.venc))}
+    ${fila("Interés", esc(x.interes_txt || "Escalonado (step-up), pagadero cada 6 meses (9 de enero y 9 de julio)"))}${fila("Amortización", esc(x.amort_txt || `En cuotas: ${F.filter((f) => f.am > 0).length} pagos de capital desde el ${fd((F.find((f) => f.am > 0) || {}).f || a.venc)}`))}
+    ${x.isin ? fila("ISIN", esc(x.isin)) : ""}${fila("Moneda de pago", "Dólares")}${fila("Pagos que quedan", String(a.fut.length))}${fila("Cobrás en total (c/100)", "US$ " + nf(a.cobra, 2))}
+    </tbody></table></div>`;
+}
+function simular(dlg, a) {
+  const num = (v) => parseFloat(String(v || "").replace(/\./g, "").replace(",", "."));
+  const vnI = dlg.querySelector("#bfVN"), usI = dlg.querySelector("#bfUSD"), out = dlg.querySelector("#bfSimR");
+  const pintar = (vn) => {
+    if (!(vn > 0)) { out.innerHTML = `<p class="sub">Escribí cuántos nominales o cuántos dólares.</p>`; return; }
+    const inv = (vn * a.precio) / 100, f = a.fut.map((p) => ({ f: p.f, int: (p.int * vn) / 100, am: (p.am * vn) / 100 })), tot = f.reduce((s2, p) => s2 + p.int + p.am, 0);
+    out.innerHTML = `<div class="rf-tiles"><div><span>Invertís hoy</span><b>US$ ${nf(inv, 2)}</b></div><div><span>Cobrás en total</span><b class="pos">US$ ${nf(tot, 2)}</b></div><div><span>Ganancia al vencimiento</span><b class="${cls(tot - inv)}">US$ ${nf(tot - inv, 2)}</b></div><div><span>TIR</span><b>${pc1(a.tir)}</b></div></div>
+      <div class="tbl-wrap bf-scroll"><table class="mtab bf-t"><thead><tr><th>Fecha</th><th class="n">Interés</th><th class="n">Capital</th><th class="n">Total</th></tr></thead><tbody>${f.map((p) => `<tr><td>${fd(p.f)}</td><td class="n">${nf(p.int, 2)}</td><td class="n">${nf(p.am, 2)}</td><td class="n"><b>${nf(p.int + p.am, 2)}</b></td></tr>`).join("")}</tbody></table></div>
+      <p class="note">${nf(vn, 0)} nominales a US$ ${nf(a.precio, 2)} cada 100. Sin comisiones ni impuestos; supone que el emisor paga todo en fecha.</p>`;
+  };
+  vnI.oninput = () => { usI.value = ""; pintar(num(vnI.value)); };
+  usI.oninput = () => { const u = num(usI.value); const vn = u > 0 ? Math.floor((u / a.precio) * 100) : 0; if (vn) vnI.value = String(vn); pintar(vn); };
+  pintar(num(vnI.value));
+}
+async function fichaProCablear(dlg, x, a) {
+  dlg.querySelectorAll("[data-bft]").forEach((b) => (b.onclick = () => {
+    dlg.querySelectorAll("[data-bft]").forEach((y) => y.setAttribute("aria-selected", String(y === b)));
+    dlg.querySelectorAll("[data-bfp]").forEach((p) => { p.hidden = p.dataset.bfp !== b.dataset.bft; });
+    if (b.dataset.bft === "gra") window.dispatchEvent(new Event("resize"));
+  }));
+  simular(dlg, a);
+  const h = await historial(x.t); if (!dlg.open) return;
+  if (!h.length) { dlg.querySelector("#bfGP").innerHTML = `<p class="sub">Sin historial para ${esc(x.t)}.</p>`; return; }
+  // TIR, paridad y duration de cada día (con la liquidación de ese día); hasta ~500 puntos
+  const paso = Math.max(1, Math.ceil(h.length / 500)), M = [];
+  h.forEach(([d, c], i) => { if (i % paso && i !== h.length - 1) return; const b = analizar(x.t, c, liqDe(d)); if (b) M.push([d, c, b.tir, b.paridad, b.mac]); });
+  const ser = (j, col) => [{ n: x.t, c: col, d: M.map((m) => [m[0], m[j]]) }];
+  grafico(dlg.querySelector("#bfGP"), ser(1, "#7cc4f5"), { fmt: (v) => nf(v, 2), titulo: "Precio", rango: "Todo", alto: 170 });
+  grafico(dlg.querySelector("#bfGT"), ser(2, "#f5b942").map((s2) => ({ ...s2, d: s2.d.map(([d, v]) => [d, v * 100]) })), { fmt: (v) => nf(v, 1) + "%", titulo: "TIR", rango: "Todo", alto: 170 });
+  grafico(dlg.querySelector("#bfGR"), ser(3, "#2ee59d").map((s2) => ({ ...s2, d: s2.d.map(([d, v]) => [d, v * 100]) })), { fmt: (v) => nf(v, 1) + "%", titulo: "Paridad", rango: "Todo", alto: 170 });
+  grafico(dlg.querySelector("#bfGD"), ser(4, "#b18cff"), { fmt: (v) => nf(v, 2), titulo: "Duration Macaulay", rango: "Todo", alto: 170 });
+  // variaciones por período (precio y TIR), contra hoy
+  const hoyD = M[M.length - 1][0], atras = (dias) => { const lim = new Date(new Date(hoyD) - dias * 864e5).toISOString().slice(0, 10); let r = null; for (const m of M) { if (m[0] <= lim) r = m; else break; } return r; };
+  const ytd = () => { const lim = hoyD.slice(0, 4) + "-01-01"; let r = null; for (const m of M) { if (m[0] < lim) r = m; else break; } return r; };
+  const ref = { sem: atras(7), mes: atras(30), sml: atras(182), ytd: ytd(), ano: atras(365) };
+  for (const k in ref) {
+    const r = ref[k], eT = dlg.querySelector("#bfT" + k), eP = dlg.querySelector("#bfP" + k);
+    if (!r) { if (eT) eT.textContent = "—"; if (eP) eP.textContent = "—"; continue; }
+    const vT = a.tir / r[2] - 1, vP = a.precio / r[1] - 1;
+    if (eT) { eT.textContent = (vT > 0 ? "+" : "") + nf(vT * 100, 2) + "%"; eT.className = cls(-vT); }
+    if (eP) { eP.textContent = (vP > 0 ? "+" : "") + nf(vP * 100, 2) + "%"; eP.className = cls(vP); }
+  }
 }
 
 // ficha de renta fija de un bono: datos, sensibilidad y flujo de fondos
