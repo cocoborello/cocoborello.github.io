@@ -32,7 +32,9 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['email', 'on', 'mia', 'tickers', 'ts'])
         // solo se puede suscribir el email de la propia cuenta (nadie puede anotar el email de otra persona)
-        && request.resource.data.email == request.auth.token.email && request.resource.data.on is bool
+        // y solo si ese email está verificado (así nadie anota a un tercero creando una cuenta con su email)
+        && request.resource.data.email == request.auth.token.email && request.auth.token.email_verified == true
+        && request.resource.data.on is bool && (!('mia' in request.resource.data) || request.resource.data.mia is bool)
         && request.resource.data.tickers is list && request.resource.data.tickers.size() <= 60
         && (!('ts' in request.resource.data) || (request.resource.data.ts is string && request.resource.data.ts.size() == 10));
     }
@@ -45,8 +47,12 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['sub', 'op', 'tickers', 'alertas', 'ts'])
         && request.resource.data.sub is map && request.resource.data.sub.keys().hasOnly(['endpoint', 'p256dh', 'auth'])
-        && request.resource.data.sub.endpoint is string && request.resource.data.sub.endpoint.matches('https://.{10,600}')
-        && request.resource.data.op is map
+        // solo los servicios de avisos de los navegadores (Chrome, Firefox, Safari, Edge)
+        && request.resource.data.sub.endpoint is string && request.resource.data.sub.endpoint.size() <= 600
+        && request.resource.data.sub.endpoint.matches('https://(fcm[.]googleapis[.]com|updates[.]push[.]services[.]mozilla[.]com|[a-z0-9.-]+[.]push[.]apple[.]com|[a-z0-9.-]+[.]notify[.]windows[.]com)/.*')
+        && request.resource.data.sub.p256dh is string && request.resource.data.sub.p256dh.size() <= 200
+        && request.resource.data.sub.auth is string && request.resource.data.sub.auth.size() <= 100
+        && request.resource.data.op is map && request.resource.data.op.size() <= 20
         && request.resource.data.tickers is list && request.resource.data.tickers.size() <= 60
         && request.resource.data.alertas is list && request.resource.data.alertas.size() <= 30;
     }

@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612020130";
+import { PUSH_KEY } from "./firebase-config.js?v=202612020140";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -198,9 +198,11 @@ function conectarBTC() {
     ws.onclose = () => { ws = null; if (!$("p-inicio").hidden && document.visibilityState === "visible") setTimeout(conectarBTC, 5000); };
   } catch (e) { ws = null; }
 }
+let dolCorre = false;
 async function dolares() {
   clearTimeout(dolT);
-  if ($("p-inicio").hidden || document.visibilityState !== "visible") return;
+  if (dolCorre || $("p-inicio").hidden || document.visibilityState !== "visible") return; // una sola consulta a la vez
+  dolCorre = true;
   try {
     const r = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" });
     if (r.ok) {
@@ -214,7 +216,8 @@ async function dolares() {
       if (br && mep > 0 && of > 0) { br.querySelector(".mk-v").textContent = pc(mep / of - 1); br.querySelector(".mk-c").textContent = `oficial $ ${nf(of, 0)}`; }
     }
   } catch (e) { /* sin conexión: queda lo último */ }
-  dolT = setTimeout(dolares, 60e3);
+  dolCorre = false;
+  clearTimeout(dolT); dolT = setTimeout(dolares, 60e3);
 }
 // referencia del blue y el oficial: historia que baja la solapa Argentina
 fetch("data/arg/dolares.json").then((r) => (r.ok ? r.json() : null)).then((h) => { if (!h) return; const hoy = new Date().toISOString().slice(0, 10); ["blue", "oficial"].forEach((k) => { const f = (h[k] || []).filter(([x]) => x < hoy); if (f.length) refDol[k] = f[f.length - 1][1]; }); }).catch(() => {});

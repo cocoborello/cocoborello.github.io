@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612020130";
-import { puntaje } from "./fundamental.js?v=202612020130";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612020130";
+import { mapaCalor } from "./mapacalor.js?v=202612020140";
+import { puntaje } from "./fundamental.js?v=202612020140";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612020140";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -145,7 +145,8 @@ const cclHoy = () => { const d = dolar("contadoconliqui"); return d && d.v; };
 function ajustarSplits(h) {
   const s = h.map((x) => [x[0], x[1]]);
   for (let i = s.length - 1; i > 0; i--) { const a = s[i - 1][1], b = s[i][1]; if (!a || !b) continue;
-    for (const r0 of [a / b, b / a]) { const r = Math.round(r0); if (r >= 2 && Math.abs(r0 / r - 1) < 0.12) { const k = a > b ? 1 / r : r; for (let j = 0; j < i; j++) s[j][1] *= k; break; } } }
+    // solo saltos de 3x o más y casi exactos (3 %): una caída real de 45 % en un día no es un desdoblamiento 2 a 1
+    for (const r0 of [a / b, b / a]) { const r = Math.round(r0); if (r >= 3 && Math.abs(r0 / r - 1) < 0.03) { const k = a > b ? 1 / r : r; for (let j = 0; j < i; j++) s[j][1] *= k; break; } } }
   return s;
 }
 const enFecha = (S, f) => { let v = null; for (let i = S.length - 1; i >= 0; i--) if (S[i][0] <= f) { v = S[i][1]; break; } return v; };

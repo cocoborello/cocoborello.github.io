@@ -199,7 +199,7 @@ def ajustar_splits(s):
             continue
         for r0 in (a / b, b / a):
             r = round(r0)
-            if r >= 2 and abs(r0 / r - 1) < 0.12:
+            if r >= 3 and abs(r0 / r - 1) < 0.03:  # una caída real de 45 % en un día no es un desdoblamiento 2 a 1
                 k = (1 / r) if a > b else r
                 for j in range(i):
                     s[j][1] = round(s[j][1] * k, 4)

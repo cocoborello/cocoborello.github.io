@@ -75,7 +75,7 @@ def suscriptos():
         for d in j.get("documents", []):
             f = {k: valor(v) for k, v in d.get("fields", {}).items()}
             sub = f.get("sub") or {}
-            if not (isinstance(sub, dict) and str(sub.get("endpoint", "")).startswith("https://") and sub.get("p256dh") and sub.get("auth")):
+            if not (isinstance(sub, dict) and push_ok(str(sub.get("endpoint", ""))) and sub.get("p256dh") and sub.get("auth")):
                 continue
             f["uid"] = d["name"].rsplit("/", 1)[-1]
             f["tickers"] = [t for t in (str(x).upper() for x in (f.get("tickers") or []) if isinstance(x, str)) if TICKER_OK.match(t)][:60]
@@ -178,6 +178,17 @@ def cifrar(p256dh, auth, mensaje):
     nonce = HKDF(hashes.SHA256(), 12, sal, b"Content-Encoding: nonce\x00").derive(ikm)
     cuerpo = AESGCM(cek).encrypt(nonce, mensaje + b"\x02", None)
     return sal + (4096).to_bytes(4, "big") + bytes([len(yo_pub)]) + yo_pub + cuerpo
+
+
+PUSH_HOSTS = ("fcm.googleapis.com", "updates.push.services.mozilla.com")
+
+
+def push_ok(url):
+    """solo se manda a los servicios de avisos de los navegadores (Chrome, Firefox, Safari, Edge)"""
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    h = (u.hostname or "").lower()
+    return u.scheme == "https" and (h in PUSH_HOSTS or h.endswith(".push.apple.com") or h.endswith(".notify.windows.com"))
 
 
 def vapid(endpoint, pem):

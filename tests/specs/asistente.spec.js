@@ -39,6 +39,20 @@ test("el asistente opina, busca oportunidades, chequea la cartera y explica conc
   await expect(r).toContainText("capital invertido");
   r = await preguntar(page, "¿cuánto vale AMD?");
   await expect(r.locator(".as-dec")).toBeVisible();
+  // frases que antes caían en el lugar equivocado
+  r = await preguntar(page, "¿Cómo voy?");
+  await expect(r).toContainText("Resumen de tu cartera");
+  r = await preguntar(page, "¿Dónde invierto?");
+  await expect(r).toContainText("Empresas para mirar hoy");
+  r = await preguntar(page, "¿Qué está pasando con el dólar?");
+  await expect(r).toContainText("El dólar ahora");
+  r = await preguntar(page, "mi diversificación");
+  await expect(r).not.toContainText("RSI");
+  r = await preguntar(page, "NVDA");
+  r = await preguntar(page, "¿Qué compré y vendí?");
+  await expect(r).toContainText("Tus últimas operaciones");
+  r = await preguntar(page, "¿Qué pasa mañana?");
+  await expect(r).not.toContainText("Mastercard");
 
   if (process.env.FOTO) await page.locator("#asPanel").screenshot({ path: `/tmp/claude-0/-home-user/e55268d2-b8be-5b13-a744-544cd024f1c5/scratchpad/asis-${info.project.name}.png` });
   await page.addScriptTag({ content: AXE });

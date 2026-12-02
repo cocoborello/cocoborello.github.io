@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612020130";
-import { puntaje } from "./fundamental.js?v=202612020130";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612020140";
+import { puntaje } from "./fundamental.js?v=202612020140";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -62,14 +62,14 @@ const GLOS = [
   [/volatilidad/, "Volatilidad", "Cuánto varía el valor de la cartera, anualizado. Más volatilidad = movimientos más bruscos, para arriba y para abajo."],
   [/twr|ponderado en el tiempo/, "Rendimiento ponderado en el tiempo (TWR)", "Mide el rendimiento sin que lo distorsionen los aportes y retiros de dinero. Es el estándar de la industria para comparar carteras."],
   [/calmar/, "Ratio de Calmar", "Rendimiento anual dividido la caída máxima. Cuanto más alto, mejor premiada estuvo cada caída."],
-  [/p\/?e\b|\bper\b|precio ?\/ ?ganancia/, "P/E (precio / ganancia)", "Cuántos años de ganancias pagás al precio actual. Menos de 15 suele considerarse barato y más de 35, caro, aunque depende del sector y del crecimiento."],
+  [/\bp\/e\b|\bpe\b|\bper\b|precio ?\/ ?ganancia/, "P/E (precio / ganancia)", "Cuántos años de ganancias pagás al precio actual. Menos de 15 suele considerarse barato y más de 35, caro, aunque depende del sector y del crecimiento."],
   [/\broe\b/, "ROE", "Retorno sobre el patrimonio: cuánto gana la empresa por cada dólar de los accionistas. Más de 15 % es muy bueno."],
   [/ebitda/, "EBITDA", "Ganancia operativa antes de intereses, impuestos, depreciaciones y amortizaciones. Sirve para comparar el negocio sin el efecto de la deuda ni la contabilidad."],
   [/cedear/, "CEDEAR", "Certificado que se opera en Argentina y representa acciones del exterior. Cada CEDEAR equivale a una fracción de la acción (el ratio), y su precio en pesos sigue al de EE. UU. y al dólar."],
   [/\bmep\b/, "Dólar MEP", "El dólar que surge de comprar un bono en pesos y venderlo en dólares. Es el que usa la app para pasar montos a pesos."],
   [/fibonacci/, "Fibonacci", "Niveles (23,6 %, 38,2 %, 50 %, 61,8 %…) entre un mínimo y un máximo donde el precio suele frenar o rebotar. La app los detecta solos en Gráficos."],
   [/elliott/, "Ondas de Elliott", "Teoría que divide las tendencias en 5 ondas a favor y 3 correcciones. La app marca automáticamente el conteo más probable."],
-  [/rsi/, "RSI", "Indicador de 0 a 100 que mide la fuerza de las subas y bajas recientes. Más de 70 suele indicar sobrecompra; menos de 30, sobreventa."],
+  [/\brsi\b/, "RSI", "Indicador de 0 a 100 que mide la fuerza de las subas y bajas recientes. Más de 70 suele indicar sobrecompra; menos de 30, sobreventa."],
   [/macd/, "MACD", "Diferencia entre dos medias móviles exponenciales. Cuando cruza su línea de señal hacia arriba se considera una señal alcista."],
   [/dividend.*yield|rendimiento por dividendo/, "Rendimiento por dividendo", "Dividendos anuales divididos el precio de la acción. Un 3 % significa que cobrás 3 dólares al año por cada 100 invertidos."],
   [/valor intrinseco|valor razonable|precio justo/, "Valor intrínseco", "Lo que debería valer una acción según lo que gana y va a ganar la empresa. La app lo estima con tres métodos (ganancias, flujo de caja descontado y analistas) y toma el del medio. Si cotiza por debajo, hay margen de seguridad."],
@@ -344,7 +344,7 @@ async function oportunidades(d) {
     .sort((a, b) => ORD[a[1].decision] - ORD[b[1].decision] || (b[1].mos ?? -1) - (a[1].mos ?? -1) || b[1].total - a[1].total).slice(0, 6);
   const caras = L.filter(([, p]) => p.decision === "Esperar mejor precio").sort((a, b) => b[1].total - a[1].total).slice(0, 3);
   const evitar = L.filter(([, p]) => p.dc === "r").map(([t]) => t).slice(0, 6);
-  const fila = ([t, p]) => `<li>${tk(t)} <b class="${p.dc === "g" ? "pos" : "warn"}">${esc(p.decision)}</b> · nota ${p.nota}${p.mos != null ? ` · ${p.mos >= 0 ? `<span class="pos">${nf((1 - p.precio / p.valor) * 100, 0)} % bajo su valor</span>` : `<span class="neg">${nf((p.precio / p.valor - 1) * 100, 0)} % sobre su valor</span>`}` : ""}${p.aviso ? " · ${ICO.cal} balance cerca" : ""}</li>`;
+  const fila = ([t, p]) => `<li>${tk(t)} <b class="${p.dc === "g" ? "pos" : "warn"}">${esc(p.decision)}</b> · nota ${p.nota}${p.mos != null ? ` · ${p.mos >= 0 ? `<span class="pos">${nf((1 - p.precio / p.valor) * 100, 0)} % bajo su valor</span>` : `<span class="neg">${nf((p.precio / p.valor - 1) * 100, 0)} % sobre su valor</span>`}` : ""}${p.aviso ? ` · ${ICO.cal} balance cerca` : ""}</li>`;
   let h = `<p><b>Empresas para mirar hoy</b> <span class="as-s">de ${L.length} que sigue la app, con su nota fundamental y su valor intrínseco</span></p>`;
   h += buenas.length ? `<ul>${buenas.map(fila).join("")}</ul>` : "<p>Hoy ninguna junta buena nota y buen precio a la vez.</p>";
   if (caras.length) h += `<p><b>Muy buenas, pero caras</b> (esperar un mejor precio):</p><ul>${caras.map(fila).join("")}</ul>`;
@@ -419,6 +419,8 @@ const lev = (a, b) => { if (Math.abs(a.length - b.length) > 1) return 9; const m
 // ¿la frase tiene alguna de estas palabras (o una parecida, con un error de tipeo)?
 const tiene = (n, claves) => { const pal = n.split(/[^a-z0-9ñ]+/).filter(Boolean); return claves.some((c) => (c.includes(" ") ? n.includes(c) : pal.some((w) => w.startsWith(c) || (c.length >= 5 && w.length >= 5 && lev(w.slice(0, c.length), c) <= 1)))); };
 let ULTIMO = null, ULTIMO_T = null;
+// palabras comunes del castellano que coinciden con un ticker (en minúscula no se toman como acción)
+const PALABRAS = new Set("META CARA VALE COME LOMA MESA PARA COMO TODO BIEN CASA AUTO ALTO BAJA SUBE HOY MAS MES DIA QUE UNA UNO LAS LOS SON HAY VER DAR SOL LUZ MIA TUS SUS PAN GAS ORO RED BAR NOTA SEMANA PLAN AMOR VIDA DATO ESTA ESTO ESO ESA ESE DOS TRES CUAL CON SIN POR".split(" "));
 async function responder(q, k) {
   const d = window.__datos ? window.__datos() : null;
   if (!d) return "<p>Estoy cargando los datos de la app, probá de nuevo en unos segundos.</p>";
@@ -426,11 +428,13 @@ async function responder(q, k) {
   const ir = (key) => { ULTIMO = key; return F[key](d); };
   if (k && F[k]) return ir(k);
   const n = norm(q);
-  const m = q.match(/\$?\b([A-Z]{1,5}(?:\.[A-Z])?)\b/g);
-  let cand = (m || []).map((x) => x.replace("$", "")).filter((x) => !TICK_STOP.has(x));
-  { // tickers escritos en minúscula: solo si la app los conoce
+  // tickers en mayúscula: palabras enteras (la "C" de "Cómo" no es Citigroup); de una sola letra, solo escritos como $C
+  const m = [...q.matchAll(/(?<![\p{L}\d$])(\$?)([A-Z]{1,5}(?:\.[A-Z]{1,2})?)(?![\p{L}\d])/gu)];
+  let cand = m.filter((x) => !TICK_STOP.has(x[2]) && (x[2].length >= 2 || x[1] === "$")).map((x) => x[2]);
+  { // tickers escritos en minúscula: los de tu cartera, o los que sigue la app si no son palabras comunes
     const conoc = new Set(okMia(d) ? d.grupos(d.mia).map((g) => g.t) : []);
-    const mins = q.split(/[^A-Za-z.]+/).map((w) => w.toUpperCase()).filter((w) => w.length >= 2 && !TICK_STOP.has(w) && (conoc.has(w) || d.serie(w)));
+    const mins = q.split(/[^\p{L}.]+/u).filter((w) => /^[a-z.]+$/i.test(w)).map((w) => w.toUpperCase())
+      .filter((w) => w.length >= 2 && !TICK_STOP.has(w) && (conoc.has(w) || (w.length >= 3 && !PALABRAS.has(w) && d.serie(w))));
     cand = [...new Set(cand.concat(mins))];
   }
   if (/^(gracias|genial|buenisimo|perfecto|joya|dale)\b/.test(n)) { ULTIMO = null; return "<p>¡De nada! Si querés, preguntame por otra acción o por tu cartera.</p>"; }
@@ -441,12 +445,13 @@ async function responder(q, k) {
   // "¿la compro?", "¿y su valor?": se refiere a la última acción de la que hablamos
   const quiere = tiene(n, ["compro", "comprar", "conviene", "vendo", "vender", "vale", "valor", "precio justo", "barata", "cara", "opinas", "recomend", "entro", "salgo"]);
   const vender = tiene(n, ["vendo", "vender", "salgo", "salir", "desarmo"]);
-  if (!cand.length && ULTIMO_T && quiere && /\b(la|lo|esa|ese|esta|su|sus|y)\b/.test(n)) { ULTIMO = "ticker"; return decisionTicker(d, ULTIMO_T, vender); }
   if (!cand.length && tiene(n, ["que compro", "que conviene", "oportunidad", "barata", "recomend", "que acciones", "donde invierto", "en que invierto", "que me conviene", "que mirar", "subvaluad"])) return ir("oport");
   if (tiene(n, ["chequeo", "chequea", "revisa mi", "revisame", "salud de mi", "que vendo", "nota de mi", "analiza mi cartera"])) return ir("chequeo");
-  if (!/(que es|que significa)/.test(n) && tiene(n, ["dolar", "blue", "brecha", "contado con"])) return ir("dolar");
+  if (!cand.length && /\b(compre|vendi|operaciones|movimientos|historial)\b/.test(n)) return ir("movimientos");
+  if (!cand.length && ULTIMO_T && /\b(la|lo)\s+(compro|vendo|compraria|venderia|conviene)\b|\b(comprarla|venderla|comprarlo|venderlo)\b|\bsu (valor|precio)\b|\bcuanto vale\b|\b(esa|esta) accion\b/.test(n)) { ULTIMO = "ticker"; return decisionTicker(d, ULTIMO_T, vender); }
+  if (!cand.length && !/\b(que es|que significa)\b/.test(n) && !/\b(gane|perdi|tengo|cartera|mes|ano|rindio)\b/.test(n) && tiene(n, ["dolar", "blue", "brecha", "contado con"])) return ir("dolar");
   if (tiene(n, ["como esta el mercado", "mercado ahora", "en vivo", "wall street hoy", "como abrio", "como cerro", "como viene el mercado"])) return ir("vivo");
-  if (/(que es|que significa|explica|como se calcula|definicion)/.test(n) || (n.split(" ").length <= 3 && GLOS.some(([r]) => r.test(n)))) { const g = glosario(n); if (g) { ULTIMO = null; return g; } }
+  if (/\b(que es|que son|que significa|explica|como se calcula|definicion)\b/.test(n) || (n.split(" ").length <= 3 && GLOS.some(([r]) => r.test(n)))) { const g = glosario(n); if (g) { ULTIMO = null; return g; } }
   if (cand.length && tiene(n, ["cuanto tengo", "mi posicion", "tengo en", "cuantas"])) { const r = tenencia(d, cand[0]); if (r) { ULTIMO = "ticker"; return r; } }
   if (cand.length && quiere) { ULTIMO = "ticker"; return decisionTicker(d, cand[0], vender); }
   if (cand.length) { ULTIMO = "ticker"; ULTIMO_T = cand[0]; return (tenencia(d, cand[0]) || "") + (await ticker(d, cand[0])); }

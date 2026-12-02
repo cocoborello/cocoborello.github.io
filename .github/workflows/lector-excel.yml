@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 10
     env:
       VERSION: "0.20.3"
+      SHA256: "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -31,6 +32,8 @@ jobs:
           tar -xzf xlsx.tgz
           grep -q "\"version\": \"${VERSION}\"" package/package.json
           sha256sum xlsx.tgz package/dist/xlsx.full.min.js
+          # el archivo tiene que ser exactamente el revisado (si cambia VERSION, actualizar este hash)
+          echo "${SHA256}  package/dist/xlsx.full.min.js" | sha256sum -c -
           mkdir -p "$GITHUB_WORKSPACE/vendor"
           cp package/dist/xlsx.full.min.js "$GITHUB_WORKSPACE/vendor/xlsx.full.min.js"
           cp package/LICENSE "$GITHUB_WORKSPACE/vendor/LICENSE-sheetjs.txt"

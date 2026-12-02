@@ -203,7 +203,10 @@ def metricas(f):
     g = lambda k: f.get(k) if isinstance(f.get(k), (int, float)) else None  # noqa: E731
     m = {k: g(k) for k in ("per", "per_fwd", "ev_ebitda", "p_ventas", "margen_bruto", "margen_operativo", "margen_neto", "roe", "crec_ventas")}
     cap, fcf, ventas, deuda, caja, ebitda = g("capitalizacion"), g("fcf"), g("ventas"), g("deuda"), g("caja"), g("ebitda")
-    m["fcf_yield"] = fcf / cap if fcf is not None and cap else None
+    misma = f.get("moneda_fin") in (None, f.get("moneda"))  # balances en otra moneda (YPF en pesos, TSM en dólares taiwaneses)
+    if not misma:
+        m["p_ventas"] = m["ev_ebitda"] = None
+    m["fcf_yield"] = fcf / cap if misma and fcf is not None and cap else None
     m["margen_fcf"] = fcf / ventas if fcf is not None and ventas else None
     m["deuda_ebitda"] = (deuda - (caja or 0)) / ebitda if deuda is not None and ebitda and ebitda > 0 else None
     a, b = f.get("anual") or {}, f.get("balance") or {}

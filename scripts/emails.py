@@ -74,6 +74,9 @@ def tickers_validos(lista):
 REGLAS_NUEVAS, CORTE_EMAIL = "2026-11-30", "2026-12-15"
 
 
+MAX_ENVIOS = 450
+
+
 def suscripciones():
     r = requests.post(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}",
                       json={"email": os.environ["BOT_EMAIL"], "password": os.environ["BOT_PASS"], "returnSecureToken": True}, timeout=30)
@@ -442,6 +445,9 @@ def main():
         subs = [s for s in subs if s["email"].lower() == solo] or [{"email": solo, "on": True, "mia": False, "tickers": []}]
     coco_t = sorted({e["t"] for e in cartera.get("entradas", []) if e.get("pv") is None})
     user, pwd = os.environ["GMAIL_USER"].strip(), "".join(os.environ["GMAIL_APP_PASSWORD"].split())
+    if len(subs) > MAX_ENVIOS:  # Gmail permite unos 500 por día: si alguien anotara miles de cuentas, no se corta todo
+        print(f"Hay {len(subs)} suscriptos: se mandan los primeros {MAX_ENVIOS}")
+        subs = subs[:MAX_ENVIOS]
     enviados = 0
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=60) as smtp:
         smtp.login(user, pwd)
@@ -459,8 +465,8 @@ def main():
             try:
                 smtp.sendmail(user, [s["email"]], m.as_string())
                 enviados += 1
-            except smtplib.SMTPException as e:
-                print("No se pudo mandar a una dirección:", e)
+            except smtplib.SMTPException as e:  # sin la dirección: los registros de GitHub son públicos
+                print("No se pudo mandar un email:", type(e).__name__, getattr(e, "smtp_code", ""))
             time.sleep(1)
     if not solo:
         with open(os.path.join(DATA, "email-enviado.json"), "w", encoding="utf-8") as f:

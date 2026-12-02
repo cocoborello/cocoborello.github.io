@@ -142,8 +142,8 @@ def main():
             try:
                 smtp.sendmail(user, [s["email"]], m.as_string())
                 enviados += 1
-            except smtplib.SMTPException as e:
-                print("No se pudo mandar a una dirección:", e)
+            except smtplib.SMTPException as e:  # sin la dirección: los registros de GitHub son públicos
+                print("No se pudo mandar un email:", type(e).__name__, getattr(e, "smtp_code", ""))
             time.sleep(1)
     if not solo:
         with open(os.path.join(DATA, "email-mensual.json"), "w", encoding="utf-8") as f:

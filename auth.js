@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612020130";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612020140";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -170,6 +170,7 @@ async function start() {
     }, (e) => { clearTimeout(tm); $("mMsg").textContent = "No se pudo leer tu cartera: " + (e.code || e.message); });
     // dividendos cobrados (importados del broker). Si las reglas viejas no lo permiten, se ignora sin romper nada.
     window.__userEmail = u.email || null;
+    window.__userEmailOk = !!u.emailVerified; // el resumen por email solo se activa con el email confirmado
     unsubS = F.onSnapshot(F.doc(db, "suscripciones", u.uid), (d) => { window.__setSub && window.__setSub(d.exists() ? d.data() : null); }, () => { window.__setSub && window.__setSub(null); });
     unsubD = F.onSnapshot(colD, (s) => { window.__setDiv && window.__setDiv(s.docs.map((d) => ({ id: d.id, data: d.data() }))); }, () => {});
     bioUI();

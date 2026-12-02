@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612020130";
+import { renderPro, alertasPropias } from "./pro.js?v=202612020140";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -854,11 +854,14 @@ function plataReal(A) {
   };
   const neto = flujos.reduce((s2, x) => s2 + x.v, 0), comprado = flujos.filter((x) => x.v > 0).reduce((s2, x) => s2 + x.v, 0);
   const Vh = valor(hoy), Sh = spyValor(hoy), Kt = Kd(hoy);
+  // ganancia total (lo que vale hoy + lo que ya cobraste por ventas − lo que pusiste) sobre todo lo que compraste:
+  // así una venta no infla el rendimiento (antes se dividía por lo puesto neto de ventas)
+  const rTot = (V) => (comprado > 0 ? (V - neto) / comprado : null);
   const ini = flujos[0].f, antes = (d) => { const i = A.dates.findIndex((x) => x >= d); return i > 0 ? A.dates[i - 1] : null; };
-  const periodo = (desde, lab) => { const a = antes(desde); if (!a || a < ini) return { lab, inicio: true, r: neto > 0 ? Vh / neto - 1 : null, b: neto > 0 ? Sh / neto - 1 : null, g: (Vh - neto) / Kt }; return { lab, r: dietz(a, hoy, valor), b: dietz(a, hoy, spyValor), g: (valor(hoy) - valor(a) - flujos.filter((x) => x.f > a && x.f <= hoy).reduce((s2, x) => s2 + x.v, 0)) / Kt }; };
+  const periodo = (desde, lab) => { const a = antes(desde); if (!a || a < ini) return { lab, inicio: true, r: rTot(Vh), b: rTot(Sh), g: (Vh - neto) / Kt }; return { lab, r: dietz(a, hoy, valor), b: dietz(a, hoy, spyValor), g: (valor(hoy) - valor(a) - flujos.filter((x) => x.f > a && x.f <= hoy).reduce((s2, x) => s2 + x.v, 0)) / Kt }; };
   return {
     Kt, hoy, ini, neto, comprado, Vh, Sh,
-    r: neto > 0 ? Vh / neto - 1 : null, b: neto > 0 ? Sh / neto - 1 : null,
+    r: rTot(Vh), b: rTot(Sh),
     per: [periodo(A.dates[A.dates.length - 1], "Hoy"), periodo(hoy.slice(0, 7) + "-01", "En el mes"), periodo(hoy.slice(0, 4) + "-01-01", "En el año")],
     // montos expresados en "dólares de EE. UU. de hoy": money() les aplica el dólar elegido
     usd: (x) => x / Kt,
@@ -1339,6 +1342,7 @@ function renderMail() {
 async function saveSub(msg) {
   const Au = window.__auth; if (!Au || !Au.saveSub) return;
   if (!window.__userEmail) { $("mailMsg").textContent = "Tu cuenta no tiene email. Entrá con Google o con email y contraseña."; $("mailMsg").className = "msg err"; return; }
+  if (window.__userEmailOk === false) { if (msg !== "") { $("mailMsg").textContent = "Primero confirmá tu email: te mandamos un link a tu casilla al crear la cuenta. Después volvé a activar el resumen."; $("mailMsg").className = "msg err"; } return false; }
   const on = $("mailSw").checked, mia = $("mailMia").checked;
   const o = { email: window.__userEmail, on, mia, tickers: mia ? miaTickers().slice(0, 60) : [], ts: today() };
   try {
@@ -1355,7 +1359,7 @@ window.__setSub = (d) => {
   // suscripción guardada antes de las reglas de seguridad nuevas: se vuelve a guardar igual, una vez
   if (d && MAIL_ON && String(d.ts || "") < "2026-11-30" && window.__userEmail) saveSub("");
   // primera vez que entra: queda suscripto al resumen diario, con aviso y baja de un toque
-  if (MAIL_ON && d === null && window.__userEmail && !LS.get("cc.autoSub." + window.__auth.uid)) {
+  if (MAIL_ON && d === null && window.__userEmail && window.__userEmailOk !== false && !LS.get("cc.autoSub." + window.__auth.uid)) {
     $("mailSw").checked = true; $("mailMia").checked = true;
     saveSub("").then((ok) => { renderMail(); if (ok) { LS.set("cc.autoSub." + window.__auth.uid, "1"); showSubNotice(); } });
   }

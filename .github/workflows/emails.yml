@@ -12,9 +12,6 @@ on:
     - cron: "20 23 * * 1-5"
   workflow_dispatch:
     inputs:
-      solo:
-        description: "Mandar solo a este email (prueba)"
-        required: false
       forzar:
         description: "Mandar aunque el resumen no sea de hoy (1 = sí)"
         required: false
@@ -49,7 +46,6 @@ jobs:
           BOT_PASS: ${{ secrets.BOT_PASS }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          SOLO: ${{ github.event.inputs.solo }}
           FORZAR: ${{ github.event.inputs.forzar }}
         run: |
           if [ -z "$BOT_EMAIL" ] || [ -z "$GMAIL_APP_PASSWORD" ]; then echo "Faltan los secretos del repo; no se manda nada."; exit 0; fi
