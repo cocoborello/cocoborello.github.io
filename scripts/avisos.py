@@ -39,7 +39,7 @@ def leer(nombre, defecto):
 
 
 def hoy_ar():
-    return (dt.datetime.utcnow() - dt.timedelta(hours=3)).date()
+    return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).date()
 
 
 def valor(v):
@@ -221,8 +221,8 @@ def anonimo(uid):
 
 def main():
     if not all(os.environ.get(k) for k in ("BOT_EMAIL", "BOT_PASS", "VAPID_PRIVATE")):
-        print("Faltan secretos (BOT_EMAIL, BOT_PASS o VAPID_PRIVATE): no se mandan avisos.")
-        return
+        print("::warning::Faltan secretos (BOT_EMAIL, BOT_PASS o VAPID_PRIVATE): no se mandan avisos.")
+        sys.exit("Falta un secreto: los avisos al celular no se pueden mandar")  # que la corrida quede en rojo y se note
 
     estado = leer("avisos-estado.json", {})
     hechos = set(estado.get("hechos", []))

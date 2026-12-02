@@ -75,7 +75,8 @@ def disparar(flujo):
 def correr(cmd, minutos):
     try:
         r = subprocess.run(cmd, cwd=RAIZ, capture_output=True, text=True, timeout=minutos * 60)
-        salida = (r.stdout + r.stderr).strip().splitlines()
+        # la última línea de lo que imprimió el programa (los avisos de Python van aparte y no la tapan)
+        salida = (r.stdout.strip() or r.stderr.strip()).splitlines()
         log(" ".join(cmd[1:2]), "→", salida[-1] if salida else r.returncode)
         return r.returncode == 0
     except subprocess.TimeoutExpired:

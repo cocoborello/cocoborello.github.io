@@ -34,12 +34,24 @@ jobs:
         run: |
           git clone --depth 1 --branch datos "https://github.com/${{ github.repository }}.git" salida 2>/dev/null || mkdir -p salida
           rm -rf salida/.git
+      - name: Cron de respaldo fuera de horario
+        id: hora
+        run: |
+          H=$(TZ=America/Argentina/Buenos_Aires date +%H)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$H" -ge 9 ] && [ "$H" -lt 19 ]; then
+            echo "GitHub largó el cron de respaldo con horas de atraso ($H h): con el mercado abierto no se corre."; echo "sigue=0" >> "$GITHUB_OUTPUT"
+          else echo "sigue=1" >> "$GITHUB_OUTPUT"; fi
       - name: Armar la base ampliada
+        if: steps.hora.outputs.sigue == '1'
         run: python scripts/universo_amplio.py salida 600
       - name: Publicar en la rama datos
+        if: steps.hora.outputs.sigue == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # lo que el motor "Tiempo real" guardó mientras esto corría (precios en vivo, noticias, su agenda) no se pisa
+          rm -rf /tmp/ultimo && git clone -q --depth 1 --branch datos "https://github.com/${{ github.repository }}.git" /tmp/ultimo 2>/dev/null || true
+          for f in vivo.json noticias.json motor.json; do [ -f "/tmp/ultimo/$f" ] && cp "/tmp/ultimo/$f" "salida/$f" || true; done
           cd salida
           git init -q
           git checkout -q -b datos

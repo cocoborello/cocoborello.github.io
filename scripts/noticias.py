@@ -24,7 +24,7 @@ import requests
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 UA = {"User-Agent": "Mozilla/5.0 (compatible; CarteraCocoBot/1.0)"}
-HOY = dt.datetime.utcnow().date()
+HOY = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).date()  # el día en Argentina
 MAX_DIAS = 5
 
 

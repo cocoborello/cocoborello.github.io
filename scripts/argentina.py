@@ -259,7 +259,7 @@ def var_serie(s, k=1):
 
 def main():
     previo = leer("argentina.json", {})
-    out = {"actualizado": dt.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ")}
+    out = {"actualizado": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")}
 
     # dólares
     out["dolares"] = dolares() or previo.get("dolares", [])

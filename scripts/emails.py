@@ -37,7 +37,7 @@ def leer(nombre, defecto):
 
 
 def hoy_ar():
-    return (dt.datetime.utcnow() - dt.timedelta(hours=3)).date().isoformat()
+    return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).date().isoformat()
 
 
 def fdate(d):
@@ -82,7 +82,8 @@ def suscripciones():
                       json={"email": os.environ["BOT_EMAIL"], "password": os.environ["BOT_PASS"], "returnSecureToken": True}, timeout=30)
     r.raise_for_status()
     tok = r.json()["idToken"]
-    out, page = [], None
+    out, page, viejas = [], None, 0
+    
     while True:
         url = f"https://firestore.googleapis.com/v1/projects/{PROYECTO}/databases/(default)/documents/suscripciones?pageSize=300"
         if page:
@@ -94,11 +95,16 @@ def suscripciones():
             f = {k: valor(v) for k, v in d.get("fields", {}).items()}
             f["tickers"] = tickers_validos(f.get("tickers"))
             if hoy_ar() >= CORTE_EMAIL and str(f.get("ts") or "") < REGLAS_NUEVAS:
+                viejas += 1
                 continue  # guardada antes de las reglas nuevas y nunca revalidada
             if f.get("on") and isinstance(f.get("email"), str) and "@" in f["email"]:
                 out.append(f)
         page = j.get("nextPageToken")
         if not page:
+            if viejas:
+                print(f"{viejas} suscripción(es) vieja(s) sin volver a guardar quedan afuera (desde el {CORTE_EMAIL})")
+            elif hoy_ar() < CORTE_EMAIL:
+                print("Suscripciones viejas que quedarían afuera el", CORTE_EMAIL, ":", sum(1 for x in out if str(x.get("ts") or "") < REGLAS_NUEVAS))
             return out
 
 
@@ -411,6 +417,11 @@ def main():
     precios, mep = leer("precios.json", {}), leer("mep.json", [])
     solo, forzar = os.environ.get("SOLO", "").strip().lower(), os.environ.get("FORZAR") == "1"
     solo_hash = os.environ.get("SOLO_HASH", "").strip().lower()
+    # el cron de respaldo de GitHub a veces corre a la mañana siguiente: no se manda de mañana el resumen de la noche anterior
+    hora_ar = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).hour
+    if hora_ar < 19 and not (solo or solo_hash or forzar):
+        print(f"Son las {hora_ar} h en Argentina: el resumen diario se manda a la noche (después de las 19 h).")
+        return
     if solo_hash:
         # prueba a un suscripto identificado por el hash (sha256) de su email: la dirección no queda escrita en el repo
         import hashlib
