@@ -57,6 +57,16 @@ test("con sesión y cartera: saldo, activos del día, accesos rápidos", async (
   await expect(page.locator("#impSec")).toBeVisible();
 });
 
+test("IBIT en Mi cartera muestra cuánto bitcoin equivale", async ({ page }) => {
+  const errores = await abrir(page); await sesion(page);
+  await page.evaluate(() => { window.__setMia([{ id: "i", data: { t: "IBIT", f: "2026-06-02", px: 40, q: 30 } }]); window.__show("mia"); });
+  const eq = page.locator("#dMia .btc-eq").first();
+  await expect(eq).toContainText("BTC");
+  const btc = parseFloat((await eq.locator("b").textContent()).replace(/\./g, "").replace(",", "."));
+  expect(btc).toBeGreaterThan(30 * 0.00052); expect(btc).toBeLessThan(30 * 0.00062); // 30 acciones ≈ 0,017 BTC
+  expect(errores).toEqual([]);
+});
+
 test("lista de seguimiento: agregar y quitar", async ({ page }) => {
   await abrir(page);
   await page.fill("#segIn", "aapl"); await page.click("#segAdd button");

@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021159";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021201";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -336,6 +336,16 @@ const ro = new ResizeObserver((es) => es.forEach((en) => drawChart(en.target)));
 
 // cantidades y saldos: respetan "Ocultar saldos" y la moneda elegida
 const nq = (x) => (window.PREF && PREF.ocultar ? "••" : nfAR(Number(x), 0, 4));
+// IBIT (ETF de bitcoin de BlackRock): cada acción respalda una fracción fija de bitcoin, ≈ 0,00057 BTC, que baja muy de a poco
+// por la comisión del fondo. Se mide en vivo (precio de IBIT ÷ precio del bitcoin); si el dato no cierra, se usa la referencia.
+const BTC_ETF = { IBIT: 0.000568 };
+function btcPorAccion(t) {
+  const base = BTC_ETF[t]; if (!base) return null;
+  const P = VIVO && VIVO.p, e = P && P[t], b = (P && P["BTC-USD"]) || null, r = e && b ? e / b : null;
+  return r && Math.abs(r / base - 1) < 0.08 ? r : base;
+}
+const btcTxt = (q) => { if (window.PREF && PREF.ocultar) return "•• BTC"; const sats = Math.round(q * 1e8); return `${nfAR(q, 0, q < 1 ? 6 : 4)} BTC${q < 0.1 ? ` (${nfAR(sats, 0, 0)} sats)` : ""}`; };
+window.__btcEq = (t, q) => { const r = btcPorAccion(t); return r && q > 0 ? { btc: q * r, porAccion: r, txt: btcTxt(q * r) } : null; };
 const usd = (x) => window.money(x, 2);
 const usdS = (x) => window.money(x, 2, { signo: true });
 const rnd = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
@@ -594,7 +604,7 @@ function renderDash(root, A, o) {
   q("pos").innerHTML = GP.length ? GP.map((g) => `<div class="prow"><div class="av">${esc(g.t.replace(/\..*/, "").slice(0, 4))}</div>
       <div><button type="button" class="ptk tkl" data-fund="${esc(g.t)}" title="Ver el análisis fundamental de ${esc(g.t)}">${esc(g.t)} <span class="tkl-i">›</span></button><div class="pnm">${esc(g.n)}${SECT[g.t] ? " · " + esc(SECT[g.t]) : ""}</div></div>
       <div class="pos-r ${cls(g.r)}">${pc(g.r)}<span class="pos-s">S&amp;P ${pc(g.rs)}</span></div>
-      <div class="pdet"><span>Peso <b>${pcu(g.w)}</b></span>${g.qty != null ? `<span><b>${nq(g.qty)}</b> acc.</span>` : ""}<span>${g.lots.length > 1 ? "Costo prom." : "Compra"} <b>${p2(g.avg)}</b></span><span>Hoy <b>${g.v != null ? p2(g.v) : "—"}</b></span>${g.qty != null && g.v != null ? `<span>Valor <b>${usd(g.qty * g.v)}</b></span>` : ""}<span>Desde ${fds(g.f0)} · ${days(g.f0, g.fe)} días</span></div>
+      <div class="pdet"><span>Peso <b>${pcu(g.w)}</b></span>${g.qty != null ? `<span><b>${nq(g.qty)}</b> acc.</span>` : ""}${g.qty > 0 && BTC_ETF[g.t] ? `<span class="btc-eq" title="Cada acción de ${esc(g.t)} respalda ≈ ${nfAR(btcPorAccion(g.t), 0, 6)} BTC">≈ <b>${btcTxt(g.qty * btcPorAccion(g.t))}</b></span>` : ""}<span>${g.lots.length > 1 ? "Costo prom." : "Compra"} <b>${p2(g.avg)}</b></span><span>Hoy <b>${g.v != null ? p2(g.v) : "—"}</b></span>${g.qty != null && g.v != null ? `<span>Valor <b>${usd(g.qty * g.v)}</b></span>` : ""}<span>Desde ${fds(g.f0)} · ${days(g.f0, g.fe)} días</span></div>
       <div class="wbar"><i style="width:${(g.w / maxW) * 100}%"></i></div>${g.lots.length > 1 ? lotsHTML(g, o.lotActions) : ""}${o.groupActions ? o.groupActions(g) : ""}</div>`).join("")
     : `<div class="empty">${esc(o.emptyPos || "Sin posiciones abiertas por ahora.")}</div>`;
 

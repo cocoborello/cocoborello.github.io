@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612021159";
-import { puntaje } from "./fundamental.js?v=202612021159";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612021201";
+import { puntaje } from "./fundamental.js?v=202612021201";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -153,7 +153,8 @@ function periodo(d, cual) {
 function tenencia(d, t) {
   const g = okMia(d) ? d.grupos(d.mia).find((x) => x.t === t) : null;
   if (!g) return null;
-  return `<p><b>Tu posición en ${tk(t)}</b></p><ul>${g.qty != null ? `<li><b>${nf(g.qty, g.qty < 10 ? 4 : 2)}</b> acciones de EE. UU. · valen <b>${plata(g.qty * g.v)}</b></li>` : ""}<li>Peso en tu cartera: <b>${pu(g.w)}</b></li><li>Precio promedio <b>${window.money(g.avg, 2, { ocultable: false })}</b> · hoy <b>${window.money(g.v, 2, { ocultable: false })}</b> → <b class="${cl(g.r)}">${pc(g.r)}</b> (S&P mismo período ${pc(g.rs)})</li></ul>`;
+  const be = window.__btcEq && g.qty ? window.__btcEq(t, g.qty) : null;
+  return `<p><b>Tu posición en ${tk(t)}</b></p><ul>${g.qty != null ? `<li><b>${nf(g.qty, g.qty < 10 ? 4 : 2)}</b> acciones de EE. UU. · valen <b>${plata(g.qty * g.v)}</b></li>` : ""}${be ? `<li>Equivale a <b>≈ ${be.txt}</b> (cada acción respalda ${nfAR(be.porAccion, 0, 6)} BTC).</li>` : ""}<li>Peso en tu cartera: <b>${pu(g.w)}</b></li><li>Precio promedio <b>${window.money(g.avg, 2, { ocultable: false })}</b> · hoy <b>${window.money(g.v, 2, { ocultable: false })}</b> → <b class="${cl(g.r)}">${pc(g.r)}</b> (S&P mismo período ${pc(g.rs)})</li></ul>`;
 }
 function movimientos(d) {
   if (!d.mov || !d.mov.length) return sinCartera(d);
