@@ -7,10 +7,27 @@ test("la app abre en Inicio con la portada y el mercado de hoy", async ({ page }
   await expect(page.locator("#p-inicio")).toBeVisible();
   await expect(page.locator(".portada h1")).toContainText("CEDEARs");
   await expect(page.locator("#iniLive")).toContainText("El mercado en vivo");
-  await expect(page.locator("#mkTV")).toHaveCount(1); // S&P, Nasdaq y Dow en vivo (TradingView)
+  await expect(page.locator("#pmIdx .pm-i")).toHaveCount(4); // S&P 500, Nasdaq, Dow y VIX
   await expect(page.locator("#mk-bolsa")).toContainText("Dólar MEP");
   await page.click('.portada .port-f [data-ir="graf"]');
   await expect(page.locator("#p-graf")).toBeVisible();
+  expect(errores).toEqual([]);
+});
+
+test("pulso del mercado: índices, termómetro, sectores y los que más se mueven", async ({ page }, info) => {
+  const errores = await abrir(page);
+  await page.evaluate(() => {
+    const p = { "^GSPC": 7401.2, "^IXIC": 25100, "^DJI": 47000, "^VIX": 16.2, XLK: 300, XLF: 52, XLE: 90, XLV: 150, NVDA: 160, AAPL: 280, MSFT: 500, TSLA: 400, AMZN: 230, META: 700, GOOGL: 300 }, a = {};
+    Object.keys(p).forEach((k, i) => { a[k] = p[k] / (1 + ((i % 5) - 2) / 100); });
+    for (let i = 0; i < 120; i++) { const k = "Z" + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + Math.floor(i / 26)); p[k] = 10; a[k] = i % 3 ? 9.8 : 10.2; }
+    window.__vivo = { ts: new Date().toISOString(), fecha: new Date().toISOString().slice(0, 10), abierto: true, p, a };
+    document.dispatchEvent(new CustomEvent("vivo"));
+  });
+  await expect(page.locator('#pmIdx [data-pk="^GSPC"] .pm-v')).toContainText("7.401");
+  await expect(page.locator("#pmTermo")).toContainText("suben");
+  await expect(page.locator("#pmSect .pm-sb")).toHaveCount(4);
+  await expect(page.locator("#pmMov .pm-mb").first()).toBeVisible();
+  if (process.env.FOTO) await page.locator("#iniLive").screenshot({ path: `/tmp/claude-0/-home-user/e55268d2-b8be-5b13-a744-544cd024f1c5/scratchpad/pulso-${info.project.name}.png` });
   expect(errores).toEqual([]);
 });
 

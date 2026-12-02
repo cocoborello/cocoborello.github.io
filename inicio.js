@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612020053";
+import { PUSH_KEY } from "./firebase-config.js?v=202612020057";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -74,23 +74,68 @@ function ir(tab, sel, sub) {
 // · S&P 500, Nasdaq 100 y Dow Jones: widget gratuito de TradingView (se mueve en vivo).
 // · Bitcoin: WebSocket público de Binance (cada segundo).
 // · Dólar MEP, CCL, blue y oficial: DolarApi, cada minuto.
-let vivoArmado = false, ws = null, wsT = 0, dolT = null, refDol = {}, temaTV = "";
+let vivoArmado = false, ws = null, wsT = 0, dolT = null, refDol = {};
 const oscuro = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : !(window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
 function armarVivo() {
   const box = $("iniLive"); if (!box) return;
   if (!vivoArmado) {
     vivoArmado = true;
     box.innerHTML = `<section class="ini-sec"><div class="ini-h"><h2>El mercado en vivo</h2><span class="sub" id="mkEstado"></span></div>
-      <div class="mk-tv" id="mkTV"></div>
-      <div class="mk-row mk-vivo">
-        ${[["BTC", "Bitcoin", "btc"], ["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["", "Dólar blue", "blue"], ["", "Dólar oficial", "oficial"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}<i class="mk-live" aria-hidden="true"></i></span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
+      <div class="pm-idx" id="pmIdx">${IDX.map(([k, n, g]) => `<${g ? `button type="button" data-graf="${g}"` : "div"} class="pm-i" data-pk="${esc(k)}"><span class="pm-n">${esc(n)}</span><b class="pm-v">…</b><span class="pm-c"></span><span class="pm-s"></span></${g ? "button" : "div"}>`).join("")}</div>
+      <div class="pm-grid">
+        <div class="pm-card" id="pmTermo"><h3>Termómetro del mercado</h3><div class="pm-cont"><p class="sub">Esperando cotizaciones…</p></div></div>
+        <div class="pm-card" id="pmSect"><h3>Sectores hoy</h3><div class="pm-cont"></div></div>
+        <div class="pm-card pm-mov" id="pmMov"><h3>Los que más se mueven <span class="sub">CEDEARs populares</span></h3><div class="pm-cont"></div></div>
+      </div>
+      <div class="pm-fx">
+        ${[["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["BTC", "Bitcoin", "btc"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}<i class="mk-live" aria-hidden="true"></i></span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
+        <div class="mk pm-brecha" id="mkBrecha"><span class="mk-n">Brecha MEP vs. oficial</span><b class="mk-v">…</b><span class="mk-c sub"></span></div>
       </div></section>`;
     box.querySelectorAll("[data-irarg]").forEach((b) => (b.onclick = () => window.__show && window.__show("arg")));
   }
-  widgetTV();
   const ab = mercadoAbierto(); $("mkEstado").innerHTML = `<i class="dot ${ab ? "on" : ""}"></i>${ab ? "Wall Street abierto" : "Wall Street cerrado"} · se actualiza solo`;
-  conectarBTC(); dolares(); pintarCinta();
+  conectarBTC(); dolares(); pintarCinta(); pintarPulso();
 }
+
+// ---------- pulso del mercado: índices, termómetro (cuántas suben), sectores y los que más se mueven ----------
+const IDX = [["^GSPC", "S&P 500", "SPY"], ["^IXIC", "Nasdaq", "QQQ"], ["^DJI", "Dow Jones", "DIA"], ["^VIX", "VIX (miedo)", ""]];
+const SECT = [["XLK", "Tecnología"], ["XLC", "Comunicaciones"], ["XLY", "Consumo discrecional"], ["XLF", "Financieras"], ["XLV", "Salud"], ["XLI", "Industria"],
+  ["XLE", "Energía"], ["XLB", "Materiales"], ["XLP", "Consumo básico"], ["XLU", "Servicios públicos"], ["XLRE", "Inmobiliario"]];
+const NO_ACC = new Set(["SPY", "QQQ", "DIA", "IWM", "EEM", "EWZ", "GLD", "SLV", "XLE", "XLF", "ARKK", "IBIT", "IVV", "VOO", "SPCX"]);
+const humor = (vix) => (vix == null ? null : vix < 14 ? ["Calma total", "pos"] : vix < 18 ? ["Tranquilo", "pos"] : vix < 24 ? ["Algo de nervios", "warn"] : vix < 30 ? ["Nervioso", "neg"] : ["Miedo", "neg"]);
+function pintarPulso() {
+  const V = window.__vivo; if (!V || !V.p || !$("pmIdx")) return;
+  const P = V.p, A = V.a || {}, ch = (k) => (P[k] > 0 && A[k] > 0 ? P[k] / A[k] - 1 : null), d = window.__datos ? window.__datos() : {};
+  // índices
+  document.querySelectorAll("#pmIdx .pm-i").forEach((el) => {
+    const k = el.dataset.pk, v = P[k], c = ch(k); if (!(v > 0)) return;
+    el.querySelector(".pm-v").textContent = nf(v, v > 1000 ? 0 : 2);
+    const e = el.querySelector(".pm-c"); e.className = "pm-c " + (k === "^VIX" ? cls(c == null ? null : -c) : cls(c)); e.textContent = c == null ? "" : (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + pc(c);
+    el.classList.toggle("up", k === "^VIX" ? c < 0 : c > 0); el.classList.toggle("dn", k === "^VIX" ? c > 0 : c < 0);
+    if (k === "^VIX") { const h = humor(v); el.querySelector(".pm-s").textContent = h ? h[0] : ""; }
+  });
+  // termómetro: de todas las acciones de Wall Street que cotizan hoy, cuántas suben y cuántas bajan
+  const T = Object.keys(P).filter((k) => /^[A-Z][A-Z.]{0,5}$/.test(k) && !k.endsWith(".BA")), cs = T.map(ch).filter((x) => x != null);
+  const sube = cs.filter((x) => x > 0.0005).length, baja = cs.filter((x) => x < -0.0005).length, n = cs.length;
+  if (n > 50) {
+    const ps = sube / n, h = humor(P["^VIX"]), lectura = ps >= 0.65 ? "Día de compras: suben casi todas." : ps >= 0.55 ? "Más compradores que vendedores." : ps > 0.45 ? "Mercado dividido." : ps > 0.35 ? "Más vendedores que compradores." : "Día de ventas: bajan casi todas.";
+    $("pmTermo").querySelector(".pm-cont").innerHTML = `<div class="pm-br" role="img" aria-label="${sube} suben y ${baja} bajan"><i class="up" style="width:${(ps * 100).toFixed(1)}%"></i><i class="dn" style="width:${((baja / n) * 100).toFixed(1)}%"></i></div>
+      <div class="pm-brl"><span class="pos">▲ ${nf(sube, 0)} suben</span><span class="neg">${nf(baja, 0)} bajan ▼</span></div>
+      <p class="pm-lec"><b>${esc(lectura)}</b>${h ? ` Humor según el VIX: <b class="${h[1]}">${esc(h[0].toLowerCase())}</b>.` : ""}</p>
+      <p class="note">De ${nf(n, 0)} acciones y ETF de Wall Street.</p>`;
+  }
+  // sectores (ETF sectoriales del S&P 500)
+  const S = SECT.map(([k, nom]) => [k, nom, ch(k)]).filter((x) => x[2] != null).sort((a, b) => b[2] - a[2]);
+  if (S.length) { const mx = Math.max(...S.map((x) => Math.abs(x[2]))) || 1;
+    $("pmSect").querySelector(".pm-cont").innerHTML = `<ul class="pm-sl">${S.map(([k, nom, c]) => `<li><button type="button" data-graf="${k}" class="pm-sb"><span>${esc(nom)}</span><span class="pm-st"><i class="${c >= 0 ? "up" : "dn"}" style="width:${((Math.abs(c) / mx) * 50).toFixed(1)}%"></i></span><b class="${cls(c)}">${pc(c)}</b></button></li>`).join("")}</ul>`; }
+  // los que más se mueven entre los CEDEARs que sigue la app
+  const U = Object.keys((d.series) || {}).filter((k) => !NO_ACC.has(k) && ch(k) != null).map((k) => [k, ch(k)]).sort((a, b) => b[1] - a[1]);
+  if (U.length >= 6) {
+    const fila = ([k, c]) => `<li><button type="button" data-graf="${esc(k)}" class="pm-mb"><b>${esc(k)}</b><span class="sub">${esc((d.nombre ? d.nombre(k) : "") || "")}</span><b class="${cls(c)}">${c > 0 ? "▲" : "▼"} ${pc(c)}</b></button></li>`;
+    $("pmMov").querySelector(".pm-cont").innerHTML = `<div class="pm-m2"><div><span class="lbl pos">Suben</span><ul>${U.slice(0, 5).filter((x) => x[1] > 0).map(fila).join("") || '<li class="sub">Ninguna sube</li>'}</ul></div><div><span class="lbl neg">Bajan</span><ul>${U.slice(-5).reverse().filter((x) => x[1] < 0).map(fila).join("") || '<li class="sub">Ninguna baja</li>'}</ul></div></div>`;
+  }
+}
+document.addEventListener("vivo", () => pintarPulso());
 
 // ---------- cinta de cotizaciones (se mueve de derecha a izquierda, como un teleprompter) ----------
 // Dólar MEP y CCL (DolarApi), las 10 acciones más grandes, índices y commodities (Action "Precios en vivo")
@@ -138,15 +183,6 @@ function pintarCinta() {
   document.querySelectorAll(".cinta .ct-i").forEach((el) => { el.hidden = !val[el.dataset.ck]; });
 }
 document.addEventListener("vivo", () => pintarCinta());
-function widgetTV() {
-  const tema = oscuro() ? "dark" : "light", box = $("mkTV"); if (!box || temaTV === tema) return;
-  temaTV = tema; box.innerHTML = "";
-  const c = document.createElement("div"); c.className = "tradingview-widget-container";
-  c.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
-  const sc = document.createElement("script"); sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-tickers.js"; sc.async = true;
-  sc.text = JSON.stringify({ symbols: [{ proName: "FOREXCOM:SPXUSD", title: "S&P 500" }, { proName: "FOREXCOM:NSXUSD", title: "Nasdaq 100" }, { proName: "FOREXCOM:DJI", title: "Dow Jones" }, { proName: "TVC:GOLD", title: "Oro" }], isTransparent: true, showSymbolLogo: false, colorTheme: tema, locale: "es" });
-  c.appendChild(sc); box.appendChild(c);
-}
 function pintarMk(k, v, ch, fmt) {
   const el = $("mk-" + k); if (!el || v == null) return;
   const b = el.querySelector(".mk-v"), prev = parseFloat(el.dataset.v || "NaN");
@@ -174,6 +210,8 @@ async function dolares() {
       refDol.bolsa = ant(d.mepH); refDol.contadoconliqui = ant(d.cclH);
       L.forEach((x) => { const k = x.casa; if (!$("mk-" + k) || !(x.venta > 0)) return; const ref = refDol[k]; pintarMk(k, x.venta, ref ? x.venta / ref - 1 : null, (v) => "$ " + nf(v, 0)); });
       window.__dolaresVivo = L; pintarCinta();
+      const mep = (L.find((x) => x.casa === "bolsa") || {}).venta, of = (L.find((x) => x.casa === "oficial") || {}).venta, br = $("mkBrecha");
+      if (br && mep > 0 && of > 0) { br.querySelector(".mk-v").textContent = pc(mep / of - 1); br.querySelector(".mk-c").textContent = `oficial $ ${nf(of, 0)}`; }
     }
   } catch (e) { /* sin conexión: queda lo último */ }
   dolT = setTimeout(dolares, 60e3);
@@ -181,7 +219,6 @@ async function dolares() {
 // referencia del blue y el oficial: historia que baja la solapa Argentina
 fetch("data/arg/dolares.json").then((r) => (r.ok ? r.json() : null)).then((h) => { if (!h) return; const hoy = new Date().toISOString().slice(0, 10); ["blue", "oficial"].forEach((k) => { const f = (h[k] || []).filter(([x]) => x < hoy); if (f.length) refDol[k] = f[f.length - 1][1]; }); }).catch(() => {});
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !$("p-inicio").hidden) { conectarBTC(); dolares(); } else if (ws) { try { ws.close(); } catch (e) { /* ya cerrado */ } } });
-new MutationObserver(() => { if (vivoArmado) widgetTV(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
 // ---------- tarjetas ----------
 function mercado(d) {
