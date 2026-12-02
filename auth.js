@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612022109";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612022117";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -263,6 +263,8 @@ function demo() {
     if (!window.__setMia) return setTimeout(go, 50);
     try { localStorage.setItem("cc.tour.demo", "1"); } catch (e) { /* nada */ }
     window.__auth = { uid: "demo", demo: true, put: async () => {}, del: async () => {}, putDiv: async () => {}, delDiv: async () => {}, saveSub: async () => {} };
+    // bonos de ejemplo (solo en este dispositivo, no se guarda nada en la nube): soberanos en dólares, una ON y bonos en pesos
+    try { localStorage.setItem("cc.bonos.demo", JSON.stringify([{ t: "AL30D", vn: 1500, pc: 52.4 }, { t: "GD35D", vn: 800, pc: 61.9 }, { t: "AE38D", vn: 600, pc: 60.1 }, { t: "MGCTD", vn: 2000, pc: 96.5 }, { t: "DICP", vn: 4000, pc: 41500, g: 1, mon: "ARS" }, { t: "TZX27", vn: 50000, pc: 380, g: 1, mon: "ARS" }])); } catch (e) { /* sin almacenamiento */ }
     window.__userEmail = null;
     $("miaAuth").hidden = true; $("miaApp").hidden = false;
     const w = $("whoName"); if (w) w.textContent = "cartera de ejemplo";

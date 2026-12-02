@@ -47,6 +47,9 @@ test("modo demo: cartera de ejemplo sin cuenta ni nube", async ({ page }) => {
   await expect(page.locator("#mUpd")).toContainText("activos en cartera");
   expect(await page.evaluate(() => window.__mia.list().length)).toBeGreaterThan(10);
   expect(await page.evaluate(() => !!(window.__auth && window.__auth.demo))).toBe(true);
+  // la demo también trae bonos (dentro de Posiciones abiertas)
+  await page.click('#dMia [data-st="pos"]').catch(() => {});
+  await expect(page.locator("#miaBonos .prow.bono").first()).toBeVisible({ timeout: 15_000 });
   expect(errores).toEqual([]);
 });
 
