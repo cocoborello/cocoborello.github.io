@@ -1,4 +1,5 @@
-# Manda un email de prueba SOLO a la casilla de Coco (secreto GMAIL_USER).
+# Manda un email de prueba SOLO a la casilla de Coco (secreto EMAIL_PRUEBA; si no está, a GMAIL_USER).
+# La dirección va en un secreto para que no quede escrita en el repositorio público ni en los registros.
 # Se dispara al cambiar data/prueba-email.txt.
 name: Email de prueba
 
@@ -30,7 +31,7 @@ jobs:
           BOT_PASS: ${{ secrets.BOT_PASS }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          SOLO: ${{ secrets.GMAIL_USER }}
+          SOLO: ${{ secrets.EMAIL_PRUEBA || secrets.GMAIL_USER }}
           FORZAR: "1"
         run: |
           for v in BOT_EMAIL BOT_PASS GMAIL_USER GMAIL_APP_PASSWORD; do
