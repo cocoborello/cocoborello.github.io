@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021840";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021849";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1210,6 +1210,7 @@ function renderMia() {
   $("mDup").hidden = !nd;
   if (nd) $("mDup").innerHTML = `<b>Tenés ${nd} compras partidas</b> (mismo activo y mismo día, como los boletos que Balanz separa). Unificarlas no cambia el resultado: suma las cantidades y promedia el precio. <button class="btn primary sm" id="mDupGo" type="button">Unificar compras</button>`;
   if (nd) $("mDupGo").onclick = () => { const k = unify(); renderMia(); renderNews(); $("mMsg").textContent = `Listo: uní las compras partidas. Quedaron ${MIA.length} operaciones (${k} menos).`; };
+  revisarRatios();
   const td = today();
   let vsNode = null;
   if (!$("dMia")._built) vsNode = $("miaExtra").content.cloneNode(true);
@@ -1245,6 +1246,30 @@ function renderMia() {
   renderVsCoco(A);
   renderComportamiento(A);
   if (window.__auth && window.__auth.uid) syncSubTickers();
+}
+
+// ---------- control de ratio: compras guardadas "por CEDEAR" en vez de "por acción de EE. UU." ----------
+// Si el costo por acción de una compra es 2, 3, 5… veces MENOR que el precio de mercado de ese día (y eso se repite en
+// todas sus compras), casi seguro se guardó con el ratio del CEDEAR equivocado (le pasó a VIST, que figuraba 1:1 y es 3:1).
+// Se ofrece corregir: cantidad ÷ k y costo × k (la plata invertida no cambia).
+const RAT_K = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 25, 30];
+function revisarRatios() {
+  const box = $("mRat"); if (!box) return;
+  const at = makeAt(allSeries()), por = {};
+  MIAv().forEach((m) => { if (!(m.q > 0) || !(m.px > 0)) return; const u = at(m.t, m.f); if (!(u > 0)) return; (por[m.t] = por[m.t] || []).push({ m, e: u / m.px }); });
+  const malos = [];
+  for (const t in por) {
+    const L = por[t], es = L.map((x) => x.e).sort((a, b) => a - b), med = es[es.length >> 1];
+    const k = RAT_K.find((x) => Math.abs(Math.log(med / x)) < 0.12);
+    if (k && L.every((x) => Math.abs(Math.log(x.e / k)) < 0.25)) malos.push({ t, k, L });
+  }
+  box.hidden = !malos.length; if (!malos.length) return;
+  box.innerHTML = `<b>Revisá ${malos.length === 1 ? "este activo" : "estos activos"}:</b> ${malos.map((x) => `${esc(x.t)} figura con un costo ${x.k} veces menor que el precio de mercado de cuando compraste. Seguro el CEDEAR es de <b>${x.k} por acción</b> y quedó cargado 1 a 1.`).join(" ")} <button class="btn primary sm" type="button" id="mRatGo">Corregir</button>`;
+  $("mRatGo").onclick = () => {
+    malos.forEach((x) => x.L.forEach(({ m }) => { m.q = rnd(m.q / x.k, 6); m.px = rnd(m.px * x.k, 4); if (m.pv != null) m.pv = rnd(m.pv * x.k, 4); }));
+    saveMia(); renderMia(); renderNews(); reIni();
+    $("mMsg").textContent = `Listo: corregí ${malos.map((x) => `${x.t} (${x.k} CEDEAR = 1 acción)`).join(", ")}. La plata invertida no cambia.`;
+  };
 }
 
 // ---------- tu forma de operar: win rate + payoff y frecuencia (metricas.js) ----------

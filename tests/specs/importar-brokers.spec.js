@@ -393,3 +393,31 @@ test.describe("La cartera no se duplica ni se triplica", () => {
     expect(await resumen(page)).toEqual(junto);
   });
 });
+
+test("VIST: 181 CEDEAR (3 por acción) son 60,33 acciones de EE. UU., no 181", async ({ page }) => {
+  const errs = await preparar(page);
+  await importar(page, B("vist-cedear.csv"));
+  const L = await posiciones(page);
+  const v = L.filter((e) => e.t === "VIST");
+  expect(v.length).toBe(1);
+  expect(v[0].q).toBeCloseTo(181 / 3, 3);
+  cerca(v[0].px, 46.87, 0.02); // el costo por acción queda cerca del precio en EE. UU. de ese día
+  expect(errs()).toEqual([]);
+});
+
+test("si un activo quedó guardado con el ratio mal (VIST 1:1), Mi cartera lo avisa y lo corrige con un toque", async ({ page }) => {
+  await preparar(page);
+  await page.evaluate(() => window.__setMia([
+    { id: "VIST-2024-07-11-abc123", data: { t: "VIST", f: "2024-07-11", q: 181, px: 15.49 } },
+    { id: "AAPL-2026-01-05-def456", data: { t: "AAPL", f: "2026-01-05", q: 2, px: 260 } },
+  ]));
+  await solapa(page, "mia");
+  await expect(page.locator("#mRat")).toBeVisible();
+  await expect(page.locator("#mRat")).toContainText("VIST");
+  await expect(page.locator("#mRat")).not.toContainText("AAPL");
+  await page.click("#mRatGo");
+  const v = (await posiciones(page)).find((e) => e.t === "VIST");
+  expect(v.q).toBeCloseTo(181 / 3, 4);
+  expect(v.px).toBeCloseTo(15.49 * 3, 2);
+  await expect(page.locator("#mRat")).toBeHidden();
+});
