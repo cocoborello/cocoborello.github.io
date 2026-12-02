@@ -1422,3 +1422,10 @@ button.pm-i { cursor: pointer; } button.pm-i:hover { border-color: var(--accent-
 .as-sug-i { font-size: 20px; line-height: 1; margin-bottom: 4px; }
 .as-sug b { font-size: 14px; color: var(--ink); } .as-sug small { font-size: 12px; color: var(--mut); }
 .as-m.ia:has(.as-sug) { max-width: 100%; }
+/* íconos de línea (en vez de emojis) y tamaños mínimos para tocar con el dedo */
+.ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; }
+.as-sug-i .ico { width: 22px; height: 22px; color: var(--accent); }
+.dc-av { display: flex; gap: 8px; align-items: flex-start; } .dc-av .ico { margin-top: 2px; color: var(--warn); }
+.as-oir { display: inline-flex; align-items: center; gap: 6px; }
+.as-tk { min-height: 28px; display: inline-flex; align-items: center; }
+.ag-nota { min-height: 28px; }

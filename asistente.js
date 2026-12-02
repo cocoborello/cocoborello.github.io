@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612020127";
-import { puntaje } from "./fundamental.js?v=202612020127";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612020130";
+import { puntaje } from "./fundamental.js?v=202612020130";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -12,6 +12,7 @@ const cl = (x) => (x == null ? "" : x >= 0 ? "pos" : "neg");
 const fd = (d) => String(d || "").slice(0, 10).split("-").reverse().join("/");
 const plata = (x, signo) => (window.money ? window.money(x, 2, { signo }) : "US$ " + nf(x, 2));
 const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const ICO = {buscar: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`, chequeo: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>`, sube: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>`, billete: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>`, cal: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`, oir: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`};
 const NOREC = `<p class="as-n">Es información para analizar, no una recomendación de compra o venta.</p>`;
 
 const PRESETS = [
@@ -290,7 +291,7 @@ async function ticker(d, t) {
   else if (p && p.total != null) {
     h += `<li>Opinión: <b class="${p.dc === "g" ? "pos" : p.dc === "r" ? "neg" : "warn"}">${esc(p.decision)}</b> · nota <b>${p.nota}</b> (${p.total}/100).${p.valor ? ` Valor intrínseco <b>${M2(p.valor, p.ars)}</b> (${p.mos >= 0 ? `cotiza ${nf((1 - p.precio / p.valor) * 100, 0)} % por debajo` : `cotiza ${nf((p.precio / p.valor - 1) * 100, 0)} % por encima`}).` : ""}</li>`;
     h += `<li class="as-s">${p.cats.filter((c) => c.score != null).map((c) => `${esc(c.t)} ${c.score}`).join(" · ")}</li>`;
-    if (p.aviso) h += `<li>📅 ${esc(p.aviso)}</li>`;
+    if (p.aviso) h += `<li>${ICO.cal} ${esc(p.aviso)}</li>`;
   }
   else h += `<li>Todavía no tengo su análisis fundamental completo.</li>`;
   const n = d.newsFor([t]);
@@ -310,7 +311,7 @@ function opinionHTML(t, p, vender, g) {
   if (p.compra && !vender) h += `<li>Zona de compra: <b>${M2(p.compra, p.ars)} o menos</b> (15 % debajo de su valor).</li>`;
   if (p.pros.length) h += `<li><span class="pos">A favor:</span> ${p.pros.map((x) => `${esc(x.l.replace(/ \(.*\)$/, ""))} ${esc(x.v)}`).join(" · ")}.</li>`;
   if (p.contras.length) h += `<li><span class="neg">En contra:</span> ${p.contras.map((x) => `${esc(x.l.replace(/ \(.*\)$/, ""))} ${esc(x.v)}`).join(" · ")}.</li>`;
-  if (p.aviso) h += `<li>📅 ${esc(p.aviso)}</li>`;
+  if (p.aviso) h += `<li>${ICO.cal} ${esc(p.aviso)}</li>`;
   h += `</ul>`;
   if (vender) {
     if (!g) h += `<p>No la tenés en tu cartera.</p>`;
@@ -343,7 +344,7 @@ async function oportunidades(d) {
     .sort((a, b) => ORD[a[1].decision] - ORD[b[1].decision] || (b[1].mos ?? -1) - (a[1].mos ?? -1) || b[1].total - a[1].total).slice(0, 6);
   const caras = L.filter(([, p]) => p.decision === "Esperar mejor precio").sort((a, b) => b[1].total - a[1].total).slice(0, 3);
   const evitar = L.filter(([, p]) => p.dc === "r").map(([t]) => t).slice(0, 6);
-  const fila = ([t, p]) => `<li>${tk(t)} <b class="${p.dc === "g" ? "pos" : "warn"}">${esc(p.decision)}</b> · nota ${p.nota}${p.mos != null ? ` · ${p.mos >= 0 ? `<span class="pos">${nf((1 - p.precio / p.valor) * 100, 0)} % bajo su valor</span>` : `<span class="neg">${nf((p.precio / p.valor - 1) * 100, 0)} % sobre su valor</span>`}` : ""}${p.aviso ? " · 📅 balance cerca" : ""}</li>`;
+  const fila = ([t, p]) => `<li>${tk(t)} <b class="${p.dc === "g" ? "pos" : "warn"}">${esc(p.decision)}</b> · nota ${p.nota}${p.mos != null ? ` · ${p.mos >= 0 ? `<span class="pos">${nf((1 - p.precio / p.valor) * 100, 0)} % bajo su valor</span>` : `<span class="neg">${nf((p.precio / p.valor - 1) * 100, 0)} % sobre su valor</span>`}` : ""}${p.aviso ? " · ${ICO.cal} balance cerca" : ""}</li>`;
   let h = `<p><b>Empresas para mirar hoy</b> <span class="as-s">de ${L.length} que sigue la app, con su nota fundamental y su valor intrínseco</span></p>`;
   h += buenas.length ? `<ul>${buenas.map(fila).join("")}</ul>` : "<p>Hoy ninguna junta buena nota y buen precio a la vez.</p>";
   if (caras.length) h += `<p><b>Muy buenas, pero caras</b> (esperar un mejor precio):</p><ul>${caras.map(fila).join("")}</ul>`;
@@ -365,7 +366,7 @@ async function chequeo(d) {
   if (fuertes.length) h += `<li><span class="pos">Sólidas y a buen precio:</span> ${fuertes.slice(0, 5).map(([g]) => tk(g.t)).join(" ")}</li>`;
   if (flojas.length) h += `<li><span class="neg">Para revisar (números flojos):</span> ${flojas.map(([g, p]) => `${tk(g.t)} <span class="as-s">${esc(p.contras.map((x) => x.l.replace(/ \(.*\)$/, "")).slice(0, 2).join(", "))}</span>`).join(" ")}</li>`;
   if (caras.length) h += `<li><span class="warn">Muy por encima de su valor:</span> ${caras.map(([g, p]) => `${tk(g.t)} <span class="as-s">${nf((p.precio / p.valor - 1) * 100, 0)} % arriba</span>`).join(" ")}</li>`;
-  if (bal.length) h += `<li>📅 Presentan balance pronto: ${bal.map(([g]) => tk(g.t)).join(" ")}</li>`;
+  if (bal.length) h += `<li>${ICO.cal} Presentan balance pronto: ${bal.map(([g]) => tk(g.t)).join(" ")}</li>`;
   const sin = P.filter(([, p]) => !p || p.total == null).map(([g]) => g.t).filter((t) => !NO_ACC.has(t));
   h += `</ul>${sin.length ? `<p class="as-s">Sin análisis completo: ${sin.join(", ")}.</p>` : ""}`;
   return h + NOREC;
@@ -487,7 +488,7 @@ async function preguntar(texto, k) {
   try {
     const [r] = await Promise.all([responder(texto, k), new Promise((ok) => setTimeout(ok, 350))]);
     const fu = (ULTIMO && SIGUE[ULTIMO]) || [];
-    w.innerHTML = r + (fu.length ? `<div class="as-fu">${fu.map(([kk, t]) => `<button type="button" data-fu="${kk}">${esc(t)}</button>`).join("")}</div>` : "") + (window.speechSynthesis ? `<button type="button" class="as-oir" data-oir aria-label="Escuchar la respuesta">🔊 Escuchar</button>` : "");
+    w.innerHTML = r + (fu.length ? `<div class="as-fu">${fu.map(([kk, t]) => `<button type="button" data-fu="${kk}">${esc(t)}</button>`).join("")}</div>` : "") + (window.speechSynthesis ? `<button type="button" class="as-oir" data-oir aria-label="Escuchar la respuesta">${ICO.oir} Escuchar</button>` : "");
   } catch (e) { w.innerHTML = "<p>Hubo un problema al armar la respuesta. Probá de nuevo.</p>"; }
   // si la respuesta es larga, se muestra desde el principio (no desde el final)
   const log = $("asLog"), arriba = w.offsetTop - log.offsetTop - 8;
@@ -501,7 +502,7 @@ function abrir(on) {
   if (on) {
     if (!$("asLog").childElementCount) {
       msg(`<p>¡Hola! Soy el asistente de la app. Preguntame por tu cartera, la Cartera Coco, el mercado o cualquier acción, por ejemplo <b>"¿compro NVDA?"</b>. También podés hablarme con el micrófono.</p>
-        <div class="as-sug">${[["oport", "🔎", "Qué conviene mirar hoy", "las mejores a buen precio"], ["chequeo", "🩺", "Chequeo de mi cartera", "nota y qué revisar"], ["vivo", "📈", "El mercado ahora", "índices y sectores"], ["dolar", "💵", "El dólar", "MEP, CCL y brecha"]]
+        <div class="as-sug">${[["oport", ICO.buscar, "Qué conviene mirar hoy", "las mejores a buen precio"], ["chequeo", ICO.chequeo, "Chequeo de mi cartera", "nota y qué revisar"], ["vivo", ICO.sube, "El mercado ahora", "índices y sectores"], ["dolar", ICO.billete, "El dólar", "MEP, CCL y brecha"]]
           .map(([k, ic, t, d]) => `<button type="button" data-fu="${k}" data-q="${esc(t)}"><span class="as-sug-i" aria-hidden="true">${ic}</span><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join("")}</div>`, "ia");
       const d = window.__datos ? window.__datos() : null, nv = d ? novedades(d) : null;
       if (nv) { const w = msg(nv, "ia"); w.innerHTML += `<div class="as-fu"><button type="button" data-fu="resumen">Ver el resumen completo</button><button type="button" data-fu="porque">¿Por qué?</button></div>`; }
