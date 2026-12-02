@@ -262,7 +262,9 @@ function decidir(x, f, cats, total, VR) {
   else if (total >= 55 && mos != null && mos < -0.05)
     d = { t: "Esperar mejor precio", c: "y", ic: "◷", d: `Muy buen negocio, pero hoy está ${pc0(VR.pot < 0 ? x.precio / VR.vr - 1 : 0)} por encima de su valor intrínseco: el precio ya descuenta mucho de lo bueno.` };
   else if (total >= 55)
-    d = { t: "Interesante", c: "y", ic: "◐", d: "Tiene más cosas a favor que en contra, pero no hay datos suficientes para estimar su valor intrínseco." };
+    d = { t: "Interesante", c: "y", ic: "◐", d: mos == null ? "Tiene más cosas a favor que en contra, pero no hay datos suficientes para estimar su valor intrínseco."
+      : tend != null && tend <= -0.03 ? `Tiene más cosas a favor que en contra y cotiza ${pc0(mos)} por debajo de su valor intrínseco, pero está en tendencia bajista: conviene esperar que se estabilice.`
+      : "Tiene más cosas a favor que en contra; vale la pena mirarla con más detalle antes de decidir." };
   else d = { t: "Seguir de cerca", c: "y", ic: "◐", d: "Tiene puntos a favor y en contra: no hay una señal clara para comprar ni para descartarla." };
   // balance cerca: mejor esperar el resultado
   // fecha del balance: si el último ya pasó, Yahoo corre balance_ini al próximo; se comparan días de calendario

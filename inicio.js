@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612021147";
+import { PUSH_KEY } from "./firebase-config.js?v=202612021156";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -106,6 +106,7 @@ const humor = (vix) => (vix == null ? null : vix < 14 ? ["Calma total", "pos"] :
 function pintarPulso() {
   const V = window.__vivo; if (!V || !V.p || !$("pmIdx")) return;
   const P = V.p, A = V.a || {}, ch = (k) => (P[k] > 0 && A[k] > 0 ? P[k] / A[k] - 1 : null), d = window.__datos ? window.__datos() : {};
+  if (!(CR.BTC && CR.BTC.p) && P["BTC-USD"] > 0) pintarMk("btc", P["BTC-USD"], A["BTC-USD"] > 0 ? P["BTC-USD"] / A["BTC-USD"] - 1 : null, (x) => "US$ " + nf(x, 0)); // sin Binance
   // índices
   document.querySelectorAll("#pmIdx .pm-i").forEach((el) => {
     const k = el.dataset.pk, v = P[k], c = ch(k); if (!(v > 0)) return;
@@ -199,6 +200,15 @@ function conectarBTC() {
   } catch (e) { ws = null; }
 }
 let dolCorre = false;
+// MEP y CCL del último cierre (data/mep.json y ccl.json) si DolarApi no responde: mejor un valor viejo que "…"
+function dolCierre() {
+  const d = window.__datos ? window.__datos() : {};
+  [["bolsa", d.mepH], ["contadoconliqui", d.cclH]].forEach(([k, h]) => {
+    const el = $("mk-" + k); if (!el || !h || h.length < 2 || el.dataset.v) return;
+    const v = h[h.length - 1][1], a = h[h.length - 2][1]; pintarMk(k, v, a ? v / a - 1 : null, (x) => "$ " + nf(x, 0));
+    el.title = "Último cierre (el valor en vivo no respondió)";
+  });
+}
 async function dolares() {
   clearTimeout(dolT);
   if (dolCorre || $("p-inicio").hidden || document.visibilityState !== "visible") return; // una sola consulta a la vez
@@ -215,7 +225,8 @@ async function dolares() {
       const mep = (L.find((x) => x.casa === "bolsa") || {}).venta, of = (L.find((x) => x.casa === "oficial") || {}).venta, br = $("mkBrecha");
       if (br && mep > 0 && of > 0) { br.querySelector(".mk-v").textContent = pc(mep / of - 1); br.querySelector(".mk-c").textContent = `oficial $ ${nf(of, 0)}`; }
     }
-  } catch (e) { /* sin conexión: queda lo último */ }
+    else dolCierre();
+  } catch (e) { dolCierre(); } // sin el servicio en vivo: el último cierre que ya tiene la app
   dolCorre = false;
   clearTimeout(dolT); dolT = setTimeout(dolares, 60e3);
 }

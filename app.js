@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021147";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021156";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -926,11 +926,15 @@ async function cargarVivo() {
   // data912 manda; lo que no tiene (índices, sectores, oro…) sale del motor "Tiempo real", cada activo con su propio
   // último precio y su cierre anterior: con Wall Street cerrado se ven los últimos valores en vez de quedar vacío
   let v = vivoGH;
+  if (vivoGH && !vivo912) { // sin data912: lo del motor, y lo que solo tiene cierre anterior se muestra con ese valor (sin variación)
+    const p = { ...vivoGH.p }; for (const k in vivoGH.a || {}) if (!(k in p)) p[k] = vivoGH.a[k];
+    v = { ...vivoGH, p, a: Object.fromEntries(Object.entries(vivoGH.a || {}).filter(([k]) => k in (vivoGH.p || {}))) };
+  }
   if (vivo912) {
     const p = { ...vivo912.p }, a = { ...vivo912.a };
     if (vivoGH && vivoGH.p && (Date.now() - new Date(vivoGH.ts || 0)) < 5 * 864e5) for (const k in vivoGH.p) if (!(k in p)) { p[k] = vivoGH.p[k]; if (vivoGH.a && vivoGH.a[k] != null) a[k] = vivoGH.a[k]; }
     // antes de la apertura el motor puede tener solo el cierre anterior: se muestra ese valor (sin variación)
-    if (vivoGH && vivoGH.a) for (const k in vivoGH.a) if (!(k in p) && k[0] === "^" || (!(k in p) && /^XL|=F$/.test(k))) p[k] = vivoGH.a[k];
+    if (vivoGH && vivoGH.a) for (const k in vivoGH.a) if (!(k in p)) p[k] = vivoGH.a[k]; // sin variación (no hay cierre anterior a ese)
     v = { ts: vivo912.ts, fecha: vivo912.fecha, abierto: vivo912.abierto, p, a, fuente: "data912" };
   }
   if (!v || !v.p || !v.fecha) return false;

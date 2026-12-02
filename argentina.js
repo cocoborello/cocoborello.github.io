@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612021147";
-import { puntaje } from "./fundamental.js?v=202612021147";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021147";
+import { mapaCalor } from "./mapacalor.js?v=202612021156";
+import { puntaje } from "./fundamental.js?v=202612021156";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021156";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -243,7 +243,7 @@ function accExtra() {
     const fila = (x) => `<li><button type="button" class="pm-mb" data-acc="${esc(x.t)}"><b>${esc(x.t)}</b><span class="sub">${esc(x.n)}</span><b class="${cls(x.au)}">${pc(x.au, 0)}</b></button></li>`;
     const vol = P.filter((x) => x.vola != null).sort((a, b) => a.vola - b.vola);
     h += `<section class="card" id="ag-accrk"><div class="card-h"><div><h2>En dólares, el último año</h2><span class="sub">rendimiento medido en CCL</span></div></div>
-      <div class="pm-m2"><div><span class="lbl pos">Las que más ganaron</span><ul>${conU.slice(0, 5).map(fila).join("")}</ul></div><div><span class="lbl neg">Las que más perdieron</span><ul>${conU.slice(-5).reverse().map(fila).join("")}</ul></div></div>
+      <div class="pm-m2"><div><span class="lbl pos">${conU[0].au > 0 ? "Las que más ganaron" : "Las que menos perdieron"}</span><ul>${conU.slice(0, 5).map(fila).join("")}</ul></div><div><span class="lbl neg">${conU[conU.length - 1].au < 0 ? "Las que más perdieron" : "Las que menos ganaron"}</span><ul>${conU.slice(-5).reverse().map(fila).join("")}</ul></div></div>
       ${vol.length > 4 ? `<p class="sub" style="margin-top:10px">Más tranquilas (menos volátiles): ${vol.slice(0, 3).map((x) => `<b>${esc(x.t)}</b> ${pc(x.vola, 0)}`).join(" · ")}. Más movidas: ${vol.slice(-3).reverse().map((x) => `<b>${esc(x.t)}</b> ${pc(x.vola, 0)}`).join(" · ")} <span class="note">(volatilidad anual)</span>.</p>` : ""}</section>`;
   }
   return h;

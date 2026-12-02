@@ -16,7 +16,7 @@ test("la sección de acciones muestra el mercado completo", async ({ page }) => 
   await expect(page.locator("#agAccG svg")).toBeVisible();
   await expect(page.locator("#ag-accsec .ag-secl li").first()).toBeVisible();
   await expect(page.locator("#ag-adr")).toContainText("Dólar implícito");
-  await expect(page.locator("#ag-accrk")).toContainText("Las que más ganaron");
+  await expect(page.locator("#ag-accrk")).toContainText(/Las que más ganaron|Las que menos perdieron/);
   await expect(page.locator("#ag-panel th")).toContainText(["Año en US$"]);
   // MIRG tuvo un desdoblamiento 10 a 1: el rendimiento del año no puede dar −90 %
   const celda = page.locator("#ag-panel tr", { hasText: "MIRG" }).locator("td").nth(4);

@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612021147";
-import { renderFundamental } from "./fundamental.js?v=202612021147";
-import { montarCapa } from "./capa.js?v=202612021147";
+import * as I from "./indicadores.js?v=202612021156";
+import { renderFundamental } from "./fundamental.js?v=202612021156";
+import { montarCapa } from "./capa.js?v=202612021156";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -826,7 +826,12 @@ function elegir(t) {
   if (!esLocal(t) && !esAmplia(t) && esAmplia(t + ".BA")) t += ".BA";
   const b = baseCripto(t); if (b && !esLocal(t) && !esAmplia(t)) t = b;
   st.t = t; st.tv = false; st.dib = null; st.dibA = null; $("gDrawMsg").textContent = ""; save(); $("gTick").value = ""; chips();
-  if (st.sub === "tec") dibujar(); else fundamental();
+  if (st.sub === "tec") dibujar();
+  else { // en Fundamental la cabecera también cambia a la acción nueva (antes quedaba la anterior hasta volver a Técnico)
+    const V = window.__vivo, px = V && V.p && V.p[t], a0 = V && V.a && V.a[t];
+    $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(t)} <span>${esc(nombreDe(t))}</span> ${favBtn()}</div><div class="gq-p">${px ? `<span id="gPx">${M(px, px < 1 ? 6 : 2)}</span>${a0 ? ` <span id="gCh" class="${px >= a0 ? "pos" : "neg"}">${(px >= a0 ? "+" : "−") + nfAR(Math.abs((px / a0 - 1) * 100), 2, 2)}%</span>` : ""}` : `<span class="sub">Análisis fundamental</span>`}</div></div></div>`;
+    wireFav(); fundamental();
+  }
   if (window.__track) window.__track("grafico-" + t);
 }
 let segTfCripto = null;

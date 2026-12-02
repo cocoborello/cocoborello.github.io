@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612021147";
-import { puntaje } from "./fundamental.js?v=202612021147";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612021156";
+import { puntaje } from "./fundamental.js?v=202612021156";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -394,10 +394,15 @@ function mercadoVivo(d) {
 async function dolar() {
   let L = window.__dolaresVivo;
   if (!L) { try { const r = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" }); if (r.ok) L = window.__dolaresVivo = await r.json(); } catch (e) { /* sin conexión */ } }
+  let cierre = false;
+  if (!L || !L.length) { // sin el servicio en vivo: el último cierre del MEP y el CCL que ya tiene la app
+    const d = window.__datos ? window.__datos() : {}, u = (h) => (h && h.length ? h[h.length - 1][1] : null);
+    if (u(d.mepH) || u(d.cclH)) { L = [{ casa: "bolsa", venta: u(d.mepH) }, { casa: "contadoconliqui", venta: u(d.cclH) }].filter((x) => x.venta); cierre = true; }
+  }
   if (!L || !L.length) return "<p>No pude traer la cotización del dólar ahora. Probá en un rato.</p>";
   const v = (c) => (L.find((x) => x.casa === c) || {}).venta, mep = v("bolsa"), ccl = v("contadoconliqui"), of = v("oficial"), bl = v("blue"), my = v("mayorista");
   const f = (x) => (x ? "$ " + nf(x, 2) : "—");
-  return `<p><b>El dólar ahora</b> <span class="as-s">precio de venta</span></p><ul><li>MEP <b>${f(mep)}</b> · CCL <b>${f(ccl)}</b></li><li>Oficial <b>${f(of)}</b>${my ? ` · mayorista ${f(my)}` : ""}${bl ? ` · blue ${f(bl)}` : ""}</li>${mep && of ? `<li>Brecha MEP vs. oficial: <b>${pc(mep / of - 1)}</b></li>` : ""}${mep && ccl ? `<li>El CCL está ${pc(ccl / mep - 1)} sobre el MEP (es el que usan los CEDEARs).</li>` : ""}</ul>` +
+  return `<p><b>${cierre ? "El dólar (último cierre)" : "El dólar ahora"}</b> <span class="as-s">${cierre ? "no pude traer el valor en vivo" : "precio de venta"}</span></p><ul><li>MEP <b>${f(mep)}</b> · CCL <b>${f(ccl)}</b></li><li>Oficial <b>${f(of)}</b>${my ? ` · mayorista ${f(my)}` : ""}${bl ? ` · blue ${f(bl)}` : ""}</li>${mep && of ? `<li>Brecha MEP vs. oficial: <b>${pc(mep / of - 1)}</b></li>` : ""}${mep && ccl ? `<li>El CCL está ${pc(ccl / mep - 1)} sobre el MEP (es el que usan los CEDEARs).</li>` : ""}</ul>` +
     `<p class="as-a"><button type="button" data-ir="arg">Ver la solapa Argentina</button></p>`;
 }
 
