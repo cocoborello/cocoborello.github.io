@@ -206,6 +206,7 @@ const drop = $("drop");
 ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) handle(f); });
 $("impFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) handle(f); e.target.value = ""; });
+window.__impHandle = handle; // para el archivo que se eligió antes de que llegara este código
 $("impCancel").onclick = () => { ROWS = DET = RESULT = null; $("impStep2").hidden = true; $("impMsg").textContent = ""; $("impName").textContent = "CSV o Excel"; };
 
 async function handle(file) {

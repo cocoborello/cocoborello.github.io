@@ -35,6 +35,9 @@ async function solapa(page, k) {
   if (await abajo.isVisible()) await abajo.click();
   else if (await arriba.isVisible()) await arriba.click();
   else await page.evaluate((x) => window.__show(x), k); // en el celular, Coco se abre desde Inicio
+  // Gráficos y Argentina bajan su código al abrirlos: se espera a que esté, como lo haría una persona
+  const listo = { graf: "window.__graf", arg: "window.__argentina", mia: "window.__impHandle" }[k];
+  if (listo) await page.waitForFunction(listo, null, { timeout: 15_000 });
 }
 
 // Sube un archivo en "Cargar" y toca Agregar (o Reemplazar).

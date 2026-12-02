@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021109";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021115";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1393,23 +1393,38 @@ window.__coco = () => (D && D.entradas) || [];
 // ---------- solapas ----------
 const TABS = ["inicio", "coco", "mia", "graf", "arg", "news"];
 const reIni = () => { if (window.__inicio && !$("p-inicio").hidden) window.__inicio(); };
+// ---------- código de cada solapa: se baja cuando hace falta (o en un rato libre después de abrir) ----------
+const VER = new URL(import.meta.url).search; // misma versión (?v=) que app.js
+const MODS = {};
+const modulo = (f) => MODS[f] || (MODS[f] = import(`./${f}${VER}`).catch((e) => { delete MODS[f]; throw e; }));
+window.__modulo = modulo;
+const DIFERIDOS = ["importar.js", "asistente.js", "graficos.js", "argentina.js"];
+window.addEventListener("load", () => setTimeout(() => {
+  const sig = (i) => { if (i >= DIFERIDOS.length) return; modulo(DIFERIDOS[i]).catch(() => {}).finally(() => (window.requestIdleCallback || setTimeout)(() => sig(i + 1))); };
+  sig(0);
+}, 2500));
+// el asistente y el importador responden aunque su código todavía no haya llegado
+$("asFab").addEventListener("click", () => { if (!window.__asisListo) modulo("asistente.js").then(() => $("asFab").click()); });
+$("impFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (!window.__impHandle && f) modulo("importar.js").then(() => window.__impHandle && window.__impHandle(f)); });
+
 function show(tab) {
   TABS.forEach((k) => { $("p-" + k).hidden = k !== tab; $("t-" + k).setAttribute("aria-selected", String(k === tab)); });
   LS.set("cocoCartera.tab", tab); track("solapa-" + tab);
   document.querySelectorAll("[data-bnav]").forEach((b) => b.setAttribute("aria-current", b.dataset.bnav === tab ? "page" : "false"));
   if (tab === "inicio" && window.__inicio) window.__inicio();
-  if (tab === "arg" && window.__argentina) window.__argentina();
+  if (tab === "arg") { if (window.__argentina) window.__argentina(); else modulo("argentina.js").then(() => { if (!$("p-arg").hidden && window.__argentina) window.__argentina(); }); }
+  if (tab === "mia" && !window.__impHandle) modulo("importar.js").catch(() => {});
   if (tab === "coco") renderCoco(); if (tab === "mia") renderMia(); if (tab === "news") renderNews();
   // al tocar la solapa, Mi cartera y la Cartera Coco empiezan siempre por el Resumen (Mi cartera vacía: por Cargar)
   if (tab === "mia" && $("dMia")._built) showSub($("dMia"), MIAv().length ? "res" : "more", false);
   if (tab === "coco" && $("dCoco") && $("dCoco")._built) showSub($("dCoco"), "res", false);
-  if (tab === "graf" && window.__graf) window.__graf.abrir();
+  if (tab === "graf") { if (window.__graf) window.__graf.abrir(); else modulo("graficos.js").catch(() => {}); modulo("importar.js").catch(() => {}); } // al llegar se abre solo · importar: ratios de CEDEAR para la calculadora
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => show(b.dataset.tab)));
 // tocar un ticker (alertas, posiciones, análisis) abre su análisis fundamental
 window.__show = (t) => show(t);
-window.__irA = (t, k = "fund") => { if (!t || !window.__graf || !window.__graf.ir) return; window.__graf.ir(t, k); show("graf"); };
+window.__irA = (t, k = "fund") => { if (!t) return; if (!window.__graf) { modulo("graficos.js").then(() => window.__irA(t, k)); return; } window.__graf.ir(t, k); show("graf"); };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-fund],[data-graf]"); if (!b || b.closest("#gChips")) return; e.preventDefault(); window.__irA(b.dataset.fund || b.dataset.graf, b.dataset.fund ? "fund" : "tec"); });
 document.addEventListener("palert", () => renderMia());
 // datos para el asistente
