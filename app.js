@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021834";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021840";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1254,7 +1254,7 @@ function renderComportamiento(A) {
   if (!A || !A.E || !A.E.length) { if (viejo) viejo.remove(); return; }
   modulo("metricas.js").then((Mt) => {
     const P = plataReal(A), val = P ? P.Vh / P.Kt : null;
-    const m = Mt.comportamiento(A.E.map((x) => x.e), val, hoyMia());
+    const m = Mt.comportamiento(A.E.map((x) => x.e), val, hoyMia(), allSeries());
     const html = Mt.htmlComportamiento(m, PREF.ocultar === true);
     const v2 = $("cmpCard"); if (v2) v2.outerHTML = html; else vs.insertAdjacentHTML("beforebegin", html);
   }).catch(() => {});
