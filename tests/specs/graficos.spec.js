@@ -93,6 +93,22 @@ test("las otras herramientas de dibujo siguen andando", async ({ page }) => {
   expect((await dibujos(page)).map((x) => x.k)).toEqual(["h", "r"]);
 });
 
+test("tocar un dibujo lo elige y se borra con el tachito o con Suprimir", async ({ page }) => {
+  await abrirGrafico(page);
+  const b = await caja(page), x = b.x + b.width * 0.4, y = b.y + b.height * 0.3;
+  for (const id of ["#gDH", "#gDH"]) { await page.click(id); await page.waitForTimeout(300); await page.mouse.click(x, id && (await dibujos(page)).length ? y + 60 : y); await page.waitForTimeout(1000); }
+  expect(await dibujos(page)).toHaveLength(2);
+  // tocar la primera: aparece el tachito
+  await page.mouse.click(x + 30, y); await expect(page.locator("#gSelBar")).toBeVisible();
+  await page.click('#gSelBar [data-sel="del"]'); await page.waitForTimeout(800);
+  expect(await dibujos(page)).toHaveLength(1);
+  // la otra, con la tecla Suprimir
+  await page.mouse.click(x + 30, y + 60); await expect(page.locator("#gSelBar")).toBeVisible();
+  await page.keyboard.press("Delete"); await page.waitForTimeout(800);
+  expect(await dibujos(page)).toHaveLength(0);
+  await expect(page.locator("#gSelBar")).toBeHidden();
+});
+
 test("medias móviles a medida y perfil de volumen", async ({ page }) => {
   await abrirGrafico(page, { "graf.ind": '["vp"]' });
   await page.click("#gIndBtn");

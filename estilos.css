@@ -1549,3 +1549,11 @@ body.sig-on .inst-fab { display: none; } /* mientras se ve el aviso, el botón d
 .imp-skip { margin: 6px 0 0; padding-left: 18px; }
 .imp-skip li { margin: 3px 0; }
 @media (max-width: 560px) { .mb-fila { grid-template-columns: minmax(0, 1fr) auto; } .mb-q { grid-column: 1 / -1; order: 3; flex-direction: row; gap: 10px; flex-wrap: wrap; } }
+
+/* tachito al elegir un dibujo del gráfico */
+.gsel-bar { position: absolute; z-index: 6; display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.gsel-bar button { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--ink); font: 700 15px var(--f); cursor: pointer; touch-action: manipulation; }
+.gsel-bar button[data-sel="del"] { color: var(--neg); }
+.gsel-bar button svg { width: 20px; height: 20px; }
+.gsel-bar button:hover { background: var(--surface-2); }
+.gsel-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

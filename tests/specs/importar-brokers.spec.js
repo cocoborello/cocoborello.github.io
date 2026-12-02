@@ -289,13 +289,17 @@ test.describe("Importar: fallas encontradas y corregidas", () => {
 });
 
 test.describe("Importar: acciones argentinas y bonos", () => {
-  // la base ampliada (rama "datos") simulada: METR.BA cotiza en pesos
+  // data912 simulado: METR (BYMA, en pesos), el CEDEAR de JMIA (en pesos) y el precio de JMIA en EE. UU.
   const rutas = async (page) => {
-    await page.route(/raw\.githubusercontent\.com\/.*\/datos\/universo\.json/, (r) => r.fulfill({ json: { t: ["METR.BA"] } }));
-    const t = [], c = []; for (let d = new Date("2026-09-01"); d <= new Date("2026-12-01"); d.setDate(d.getDate() + 1)) { if (d.getDay() % 6) { t.push(d.toISOString().slice(0, 10)); c.push(2000); } }
-    await page.route(/raw\.githubusercontent\.com\/.*\/datos\/velas\/METR\.BA\.json/, (r) => r.fulfill({ json: { t, c } }));
+    await page.route(/raw\.githubusercontent\.com\/.*\/datos\/universo\.json/, (r) => r.fulfill({ json: { t: [] } }));
+    const serie = (px) => { const L = []; for (let d = new Date("2026-09-01"); d <= new Date("2026-12-01"); d.setDate(d.getDate() + 1)) if (d.getDay() % 6) L.push({ date: d.toISOString().slice(0, 10), o: px, h: px, l: px, c: px, v: 1 }); return L; };
+    // (en Playwright gana la última regla: la genérica va primero)
+    await page.route(/data912\.com\/historical\//, (r) => r.fulfill({ json: { Error: "no tengo ese ticker" }, headers: { "access-control-allow-origin": "*" } }));
+    await page.route(/data912\.com\/historical\/stocks\/METR$/, (r) => r.fulfill({ json: serie(2000), headers: { "access-control-allow-origin": "*" } }));
+    await page.route(/data912\.com\/historical\/cedears\/JMIA$/, (r) => r.fulfill({ json: serie(9000), headers: { "access-control-allow-origin": "*" } }));
+    await page.route(/data912\.com\/live\/usa_stocks/, (r) => r.fulfill({ json: [{ symbol: "JMIA", c: (9000 / 1752.6) * 2 }], headers: { "access-control-allow-origin": "*" } }));
   };
-  test("METR va como acción porteña en US$, AL30/GD30D/ON van a Tus bonos, TX26 se explica y JMIA se pide", async ({ page }) => {
+  test("METR y JMIA se buscan al instante; AL30/GD30D/ON van a Tus bonos; TX26 se explica", async ({ page }) => {
     const consola = [];
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR_|gstatic\.com|binance|WebSocket connection/.test(m.text())) consola.push(m.text()); });
     const errores = await abrir(page, { rutas }); await sesion(page);
@@ -305,10 +309,14 @@ test.describe("Importar: acciones argentinas y bonos", () => {
     expect(metr.length).toBe(1);
     expect(metr[0].q).toBe(300);
     cerca(metr[0].px, 2000 / 1617.3, 0.03); // 2.000 pesos al CCL del 15/10
+    const jmia = L.filter((e) => e.t === "JMIA");
+    expect(jmia.length).toBe(1);
+    expect(jmia[0].q).toBe(5); // 10 CEDEAR con ratio 2 = 5 acciones
+    cerca(jmia[0].px, (9000 / 1670) * 2, 0.03);
     const sum = await resumenImp(page);
     expect(sum).toMatch(/Tus bonos y ON/);
     expect(sum).toMatch(/TX26/);
-    expect(sum).toMatch(/JMIA/);
+    expect(sum).not.toMatch(/no encontré su precio/);
     const bonos = await page.evaluate(() => JSON.parse(localStorage.getItem("cc.bonos.prueba") || "[]"));
     const B2 = Object.fromEntries(bonos.map((b) => [b.t, b]));
     expect(Object.keys(B2).sort()).toEqual(["AL30D", "GD30D", "MGCTD"]);

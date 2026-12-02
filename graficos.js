@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612021604";
-import { renderFundamental } from "./fundamental.js?v=202612021604";
-import { montarCapa } from "./capa.js?v=202612021604";
+import * as I from "./indicadores.js?v=202612021619";
+import { renderFundamental } from "./fundamental.js?v=202612021619";
+import { montarCapa } from "./capa.js?v=202612021619";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -297,6 +297,36 @@ function tema() {
 // ---------- armado del gráfico ----------
 let chart = null, ro = null, capa = null;
 let ZONAS = null; // Smart Money Concepts: cajas, quiebres y etiquetas para la capa
+// ---------- elegir y borrar un dibujo (línea horizontal, rayo o vertical) ----------
+// Tocás el dibujo: se marca más grueso y aparece un tachito al lado. Suprimir (o Retroceso) también lo borra; Escape lo suelta.
+const tactil = () => window.matchMedia && matchMedia("(pointer: coarse)").matches;
+const NOMBRE_DIB = { h: "la línea horizontal", r: "el rayo", v: "la línea vertical" };
+function borrarSel() {
+  if (st.selDib == null) return;
+  const a = getDib(), dw = a[st.selDib]; if (!dw) { st.selDib = null; return; }
+  a.splice(st.selDib, 1); setDib(a); st.selDib = null; st.selPt = null;
+  $("gDrawMsg").textContent = "Dibujo borrado. Si fue sin querer, tocá Deshacer."; dibujar();
+}
+function barraSel(pt) {
+  const box = $("gchartBox"); if (!box) return;
+  let b = $("gSelBar");
+  if (st.selDib == null || !pt) { if (b) b.hidden = true; return; }
+  const dw = getDib()[st.selDib]; if (!dw) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement("div"); b.id = "gSelBar"; b.className = "gsel-bar"; box.append(b); }
+  b.innerHTML = `<button type="button" data-sel="del" aria-label="Borrar ${NOMBRE_DIB[dw.k] || "el dibujo"}" title="Borrar (tecla Suprimir)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" data-sel="x" aria-label="Soltar el dibujo" title="Listo (Escape)">✓</button>`;
+  b.hidden = false;
+  const w = box.clientWidth, h = box.clientHeight;
+  b.style.left = Math.max(6, Math.min(w - 96, pt.x + 12)) + "px"; b.style.top = Math.max(6, Math.min(h - 50, pt.y - 52)) + "px";
+  b.querySelector('[data-sel="del"]').onclick = (e) => { e.stopPropagation(); borrarSel(); };
+  b.querySelector('[data-sel="x"]').onclick = (e) => { e.stopPropagation(); st.selDib = null; st.selPt = null; dibujar(); };
+}
+document.addEventListener("keydown", (e) => {
+  if (st.selDib == null || /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName)) return;
+  const p = $("p-graf"); if (p && p.hidden) return;
+  if (e.key === "Delete" || e.key === "Backspace" || e.key === "Supr") { e.preventDefault(); borrarSel(); }
+  else if (e.key === "Escape") { st.selDib = null; st.selPt = null; dibujar(); }
+});
+
 async function dibujar() {
   cortarVivo();
   if (capa) { capa.quitar(); capa = null; }
@@ -533,11 +563,12 @@ async function dibujar() {
   // dibujos del usuario
   const idxDe = (tt) => { const k = time.findIndex((x) => x >= tt); return k < 0 ? n - 1 : k; };
   const dibs = getDib();
-  dibs.forEach((dw) => {
+  if (st.selDib != null && !(dibs[st.selDib] && /^[hrv]$/.test(dibs[st.selDib].k))) st.selDib = null;
+  dibs.forEach((dw, j) => {
     if (dw.k === "f") return; // Fibonacci lo dibuja la capa (capa.js)
-    const cd = dw.c || "#4c8dff";
-    if (dw.k === "h") velasS.createPriceLine({ price: dw.p, color: cd, lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "" });
-    if (dw.k === "r") { const all = time.concat(futuro(time[n - 1], 8, st.tf)); const sr2 = chart.addSeries(LW.LineSeries, { color: cd, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false }, 0); sr2.setData([{ time: all[idxDe(dw.t)], value: dw.p }, { time: all[all.length - 1], value: dw.p }]); return; }
+    const cd = dw.c || "#4c8dff", ww = st.selDib === j ? 4 : 2; // el elegido se ve más grueso
+    if (dw.k === "h") velasS.createPriceLine({ price: dw.p, color: cd, lineWidth: ww, lineStyle: 0, axisLabelVisible: true, title: "" });
+    if (dw.k === "r") { const all = time.concat(futuro(time[n - 1], 8, st.tf)); const sr2 = chart.addSeries(LW.LineSeries, { color: cd, lineWidth: ww, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false }, 0); sr2.setData([{ time: all[idxDe(dw.t)], value: dw.p }, { time: all[all.length - 1], value: dw.p }]); return; }
     if (dw.k === "v") { const sv = chart.addSeries(LW.HistogramSeries, { color: cd + "aa", priceScaleId: "vline", priceLineVisible: false, lastValueVisible: false, base: 0 }, 0); sv.priceScale().applyOptions({ scaleMargins: { top: 0, bottom: 0 }, visible: false }); sv.setData([{ time: time[idxDe(dw.t)], value: 1 }]); return; }
     if (dw.k === "t" && false) {
       let ia = idxDe(dw.a.t), ib = idxDe(dw.b.t), pa = dw.a.p, pb = dw.b.p;
@@ -550,22 +581,34 @@ async function dibujar() {
   });
   $("gDX").hidden = !dibs.length; $("gDU").hidden = !dibs.length;
   dibUI();
+  // el dibujo (línea horizontal, rayo o vertical) más cercano a un toque, para elegirlo o borrarlo
+  const cercano = (p, tt, soloHRV) => {
+    const a = getDib(), y0 = p.point.y, i0 = time.indexOf(tt); let mejor = -1, md = tactil() ? 22 : 12;
+    a.forEach((dw, j) => {
+      if (soloHRV && !/^[hrv]$/.test(dw.k)) return;
+      let yy = null;
+      if (dw.k === "h" || (dw.k === "r" && tt >= dw.t)) yy = velasS.priceToCoordinate(dw.p);
+      if (dw.k === "v") { const dx = Math.abs(idxDe(dw.t) - i0) * (chart.timeScale().options().barSpacing || 6); if (dx < md) { md = dx; mejor = j; } return; }
+      if (dw.k === "t" || dw.k === "f") { let ia = idxDe(dw.a.t), ib = idxDe(dw.b.t), pa = dw.a.p, pb = dw.b.p; if (ib < ia) { [ia, ib] = [ib, ia]; [pa, pb] = [pb, pa]; }
+        if (dw.k === "t" && ib > ia) yy = velasS.priceToCoordinate(pa + ((pb - pa) / (ib - ia)) * (i0 - ia));
+        if (dw.k === "f") [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].concat(dw.e ? [1.272, 1.618] : []).forEach((r) => { const y = velasS.priceToCoordinate(r <= 1 ? dw.b.p - (dw.b.p - dw.a.p) * r : dw.b.p + (dw.b.p - dw.a.p) * (r - 1)); if (y != null && Math.abs(y - y0) < md) { md = Math.abs(y - y0); mejor = j; } }); }
+      if (yy != null && Math.abs(yy - y0) < md) { md = Math.abs(yy - y0); mejor = j; }
+    });
+    return mejor;
+  };
+  barraSel(st.selDib != null ? st.selPt : null);
   chart.subscribeClick((p) => {
+    if (!st.dib && p && p.point && p.time != null) { // sin herramienta: tocar un dibujo lo elige (tachito o tecla Suprimir para borrarlo)
+      const j = cercano(p, fmtTime(p.time), true);
+      if (j >= 0 || st.selDib != null) { st.selDib = j >= 0 ? j : null; st.selPt = j >= 0 ? { x: p.point.x, y: p.point.y } : null; dibujar(); }
+      return;
+    }
     if (!st.dib || st.dib === "t" || st.dib === "f" || !p || !p.point || p.time == null) return;
     let price = velasS.coordinateToPrice(p.point.y); if (price == null) return;
     const tt = fmtTime(p.time);
     if (st.iman) { const i = time.indexOf(tt); if (i >= 0) { const cands = st.tipoG === "linea" || st.tipoG === "area" ? [d.c[i]] : [d.o[i], d.h[i], d.l[i], d.c[i]]; price = cands.reduce((b2, x) => (Math.abs(x - price) < Math.abs(b2 - price) ? x : b2), cands[0]); } }
     if (st.dib === "e") { // borrador: el dibujo más cercano al toque
-      const a = getDib(), y0 = p.point.y, i0 = time.indexOf(tt); let mejor = -1, md = 16;
-      a.forEach((dw, j) => {
-        let yy = null;
-        if (dw.k === "h" || (dw.k === "r" && tt >= dw.t)) yy = velasS.priceToCoordinate(dw.p);
-        if (dw.k === "v") { const dx = Math.abs(idxDe(dw.t) - i0) * (chart.timeScale().options().barSpacing || 6); if (dx < md) { md = dx; mejor = j; } return; }
-        if (dw.k === "t" || dw.k === "f") { let ia = idxDe(dw.a.t), ib = idxDe(dw.b.t), pa = dw.a.p, pb = dw.b.p; if (ib < ia) { [ia, ib] = [ib, ia]; [pa, pb] = [pb, pa]; }
-          if (dw.k === "t" && ib > ia) yy = velasS.priceToCoordinate(pa + ((pb - pa) / (ib - ia)) * (i0 - ia));
-          if (dw.k === "f") [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].concat(dw.e ? [1.272, 1.618] : []).forEach((r) => { const y = velasS.priceToCoordinate(r <= 1 ? dw.b.p - (dw.b.p - dw.a.p) * r : dw.b.p + (dw.b.p - dw.a.p) * (r - 1)); if (y != null && Math.abs(y - y0) < md) { md = Math.abs(y - y0); mejor = j; } }); }
-        if (yy != null && Math.abs(yy - y0) < md) { md = Math.abs(yy - y0); mejor = j; }
-      });
+      const a = getDib(), mejor = cercano(p, tt, false);
       if (mejor < 0) { $("gDrawMsg").textContent = "No hay ningún dibujo ahí. Tocá justo sobre la línea que querés borrar."; return; }
       a.splice(mejor, 1); setDib(a); $("gDrawMsg").textContent = "Dibujo borrado. Tocá otro o apagá el borrador."; dibujar(); return;
     }

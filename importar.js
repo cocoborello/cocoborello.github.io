@@ -286,7 +286,7 @@ async function run() {
     ROWS.slice(DET.hi + 1).forEach((r) => { const tk = pickTicker(r[mp.ticker], S); if (tk && !S[tk.t]) { pedir.add(tk.t);
       // también la acción de la bolsa porteña (METR → METR.BA; METRD → METR.BA)
       if (!/\./.test(tk.t)) { const b = tk.raw || tk.t; pedir.add(b + ".BA"); if (/[DC]$/.test(b) && b.length > 3) pedir.add(b.slice(0, -1) + ".BA"); } } });
-    if (pedir.size) { $("impMsg").textContent = "Buscando los precios de " + [...pedir].filter((t) => !t.endsWith(".BA")).slice(0, 8).join(", ") + "…"; S = await M().cargarSeries([...pedir]); $("impMsg").textContent = ""; }
+    if (pedir.size) { $("impMsg").textContent = "Buscando en la bolsa los precios de " + [...pedir].filter((t) => !t.endsWith(".BA")).slice(0, 8).join(", ") + "…"; S = await M().cargarSeries([...pedir]); $("impMsg").textContent = ""; }
     if ([...pedir].some((t) => !S[t] && !t.endsWith(".BA"))) await cargarBonos();
   }
   const at = (t, d) => atSeries(S[t], d);
@@ -381,7 +381,7 @@ async function run() {
   }
   const bonosTxt = BONOSIMP.length ? ` <br>También encontré <b>${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono u obligación negociable" : "bonos y obligaciones negociables"}</b> (${BONOSIMP.map((b) => `${esc(b.t)}: ${b.vn.toLocaleString("es-AR")} nominales`).join(", ")}). Al guardar se suman a <b>Tus bonos y ON</b>, en la solapa Argentina → Mi renta, donde ves cuánto valen hoy y cuándo cobrás.` : "";
   if (!ops.length && !divRows.length) {
-    if (BONOSIMP.length) { RESULT = []; DIVRES = []; MERGED = fifo(combinar(M().list(), [])); PEND = [...skip.pend]; show([], "No encontré compras ni ventas de acciones o CEDEARs." + bonosTxt + (PEND.length ? `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b> todavía no ${PEND.length === 1 ? "tiene" : "tienen"} precios en la app. Al guardar los pedimos: GitHub los suma esta noche (después de las 19 h). Mañana volvé a importar este mismo archivo con <b>"Agregar"</b> y se suman solos, sin duplicar nada.</div>` : "") + skipText(skip, start)); return; }
+    if (BONOSIMP.length) { RESULT = []; DIVRES = []; MERGED = fifo(combinar(M().list(), [])); PEND = [...skip.pend]; show([], "No encontré compras ni ventas de acciones o CEDEARs." + bonosTxt + (PEND.length ? `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa. Revisá que el código esté bien escrito.</div>` : "") + skipText(skip, start)); return; }
     show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return;
   }
 
@@ -484,7 +484,7 @@ async function run() {
   const dist = combinar.distintas || [];
   if (dist.length && M().list().length) txt += `<div class="imp-pend"><b>Ojo:</b> en ${dist.length === 1 ? "una operación" : dist.length + " operaciones"} (${esc(dist.slice(0, 4).join(", "))}${dist.length > 4 ? "…" : ""}) tu cartera ya tiene una compra o venta del mismo activo y día con otra cantidad, y "Agregar" toma la del archivo. <b>Si son de dos brokers distintos</b>, importá cada uno en su propia cartera (arriba de Mi cartera, en el selector de carteras) y vas a ver el total en "Todas".</div>`;
   if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior, importá primero ese y después este con "Agregar".`;
-  if (PEND.length) txt += `<div class="imp-pend"><b>${PEND.join(", ")}</b> todavía no ${PEND.length === 1 ? "tiene" : "tienen"} precios en la app. Ya lo pedimos: GitHub los suma esta noche (después de las 19 h). Mañana volvé a importar este mismo archivo con <b>"Agregar"</b> y se suma solo, sin duplicar lo demás.</div>`;
+  if (PEND.length) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa (ni en EE. UU. ni en BYMA). Revisá que el código esté bien escrito; si es un activo nuevo, lo anotamos para sumarlo y podés volver a importar el archivo más adelante con <b>"Agregar"</b> (no se duplica nada).</div>`;
   txt += bonosTxt;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
   show(RESULT, txt + skipText(skip, start));
