@@ -1,7 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612020112";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612020112";
+import { mapaCalor } from "./mapacalor.js?v=202612020122";
+import { puntaje } from "./fundamental.js?v=202612020122";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612020122";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -128,11 +129,130 @@ function panel() {
   return `<section class="card" id="ag-panel"><div class="card-h"><h2>Acciones del panel líder</h2><span class="sub">${sube} suben · ${baja} bajan · en pesos</span></div>
     <div class="seg-p" role="group" aria-label="Vista"><button type="button" data-pv="mapa" aria-pressed="${modo === "mapa"}">Mapa de calor</button><button type="button" data-pv="tabla" aria-pressed="${modo === "tabla"}">Tabla</button></div>
     ${modo === "mapa" ? `<div class="ag-hm-box" id="agHm"></div><p class="note">El tamaño de cada cuadro es el volumen operado hoy y el color, la variación del día. Acercá con + o pellizcando y arrastrá para moverte; ⤢ lo abre en pantalla completa.</p>`
-      : `<div class="tbl-wrap"><table class="mtab ag-tab"><thead><tr><th>Acción</th><th class="n">Precio</th>${[["ch", "Hoy"], ["m", "Mes"], ["a", "Año"], ["vol", "Volumen"]].map(([k, l]) => `<th class="n"><button type="button" class="ag-ord" data-ord="${k}">${l}</button></th>`).join("")}</tr></thead><tbody>
-        ${P.sort((a, b) => ((b[ORD] ?? -1e18) - (a[ORD] ?? -1e18))).map((x) => `<tr><td><button type="button" class="tkl" data-acc="${esc(x.t)}">${esc(x.t)}</button><small class="sub"> ${esc(x.n)}</small></td><td class="n">${pesos(x.p)}</td><td class="n ${cls(x.ch)}">${pc(x.ch, 1)}</td><td class="n ${cls(x.m)}">${pc(x.m, 1)}</td><td class="n ${cls(x.a)}">${pc(x.a, 0)}</td><td class="n">${corto(x.vol)}</td></tr>`).join("")}</tbody></table></div>`}
+      : `<div class="tbl-wrap"><table class="mtab ag-tab"><thead><tr><th>Acción</th><th class="n">Precio</th>${[["ch", "Hoy"], ["m", "Mes"], ["a", "Año"], ["au", "Año en US$"], ["dm", "Desde el máximo"], ["vol", "Volumen"], ["nt", "Nota"]].map(([k, l]) => `<th class="n"><button type="button" class="ag-ord${ORD === k ? " on" : ""}" data-ord="${k}">${l}</button></th>`).join("")}</tr></thead><tbody>
+        ${P.sort((a, b) => ((b[ORD] ?? -1e18) - (a[ORD] ?? -1e18))).map((x) => `<tr><td><button type="button" class="tkl" data-acc="${esc(x.t)}">${esc(x.t)}</button><small class="sub"> ${esc(x.n)}</small></td><td class="n">${pesos(x.p)}</td><td class="n ${cls(x.ch)}">${pc(x.ch, 1)}</td><td class="n ${cls(x.m)}">${pc(x.m, 1)}</td><td class="n ${cls(x.a)}">${pc(x.a, 0)}</td><td class="n ${cls(x.au)}"><b>${pc(x.au, 0)}</b></td><td class="n ${x.dm != null && x.dm > -0.05 ? "pos" : ""}">${x.dm == null ? "—" : x.dm > -0.005 ? "en máximo" : pc(x.dm, 0)}</td><td class="n">${corto(x.vol)}</td><td class="n">${x.nota ? `<button type="button" class="ag-nota n-${x.nota.c}" data-fnd="${esc(x.nota.t)}" title="${esc(x.nota.decision)} · ${x.nota.total}/100">${x.nota.nota}</button>` : "—"}</td></tr>`).join("")}</tbody></table></div>
+      <p class="note"><b>Año en US$</b>: cuánto rindió en dólares (precio dividido el CCL). <b>Desde el máximo</b>: distancia al precio más alto del último año. <b>Nota</b>: puntaje fundamental de la A a la E (tocala para ver la ficha).</p>`}
     <p class="note">Tocá una acción para ver su gráfico. Las que cotizan en Wall Street (ADR) también se pueden abrir en dólares en Gráficos.</p></section>`;
 }
 let ORD = "ch";
+
+// ---------- acciones: el mercado completo (en dólares, por sector, ADR, notas fundamentales) ----------
+const ADR_RATIO = { GGAL: 10, BMA: 10, BBAR: 3, SUPV: 5, YPFD: 1, PAMP: 25, TGSU2: 5, CEPU: 10, EDN: 20, LOMA: 5, CRES: 10, IRSA: 10, TECO2: 5 };
+const RAMA = `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`;
+let HACC = null, cargandoH = null, notasPedidas = false;
+const cclHoy = () => { const d = dolar("contadoconliqui"); return d && d.v; };
+// desdoblamientos que Yahoo no ajustó (MIRG 10 a 1): si el precio salta por un múltiplo casi entero, se corrige lo anterior
+function ajustarSplits(h) {
+  const s = h.map((x) => [x[0], x[1]]);
+  for (let i = s.length - 1; i > 0; i--) { const a = s[i - 1][1], b = s[i][1]; if (!a || !b) continue;
+    for (const r0 of [a / b, b / a]) { const r = Math.round(r0); if (r >= 2 && Math.abs(r0 / r - 1) < 0.12) { const k = a > b ? 1 / r : r; for (let j = 0; j < i; j++) s[j][1] *= k; break; } } }
+  return s;
+}
+const enFecha = (S, f) => { let v = null; for (let i = S.length - 1; i >= 0; i--) if (S[i][0] <= f) { v = S[i][1]; break; } return v; };
+function histAcc() {
+  if (HACC) return Promise.resolve(HACC);
+  return cargandoH || (cargandoH = (async () => {
+    const [dol, mer] = await Promise.all([serie("dolares"), serie("MERV")]);
+    const H = {}; await Promise.all((A.panel || []).map(async (x) => { const h = await serie(x.t); if (Array.isArray(h) && h.length > 30) H[x.t] = ajustarSplits(h); }));
+    HACC = { H, ccl: (dol && dol.contadoconliqui) || [], mer: mer || [] }; return HACC;
+  })());
+}
+// estadísticas de cada acción con su historia: rendimiento en dólares, distancia al máximo, volatilidad
+function statsAcc() {
+  if (!HACC) return;
+  const C = HACC.ccl, cH = cclHoy() || (C.length ? C[C.length - 1][1] : null);
+  (A.panel || []).forEach((x) => {
+    const h = HACC.H[x.t]; if (!h || !x.p) return;
+    const atras = (n) => (h.length > n ? h[h.length - 1 - n] : null);
+    const usd = (n) => { const q = atras(n); if (!q || !cH) return null; const c0 = enFecha(C, q[0]); return c0 ? (x.p / cH) / (q[1] / c0) - 1 : null; };
+    x.au = usd(252) ?? usd(h.length - 1); x.mu = usd(21);
+    const q = atras(252); if (q && q[1] > 0) x.a = x.p / q[1] - 1; // año en pesos, con la historia ajustada
+    const u = h.slice(-252).map((z) => z[1]), mx = Math.max(x.p, ...u); x.dm = x.p / mx - 1;
+    const r = []; for (let i = 1; i < u.length; i++) if (u[i - 1] > 0 && u[i] > 0) r.push(Math.log(u[i] / u[i - 1]));
+    const mu = r.reduce((a, b) => a + b, 0) / (r.length || 1); x.vola = r.length > 20 ? Math.sqrt(r.reduce((a, b) => a + (b - mu) ** 2, 0) / (r.length - 1) * 252) : null;
+  });
+}
+// notas fundamentales: la ficha de la acción local (ALUA.BA) o, si no está, la de su ADR
+async function notasAcc() {
+  if (notasPedidas) return; notasPedidas = true;
+  await Promise.all((A.panel || []).map(async (x) => {
+    let p = await puntaje(x.t + ".BA", RAMA).catch(() => null), t = x.t + ".BA";
+    if ((!p || p.total == null) && x.adr) { t = x.adr; p = (await puntaje(x.adr).catch(() => null)) || (await puntaje(x.adr, RAMA).catch(() => null)); }
+    if (p && p.total != null) { x.nota = { t, nota: p.nota, total: p.total, decision: p.decision, c: p.dc }; x.nt = p.total; }
+  }));
+}
+async function accCompletar() {
+  await histAcc(); statsAcc();
+  const caja = $("agAccX"); if (caja) { caja.innerHTML = accExtra(); accGrafico(); caja.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => detalle(b.dataset.acc, false))); }
+  refrescarPanel();
+  if (!notasPedidas) { await notasAcc(); refrescarPanel(); }
+}
+// vuelve a dibujar solo la tabla del panel (con los datos en dólares y las notas), sin tocar el resto de la solapa
+function refrescarPanel() {
+  const el = $("ag-panel"); if (!el || (LS.get("ag.panel") || "mapa") !== "tabla") return;
+  const tmp = document.createElement("div"); tmp.innerHTML = panel(); const nuevo = tmp.firstElementChild; if (!nuevo) return;
+  el.replaceWith(nuevo);
+  nuevo.querySelectorAll("[data-pv]").forEach((b) => (b.onclick = () => { LS.set("ag.panel", b.dataset.pv); render(); }));
+  nuevo.querySelectorAll("[data-ord]").forEach((b) => (b.onclick = () => { ORD = b.dataset.ord; render(); }));
+  nuevo.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => detalle(b.dataset.acc, false)));
+  nuevo.querySelectorAll("[data-fnd]").forEach((b) => (b.onclick = () => window.__irA && window.__irA(b.dataset.fnd, "fund")));
+}
+function accExtra() {
+  const P = A.panel || []; if (!P.length) return "";
+  const m = A.merval || {}, C = HACC ? HACC.ccl : [], cH = cclHoy(), c1 = C.length ? C[C.length - 1][1] : null;
+  const cclCh = cH && c1 ? cH / c1 - 1 : null, mUsd = m.ch != null && cclCh != null ? (1 + m.ch) / (1 + cclCh) - 1 : null;
+  let mAnioUsd = null;
+  if (HACC && HACC.mer.length > 30 && m.v && cH) { const M = HACC.mer, q = M[Math.max(0, M.length - 253)], c0 = enFecha(C, q[0]); if (c0) mAnioUsd = (m.v / cH) / (q[1] / c0) - 1; }
+  const sube = P.filter((x) => x.ch > 0).length, baja = P.filter((x) => x.ch < 0).length, ig = P.length - sube - baja;
+  const conCh = P.filter((x) => x.ch != null).sort((a, b) => b.ch - a.ch), mejor = conCh[0], peor = conCh[conCh.length - 1];
+  const masOp = P.filter((x) => x.vol && x.p).sort((a, b) => b.vol * b.p - a.vol * a.p)[0];
+  const kpi = (n, v, s, c = "") => `<div class="dc-k"><span>${n}</span><b class="${c}">${v}</b><small>${s}</small></div>`;
+  const nombreIdx = A.mervalFuente === "panel" ? "Panel líder" : "Merval";
+  let h = `<section class="card" id="ag-accres"><div class="card-h"><div><h2>El mercado de acciones hoy</h2><span class="sub">las ${P.length} acciones del panel líder de BYMA</span></div></div>
+    <div class="dc-kpi">
+      ${kpi(nombreIdx + " hoy", pc(m.ch, 2), mUsd != null ? `en dólares (CCL): <b class="${cls(mUsd)}">${pc(mUsd, 2)}</b>` : "en pesos", cls(m.ch))}
+      ${kpi(nombreIdx + " en el año", pc(m.a, 0), mAnioUsd != null ? `en dólares (CCL): <b class="${cls(mAnioUsd)}">${pc(mAnioUsd, 0)}</b>` : "en pesos", cls(m.a))}
+      ${kpi("Suben / bajan", `<span class="pos">${sube}</span> / <span class="neg">${baja}</span>`, sube > baja * 1.5 ? "día de compras" : baja > sube * 1.5 ? "día de ventas" : `mercado dividido${ig ? ` · ${ig} sin cambios` : ""}`)}
+      ${mejor ? kpi("La que más sube", esc(mejor.t), `<b class="${cls(mejor.ch)}">${pc(mejor.ch, 1)}</b> · ${esc(mejor.n)}`) : ""}
+      ${peor && peor !== mejor ? kpi("La que más baja", esc(peor.t), `<b class="${cls(peor.ch)}">${pc(peor.ch, 1)}</b> · ${esc(peor.n)}`) : ""}
+      ${masOp ? kpi("La más operada", esc(masOp.t), `${esc(masOp.n)} · <b class="${cls(masOp.ch)}">${pc(masOp.ch, 1)}</b>`) : ""}
+    </div>
+    <h3 class="ag-h3">${nombreIdx}: en pesos y en dólares</h3><p class="sub">Base 100 hace dos años. En dólares es lo que ganó (o perdió) alguien que mide su plata en CCL.</p><div id="agAccG"></div></section>`;
+  // sectores
+  const S = {}; P.forEach((x) => { const k = x.sec || "Otros"; (S[k] = S[k] || []).push(x); });
+  const prom = (L, k) => { const v = L.map((x) => x[k]).filter((z) => z != null && isFinite(z)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const SL = Object.entries(S).map(([k, L]) => ({ k, L, ch: prom(L, "ch"), au: prom(L, "au") })).filter((x) => x.ch != null).sort((a, b) => b.ch - a.ch);
+  const mx = Math.max(...SL.map((x) => Math.abs(x.ch)), 0.001);
+  h += `<section class="card" id="ag-accsec"><div class="card-h"><div><h2>Por sector</h2><span class="sub">promedio de sus acciones</span></div></div>
+    <ul class="ag-secl">${SL.map((x) => `<li><div class="ag-sec-h"><b>${esc(x.k)}</b><span class="pm-st"><i class="${x.ch >= 0 ? "up" : "dn"}" style="width:${((Math.abs(x.ch) / mx) * 50).toFixed(1)}%"></i></span><b class="n ${cls(x.ch)}">${pc(x.ch, 1)}</b></div>
+      <div class="ag-sec-s">${x.au != null ? `<span class="sub">Año en US$ <b class="${cls(x.au)}">${pc(x.au, 0)}</b> ·</span>` : ""} ${x.L.map((y) => `<button type="button" class="tkl" data-acc="${esc(y.t)}">${esc(y.t)}</button>`).join(" ")}</div></li>`).join("")}</ul></section>`;
+  // ADR: Buenos Aires vs. Wall Street
+  const V = window.__vivo || {}, VP = V.p || {}, VA = V.a || {};
+  const ADR = P.filter((x) => x.adr && ADR_RATIO[x.t] && VP[x.adr] > 0 && x.p > 0).map((x) => { const u = VP[x.adr], imp = (x.p * ADR_RATIO[x.t]) / u; return { x, u, chU: VA[x.adr] > 0 ? u / VA[x.adr] - 1 : null, imp, dif: cH ? imp / cH - 1 : null }; });
+  if (ADR.length) {
+    const promImp = ADR.reduce((a, b) => a + b.imp, 0) / ADR.length;
+    h += `<section class="card" id="ag-adr"><div class="card-h"><div><h2>Buenos Aires vs. Wall Street</h2><span class="sub">las que también cotizan en Nueva York (ADR)</span></div></div>
+      <div class="tbl-wrap" tabindex="0" role="region" aria-label="Comparación con los ADR"><table class="mtab ag-adrt"><thead><tr><th>Acción</th><th class="n">Hoy NY</th><th class="n">Hoy BA</th><th class="n">Dólar implícito</th></tr></thead><tbody>
+      ${ADR.sort((a, b) => (a.dif ?? 0) - (b.dif ?? 0)).map((r) => `<tr><td><button type="button" class="tkl" data-acc="${esc(r.x.t)}">${esc(r.x.t)}</button><small class="sub" style="display:block">${esc(r.x.adr)} US$ ${nf(r.u, 2)}</small></td><td class="n ${cls(r.chU)}">${pc(r.chU, 1)}</td><td class="n ${cls(r.x.ch)}">${pc(r.x.ch, 1)}</td><td class="n"><b>${pesos(r.imp, 0)}</b><small class="${r.dif == null ? "sub" : r.dif < -0.01 ? "pos" : r.dif > 0.01 ? "neg" : "sub"}" style="display:block">${r.dif == null ? "" : r.dif < -0.01 ? `${pc(r.dif, 1)} · barata en BA` : r.dif > 0.01 ? `${pc(r.dif, 1)} · cara en BA` : "en línea con el CCL"}</small></td></tr>`).join("")}</tbody></table></div>
+      <p class="note"><b>Dólar implícito</b>: el tipo de cambio que surge de comparar el precio en pesos con el del ADR en dólares. Si es menor que el CCL (${cH ? pesos(cH, 0) : "—"}), la acción está más barata en Buenos Aires que en Nueva York. Promedio de todas: ${pesos(promImp, 0)}. Los precios de NY ${V.abierto ? "son en vivo" : "son del último cierre"}.</p></section>`;
+  }
+  // los mejores y peores en dólares en el último año, y las más volátiles
+  const conU = P.filter((x) => x.au != null).sort((a, b) => b.au - a.au);
+  if (conU.length >= 6) {
+    const fila = (x) => `<li><button type="button" class="pm-mb" data-acc="${esc(x.t)}"><b>${esc(x.t)}</b><span class="sub">${esc(x.n)}</span><b class="${cls(x.au)}">${pc(x.au, 0)}</b></button></li>`;
+    const vol = P.filter((x) => x.vola != null).sort((a, b) => a.vola - b.vola);
+    h += `<section class="card" id="ag-accrk"><div class="card-h"><div><h2>En dólares, el último año</h2><span class="sub">rendimiento medido en CCL</span></div></div>
+      <div class="pm-m2"><div><span class="lbl pos">Las que más ganaron</span><ul>${conU.slice(0, 5).map(fila).join("")}</ul></div><div><span class="lbl neg">Las que más perdieron</span><ul>${conU.slice(-5).reverse().map(fila).join("")}</ul></div></div>
+      ${vol.length > 4 ? `<p class="sub" style="margin-top:10px">Más tranquilas (menos volátiles): ${vol.slice(0, 3).map((x) => `<b>${esc(x.t)}</b> ${pc(x.vola, 0)}`).join(" · ")}. Más movidas: ${vol.slice(-3).reverse().map((x) => `<b>${esc(x.t)}</b> ${pc(x.vola, 0)}`).join(" · ")} <span class="note">(volatilidad anual)</span>.</p>` : ""}</section>`;
+  }
+  return h;
+}
+function accGrafico() {
+  const g = $("agAccG"); if (!g || !HACC || HACC.mer.length < 30) return;
+  const M = HACC.mer, C = HACC.ccl, b = M[0][1], cb = enFecha(C, M[0][0]) || (C[0] && C[0][1]);
+  const usd = cb ? M.map(([f, v]) => { const c = enFecha(C, f); return c ? [f, ((v / c) / (b / cb)) * 100] : null; }).filter(Boolean) : [];
+  grafico(g, [{ n: "En pesos", c: "#7cc4f5", d: M.map(([f, v]) => [f, (v / b) * 100]) }, { n: "En dólares (CCL)", c: "#2ee59d", d: usd }], { fmt: (v) => nf(v, 0), titulo: "Índice en pesos y en dólares", rango: "2A" });
+}
 
 // ---------- renta fija en dólares (bonos.js): TIR, paridad, duration, curva y "armá tu renta" ----------
 const pc1 = (x) => (x == null || !isFinite(x) ? "—" : nf(x * 100, 1) + "%");
@@ -499,12 +619,14 @@ function mostrarSub(k) {
   document.querySelectorAll("[data-ags]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.ags === k)));
   document.querySelectorAll("[data-agp]").forEach((p) => { p.hidden = p.dataset.agp !== k; });
   if (k === "usd") curva();
+  if (k === "acc") accCompletar();
   const nav = document.querySelector(".ag-subnav"); if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: "start" });
 }
 async function render() {
   const box = $("agBox"); if (!box || $("p-arg").hidden) return;
   if (!A) { box.innerHTML = `<p class="sub">Cargando el mercado argentino…</p>`; await cargar(); if (A) await enVivo(); }
   relojVivo();
+  if (A && HACC) statsAcc();
   if (!A) { box.innerHTML = `<section class="card"><h2>Todavía no hay datos del mercado argentino</h2><p class="sub">Se actualizan solos durante la rueda de BYMA (de 11 a 17 h). Probá de nuevo en un rato.</p></section>`; return; }
   box.innerHTML = `<div class="ini-top"><h1>Argentina</h1><p class="sub">Dólar, riesgo país, Merval, acciones y bonos · ${VIVO ? `<span class="ag-vivo"><i aria-hidden="true"></i><span id="agVivo">${horaVivo()}</span></span>` : `actualizado ${esc(new Date(A.actualizado.replace("Z", ":00Z")).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }))} h`}</p></div>
     <nav class="subnav ag-subnav" role="tablist" aria-label="Secciones de Argentina">${AG_SUBS.map(([k, l]) => `<button type="button" role="tab" data-ags="${k}" aria-selected="${k === agSub()}">${l}</button>`).join("")}</nav>
@@ -516,13 +638,14 @@ async function render() {
       <section class="card" id="ag-merval"><div class="card-h"><h2>${A.mervalFuente === "panel" ? "Panel líder" : "Merval"}</h2><div class="seg-p" role="group" aria-label="Moneda del Merval"><button type="button" data-mm="ars" aria-pressed="${(LS.get("ag.mm") || "ars") === "ars"}">En pesos</button><button type="button" data-mm="usd" aria-pressed="${LS.get("ag.mm") === "usd"}">En dólares CCL</button></div></div><div id="agGMer"></div></section>
       ${tasas()}${noticias()}
     </div></div></div>
-    <div class="ag-p" data-agp="acc"${agSub() === "acc" ? "" : " hidden"}>${panel()}</div>
+    <div class="ag-p" data-agp="acc"${agSub() === "acc" ? "" : " hidden"}><div id="agAccX">${HACC ? accExtra() : `<section class="card"><p class="sub">Calculando el mercado de acciones…</p></section>`}</div>${panel()}</div>
     <div class="ag-p" data-agp="usd"${agSub() === "usd" ? "" : " hidden"}>${bonos()}${curvaHTML()}</div>
     <div class="ag-p" data-agp="on"${agSub() === "on" ? "" : " hidden"}>${onsHTML()}</div>
     <div class="ag-p" data-agp="pes"${agSub() === "pes" ? "" : " hidden"}>${letrasHTML()}</div>
     <div class="ag-p" data-agp="mia"${agSub() === "mia" ? "" : " hidden"}>${misBonosHTML()}${rentaHTML()}</div>
     <p class="note">Fuentes: <a href="https://dolarapi.com" target="_blank" rel="noopener noreferrer">DolarApi</a>, <a href="https://argentinadatos.com" target="_blank" rel="noopener noreferrer">ArgentinaDatos</a>, <a href="https://data912.com" target="_blank" rel="noopener noreferrer">data912</a> y Yahoo Finance. Dólares, acciones, bonos y riesgo país se actualizan solos cada minuto mientras mirás esta solapa (BYMA puede tener unos minutos de demora). No es una recomendación de inversión.</p>`;
   cablear(box);
+  if (agSub() === "acc") { if (HACC) accGrafico(); accCompletar(); }
   if ($("agHm")) { const col = colPanel; mapaCalor($("agHm"), (A.panel || []).map((x) => ({ k: x.t, t: x.t, v: Math.max(x.vol || 0, 1) ** 0.6, color: col(x.ch), linea1: pc(x.ch, 1), linea2: pesos(x.p), titulo: `${x.t} · ${x.n}: ${pc(x.ch, 1)} · volumen ${corto(x.vol)}` })),
     { alto: 440, etiqueta: "Mapa de calor del panel líder", alTocar: (t) => detalle(t, false), ley: [col(-0.05), col(0), col(0.05), "−5%", "+5%"] }); }
   // gráficos (las series se bajan aparte)
@@ -543,6 +666,7 @@ function cablear(box) {
   box.querySelectorAll("[data-mm]").forEach((b) => (b.onclick = () => { LS.set("ag.mm", b.dataset.mm); render(); }));
   box.querySelectorAll("[data-ord]").forEach((b) => (b.onclick = () => { ORD = b.dataset.ord; render(); }));
   box.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => detalle(b.dataset.acc, false)));
+  box.querySelectorAll("[data-fnd]").forEach((b) => (b.onclick = () => window.__irA && window.__irA(b.dataset.fnd, "fund")));
   box.querySelectorAll("[data-bono]").forEach((b) => (b.onclick = () => detalle(b.dataset.bono, true)));
   box.querySelectorAll("[data-capa]").forEach((b) => (b.onclick = () => { let on = capasOn(); on = on.includes(b.dataset.capa) ? on.filter((x) => x !== b.dataset.capa) : on.concat(b.dataset.capa); LS.set("ag.capas", JSON.stringify(on)); b.setAttribute("aria-pressed", String(on.includes(b.dataset.capa))); curva(); }));
   box.querySelectorAll("[data-ordb]").forEach((b) => (b.onclick = () => { ORDB = b.dataset.ordb; LS.set("ag.ordb", ORDB); render(); }));

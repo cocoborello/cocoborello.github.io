@@ -1399,3 +1399,18 @@ button.pm-i { cursor: pointer; } button.pm-i:hover { border-color: var(--accent-
 .as-dec.pos b { color: var(--pos); } .as-dec.neg b { color: var(--neg); } .as-dec.warn b { color: var(--warn); }
 .as-dec.pos, .as-dec.neg, .as-dec.warn { color: var(--ink); }
 .as-m b.pos { color: var(--pos); } .as-m b.neg { color: var(--neg); } .as-m b.warn { color: var(--warn); }
+/* Argentina · acciones */
+.ag-nota { min-width: 30px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: 800 14px var(--f-num); cursor: pointer; }
+.ag-nota.n-g { border-color: var(--pos); color: var(--pos); } .ag-nota.n-r { border-color: var(--neg); color: var(--neg); } .ag-nota.n-y { border-color: var(--warn); color: var(--warn); }
+.ag-sec td { vertical-align: middle; } .ag-sbar { width: 110px; min-width: 90px; } .ag-sbar .pm-st { display: block; }
+.ag-sec-t { font-size: 13px; } .ag-sec-t .tkl { margin: 1px 2px; }
+#ag-accres .dc-kpi { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.dc-k small b { font: 800 13px var(--f); }
+.dc-k b span { font-size: inherit; } .dc-k b span.pos { color: var(--pos); } .dc-k b span.neg { color: var(--neg); }
+.ag-secl { list-style: none; margin: 0; padding: 0; display: grid; }
+.ag-secl li { padding: 8px 0; border-bottom: 1px solid var(--line); } .ag-secl li:last-child { border-bottom: 0; }
+.ag-sec-h > b:first-child { overflow-wrap: anywhere; hyphens: auto; }
+.ag-sec-h { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 140px) 64px; gap: 10px; align-items: center; }
+.ag-sec-h b.n { text-align: right; font-variant-numeric: tabular-nums; }
+.ag-sec-s { margin-top: 4px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ag-adrt td { vertical-align: middle; }

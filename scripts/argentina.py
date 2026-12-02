@@ -187,6 +187,26 @@ def yahoo(tickers, dias=730):
     return out
 
 
+def ajustar_splits(s):
+    """Yahoo no siempre ajusta los desdoblamientos de las acciones argentinas (MIRG 10 a 1 en 2026):
+    si el precio salta de un día a otro por un múltiplo casi entero (2x, 3x, 5x, 10x…), se corrige la historia anterior."""
+    if not s or len(s) < 2:
+        return s
+    s = [list(x) for x in s]
+    for i in range(len(s) - 1, 0, -1):
+        a, b = s[i - 1][1], s[i][1]
+        if not a or not b:
+            continue
+        for r0 in (a / b, b / a):
+            r = round(r0)
+            if r >= 2 and abs(r0 / r - 1) < 0.12:
+                k = (1 / r) if a > b else r
+                for j in range(i):
+                    s[j][1] = round(s[j][1] * k, 4)
+                break
+    return s
+
+
 def merval_solo(dias=730):
     """el Merval pedido por separado (en la descarga en grupo Yahoo a veces lo devuelve cortado)"""
     try:
@@ -273,6 +293,7 @@ def main():
     # Yahoo: Merval y panel líder
     yt = ["^MERV"] + [p + ".BA" for p in PANEL]
     Y = yahoo(yt)
+    Y = {t: (ajustar_splits(v) if t.endswith(".BA") else v) for t, v in Y.items()}
     print(f"Yahoo: {len(Y)} series")
     for t, s in Y.items():
         escribir(os.path.join(ARG, t.replace("^", "").replace(".BA", "") + ".json"), s)
