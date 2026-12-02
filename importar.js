@@ -36,6 +36,8 @@ const CEDEAR = { AAPL: 20, MSFT: 30, GOOGL: 58, AMZN: 144, META: 24, NVDA: 24, M
 for (const k in ALIAS) { const [t, r] = ALIAS[k]; if (r && !CEDEAR[t]) CEDEAR[t] = r; } // ratios de referencia de las acciones argentinas con ADR
 // el CEDEAR cotiza al dólar CCL, que suele estar algo arriba del MEP: el ratio medido con el MEP sale ~3,5 % más bajo
 const CCL_MEP = 1.035;
+// factores con los que se corrige un ratio que quedó mal (ver "red de seguridad" en el paso 3)
+const RAT_SEG = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 25, 30];
 const snap = (r) => { if (!(r > 0)) return null; let best = null, bd = 9; for (const x of RATIOS) { const d = Math.abs(Math.log(r / x)); if (d < bd) { bd = d; best = x; } } return bd < 0.18 ? best : null; };
 
 // ---------- lectura de archivos ----------
@@ -535,6 +537,7 @@ async function run() {
   const RINFO = (RINFO_G = {}); // para mostrar y corregir en la vista previa
   ops.forEach((o) => { if (!o.t.endsWith(".BA") && (o.cur === "ARS" || (o.ratio && o.ratio !== 1))) RINFO[o.t] = { r: o.ratio, med: rT[o.t] ? rT[o.t].sort((x, y) => x - y)[rT[o.t].length >> 1] : null, ovr: !!RATIO_OVR[o.t], conocido: CEDEAR[o.t] === o.ratio, apr: !RATIO_OVR[o.t] && APR[o.t] === o.ratio && CEDEAR[o.t] !== o.ratio }; });
   let fallback = 0;
+  const ratioCorregido = new Set();
   for (const o of ops) {
     const u = at(o.t, o.f);
     o.us = u;
@@ -549,7 +552,16 @@ async function run() {
     const pagado = o.imp && o.q ? o.imp / o.q : o.price; // por CEDEAR, con comisiones (venta: lo que cobraste neto)
     const cc = ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null);
     // dólar MEP: se lleva a dólar CCL (lo que vale afuera) · dólar cable: ya está afuera · pesos: al CCL del día
-    const conv = !o.ratio ? null : o.cur === "USC" ? pagado * o.ratio : o.cur === "USD" ? (mep(o.f) && cc ? (pagado * o.ratio * mep(o.f)) / cc : pagado * o.ratio) : cc ? (pagado * o.ratio) / cc : null;
+    const convDe = (r) => (!r ? null : o.cur === "USC" ? pagado * r : o.cur === "USD" ? (mep(o.f) && cc ? (pagado * r * mep(o.f)) / cc : pagado * r) : cc ? (pagado * r) / cc : null);
+    let conv = convDe(o.ratio);
+    // Red de seguridad para TODOS los activos: si con ese ratio el costo por acción queda 2, 3, 5… veces lejos del
+    // precio de mercado de ese día, el ratio está mal (pasó con VIST, que figuraba 1:1 y es 3:1). Se corrige solo.
+    if (conv > 0 && u > 0 && !RATIO_OVR[o.t]) {
+      const e = u / conv, k = RAT_SEG.find((x) => Math.abs(Math.log(e / x)) < 0.1), k2 = RAT_SEG.find((x) => Math.abs(Math.log(1 / e / x)) < 0.1);
+      if (k) { o.ratio *= k; conv = convDe(o.ratio); ratioCorregido.add(o.t); }
+      else if (k2 && o.ratio / k2 >= 1 - 1e-9) { o.ratio /= k2; conv = convDe(o.ratio); ratioCorregido.add(o.t); }
+      if ((k || k2) && RINFO_G[o.t]) RINFO_G[o.t].r = o.ratio; // la tabla de la vista previa muestra el corregido
+    }
     o.usd = mode === "mep" ? conv : u;
     if (mode === "mep" && conv == null) { o.usd = u; fallback++; }
     o.qU = o.ratio ? o.q / o.ratio : null; // acciones de EE. UU. equivalentes
@@ -593,6 +605,7 @@ async function run() {
     if (f1) { const dias = (new Date(hoy) - new Date(f1)) / 864e5;
       txt += dias > 60 ? `<div class="imp-pend"><b>Este archivo va del ${fd(fs2[0])} al ${fd(f1)}.</b> Si compraste o vendiste después, esas operaciones no están: importá también los movimientos posteriores con <b>"Agregar"</b> (no se duplica nada).</div>`
         : ` <span class="sub">El archivo va del ${fd(fs2[0])} al ${fd(f1)}.</span>`; } }
+  if (ratioCorregido.size) txt += ` <span class="sub">Ajusté el ratio de ${esc([...ratioCorregido].join(", "))} con el precio que pagaste (la tabla de ratios no coincidía).</span>`;
   txt += bonosTxt;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
   show(RESULT, txt + skipText(skip, start));

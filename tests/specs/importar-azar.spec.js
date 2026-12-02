@@ -23,6 +23,10 @@ const SEMILLA = +(process.env.SEMILLA || 20261202), CASOS = +(process.env.CASOS 
 
 // CEDEARs con su ratio real (cuántos CEDEAR = 1 acción de EE. UU.)
 const CED = { AAPL: 20, MSFT: 30, KO: 5, NVDA: 24, MELI: 120, TSLA: 15, AMZN: 144, GOOGL: 58, META: 24, JPM: 15, WMT: 18, DIS: 12, XOM: 10, PG: 15, V: 18, NFLX: 48, AMD: 10, PEP: 18, MCD: 24, BABA: 9 };
+// acciones argentinas con ADR: se compran en BYMA con su ticker local (PAMP, TGSU2, YPFD…) y su ratio contra el ADR
+const LOCALES = { PAM: ["PAMP", 25], TGS: ["TGSU2", 5], YPF: ["YPFD", 1], GGAL: ["GGAL", 10], BMA: ["BMA", 10], CEPU: ["CEPU", 10], SUPV: ["SUPV", 5], LOMA: ["LOMA", 5], EDN: ["EDN", 20], BBAR: ["BBAR", 3], TEO: ["TECO2", 5], IRS: ["IRSA", 10], CRESY: ["CRES", 10], VIST: ["VIST", 3] };
+for (const t in LOCALES) CED[t] = LOCALES[t][1];
+const tkLocal = (t) => (LOCALES[t] ? LOCALES[t][0] : t);
 const fechas = PR.fechas.filter((d) => d >= "2024-02-01" && d <= "2026-11-20" && CCL[d] && MEP[d]);
 const cierre = (t, d) => PR.cierres[t][PR.fechas.indexOf(d)];
 
@@ -52,8 +56,8 @@ function generar(seed) {
       const venta = tengo > 0 && si(0.3);
       const q = venta ? Math.max(1, Math.floor(tengo * (0.3 + R() * 0.7))) : r * (1 + Math.floor(R() * 6)) + (si(0.3) ? Math.floor(R() * r) : 0);
       const enMep = si(0.35), px = enMep ? (us * CCL[d]) / r / MEP[d] : (us * CCL[d]) / r;
-      filas.push({ d, tipo: venta ? "V" : "C", t, tkTxt: enMep && !fmt.conMoneda ? t + "D" : t, q, px, mon: enMep ? "USD" : "ARS", imp: q * px * (venta ? 1 / comision : comision) });
-      if (fmt.reflejos) filas.push({ d: uno(fechas.filter((x) => x >= d).slice(0, 4)) || d, tipo: "X", txt: venta ? "Egreso de títulos" : "Ingreso de títulos", t: null, tkTxt: enMep && !fmt.conMoneda ? t + "D" : t, q: venta ? -q : q, px: 0, mon: "ARS", imp: 0 });
+      filas.push({ d, tipo: venta ? "V" : "C", t, tkTxt: enMep && !fmt.conMoneda ? tkLocal(t) + "D" : tkLocal(t), q, px, mon: enMep ? "USD" : "ARS", imp: q * px * (venta ? 1 / comision : comision) });
+      if (fmt.reflejos) filas.push({ d: uno(fechas.filter((x) => x >= d).slice(0, 4)) || d, tipo: "X", txt: venta ? "Egreso de títulos" : "Ingreso de títulos", t: null, tkTxt: enMep && !fmt.conMoneda ? tkLocal(t) + "D" : tkLocal(t), q: venta ? -q : q, px: 0, mon: "ARS", imp: 0 });
       tengo += venta ? -q : q;
       const m = (modelo[t] = modelo[t] || { abierta: 0, vendida: 0, compras: [] });
       if (venta) m.vendida += q / r; else m.compras.push({ d, us });
