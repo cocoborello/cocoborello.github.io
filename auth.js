@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612021201";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612021209";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -9,6 +9,8 @@ const mk = (s) => ({
 const localSafe = mk(() => localStorage);
 const sessionStorageSafe = mk(() => sessionStorage);
 
+// eventos anónimos para el contador de visitas (GoatCounter): cuántas cuentas nuevas e ingresos hay, sin emails ni datos personales
+const evento = (n) => { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: n, title: n, event: true }); } catch (e) { /* opcional */ } };
 const $ = (id) => document.getElementById(id);
 const msg = (t) => { $("aMsg2").textContent = t || ""; };
 
@@ -76,7 +78,7 @@ async function start() {
     try {
       await persist();
       const prov = crear();
-      try { await A.signInWithPopup(auth, prov); }
+      try { const c = await A.signInWithPopup(auth, prov); evento(c && A.getAdditionalUserInfo && A.getAdditionalUserInfo(c)?.isNewUser ? "cuenta-nueva-google" : "ingreso-google"); }
       catch (e) { if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") await A.signInWithRedirect(auth, prov); else throw e; }
     } catch (e) { say(e); }
   };
@@ -110,8 +112,10 @@ async function start() {
         await A.updateProfile(c.user, { displayName: nm.slice(0, 40) });
         $("whoName").textContent = nm;
         A.sendEmailVerification(c.user).catch(() => {});
+        evento("cuenta-nueva-email");
       } else {
         await A.signInWithEmailAndPassword(auth, em, pw);
+        evento("ingreso-email");
       }
       $("ePass").value = "";
     } catch (e) { say(e); }

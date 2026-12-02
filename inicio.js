@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612021201";
+import { PUSH_KEY } from "./firebase-config.js?v=202612021209";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -48,12 +48,35 @@ function pedir(ts, S) {
 }
 
 // ---------- saludo y estado del mercado ----------
-function mercadoAbierto() {
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date());
-  const g = (t) => (p.find((x) => x.type === t) || {}).value;
-  const dia = g("weekday"), min = +g("hour") * 60 + +g("minute");
-  return !["Sat", "Sun"].includes(dia) && min >= 570 && min < 960;
+// ---------- horario de Wall Street: abierto/cerrado, feriados, cierres temprano y cuánto falta ----------
+const FERIADOS_NY = new Set(["2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+  "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]);
+const CIERRE_TEMPRANO = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]); // cierra a las 13 h de Nueva York
+const partesNY = (t) => { const o = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date(t)).forEach((x) => (o[x.type] = x.value)); return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, mi: +o.minute, s: +o.second }; };
+// hora de Nueva York (día y hora del reloj de allá) → instante exacto, con el horario de verano que corresponda
+const nyAUtc = (y, m, d, h, mi) => { const w = Date.UTC(y, m - 1, d, h, mi); let t = w; for (let i = 0; i < 2; i++) { const p = partesNY(t); t = w - (Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi) - t); } return t; };
+function rueda(ahora = Date.now()) {
+  const p = partesNY(ahora);
+  for (let k = 0; k < 12; k++) {
+    const dia = new Date(Date.UTC(p.y, p.m - 1, p.d + k)), f = dia.toISOString().slice(0, 10), w = dia.getUTCDay();
+    if (w === 0 || w === 6 || FERIADOS_NY.has(f)) continue;
+    const [Y, M, D] = f.split("-").map(Number), abre = nyAUtc(Y, M, D, 9, 30), cierra = nyAUtc(Y, M, D, CIERRE_TEMPRANO.has(f) ? 13 : 16, 0);
+    if (ahora < abre) return { abierto: false, hasta: abre, temprano: false };
+    if (ahora < cierra) return { abierto: true, hasta: cierra, temprano: CIERRE_TEMPRANO.has(f) };
+  }
+  return { abierto: false, hasta: null };
 }
+function mercadoAbierto() { return rueda().abierto; }
+function faltaTxt(ms) {
+  const t = Math.max(0, Math.round(ms / 1000)), d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60), sg = t % 60, z = (x) => String(x).padStart(2, "0");
+  return d ? `${d} d ${h} h ${z(m)} min` : h ? `${h} h ${z(m)} min ${z(sg)} s` : `${m} min ${z(sg)} s`;
+}
+function estadoRueda() {
+  const el = $("mkEstado"); if (!el) return;
+  const R = rueda(), hAR = R.hasta ? new Date(R.hasta).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: R.hasta - Date.now() > 20 * 3600e3 ? "long" : undefined, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+  el.innerHTML = `<i class="dot ${R.abierto ? "on" : ""}"></i>${R.abierto ? "Wall Street abierto" : "Wall Street cerrado"}${R.hasta ? ` · <span class="mk-reloj">${R.abierto ? "cierra" : "abre"} en <b>${faltaTxt(R.hasta - Date.now())}</b></span> <span class="mk-hora">(${hAR} h de Argentina${R.temprano ? ", cierre temprano" : ""})</span>` : ""}`;
+}
+setInterval(() => { if (!document.hidden && $("mkEstado") && !$("p-inicio").hidden) estadoRueda(); }, 1000);
 function saludo() {
   const h = new Date().getHours();
   return h < 6 ? "Buenas noches" : h < 13 ? "Buen día" : h < 20 ? "Buenas tardes" : "Buenas noches";
@@ -93,7 +116,7 @@ function armarVivo() {
       </div></section>`;
     box.querySelectorAll("[data-irarg]").forEach((b) => (b.onclick = () => window.__show && window.__show("arg")));
   }
-  const ab = mercadoAbierto(); $("mkEstado").innerHTML = `<i class="dot ${ab ? "on" : ""}"></i>${ab ? "Wall Street abierto" : "Wall Street cerrado"} · se actualiza solo`;
+  estadoRueda();
   conectarBTC(); dolares(); pintarCinta(); pintarPulso();
 }
 

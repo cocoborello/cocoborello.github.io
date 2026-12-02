@@ -524,6 +524,7 @@ async function guardar(entries, divs, reemplazar) {
     return;
   }
   $("impDone").className = "msg ok";
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: reemplazar ? "importar-reemplazar" : "importar-agregar", title: "importó un archivo", event: true }); } catch (e) { /* opcional */ }
   $("impDone").innerHTML = `<b>✓ Guardado en tu cuenta:</b> ${g ? `${g.activos} activos en cartera (${esc(g.tickers.join(", "))}) y ${g.ops} operaciones` : "listo"}${nd ? ` · ${nd} cobro(s) de dividendos` : ""}.`;
   done();
 }

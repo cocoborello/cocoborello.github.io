@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021201";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021209";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -331,6 +331,10 @@ function wireTip(box) {
   });
 }
 const setHdr = () => document.documentElement.style.setProperty("--hdr", document.querySelector(".top").offsetHeight + "px");
+// en la compu el encabezado (marca, solapas y cinta) se compacta al bajar la página, para que no tape el contenido
+{ const top = document.querySelector(".top"); let min = false;
+  const chequear = () => { const y = window.scrollY, quiere = window.innerWidth >= 900 && (min ? y > 8 : y > 48); if (quiere !== min) { min = quiere; top.classList.toggle("min", min); } };
+  window.addEventListener("scroll", chequear, { passive: true }); window.addEventListener("resize", chequear); }
 new ResizeObserver(setHdr).observe(document.querySelector(".top"));
 const ro = new ResizeObserver((es) => es.forEach((en) => drawChart(en.target)));
 

@@ -1444,3 +1444,20 @@ button.pm-i { cursor: pointer; } button.pm-i:hover { border-color: var(--accent-
 .cr-dif.g { border-color: var(--pos); } .cr-dif.g b { color: var(--pos); } .cr-dif.r { border-color: var(--neg); } .cr-dif.r b { color: var(--neg); }
 .cr-p { margin: 10px 0 0; }
 @media (max-width: 420px) { .cr-g { grid-template-columns: 1fr 1fr; } .cr-dif { grid-column: 1 / -1; } }
+/* encabezado compacto al bajar la página (compu) */
+html { scroll-padding-top: calc(var(--hdr, 112px) + 8px); }
+@media (min-width: 900px) {
+  .top .top-in, .top .brand img, .top .tabs, .top .tab, .top .ct-i, .top .ct-v { transition: padding .2s ease, width .2s ease, height .2s ease, min-height .2s ease, margin .2s ease, font-size .2s ease; }
+  .top.min .top-in { padding-top: 5px; padding-bottom: 4px; }
+  .top.min .brand img { width: 30px; height: 30px; }
+  .top.min .brand span { display: none; }
+  .top.min .tabs { margin-bottom: 5px; padding: 3px; }
+  .top.min .tab { min-height: 32px; }
+  .top.min .ct-i { padding-top: 6px; padding-bottom: 6px; font-size: 14px; }
+  .top.min .ct-v { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .top .top-in, .top .brand img, .top .tabs, .top .tab, .top .ct-i, .top .ct-v { transition: none; } }
+/* reloj de Wall Street (Inicio) */
+.mk-reloj b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.mk-hora { color: var(--mut); }
+@media (max-width: 640px) { .mk-hora { display: block; margin-top: 2px; } }
