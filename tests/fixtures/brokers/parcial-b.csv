@@ -1,0 +1,4 @@
+fecha;ticker;operacion;cantidad;precio;moneda
+02/04/2026;MSFT;Compra;30;18.476,31;Pesos
+15/06/2026;MSFT;Venta;45;19.929,37;Pesos
+01/09/2026;MSFT;Venta;15;26.784,53;Pesos

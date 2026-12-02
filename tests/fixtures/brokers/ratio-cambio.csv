@@ -1,0 +1,5 @@
+fecha;ticker;operacion;cantidad;precio;moneda
+20/03/2026;XOM;Compra;100;23.479,47;Pesos
+01/06/2026;XOM;Cambio de ratio 1:2 (ingreso de CEDEARs);100;;Pesos
+08/07/2026;XOM;Compra;40;11.049,77;Pesos
+01/09/2026;XOM;Venta;120;13.195,26;Pesos

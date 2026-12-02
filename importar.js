@@ -80,16 +80,19 @@ function parseCSV(t) {
     else cell += c;
   }
   if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((x) => String(x).trim() !== ""));
+  const out = rows.filter((r) => r.some((x) => String(x).trim() !== ""));
+  out.delim = delim;
+  return out;
 }
 
 // ---------- detección de columnas ----------
 const FIELDS = [
-  ["fecha", "Fecha de la operación", true, [[/concert/, 5], [/fecha.*oper/, 4], [/^fecha$/, 3], [/fecha|date/, 2], [/liquid/, 1]]],
+  ["fecha", "Fecha de la operación", true, [[/concert/, 5], [/fecha.*oper/, 4], [/^operad[oa]$|^fecha operad/, 4], [/^fecha$/, 3], [/fecha|date/, 2], [/liquid/, 1]]],
   ["ticker", "Especie / ticker", true, [[/^ticker$|^s[ií]mbolo$|^symbol$/, 5], [/ticker|s[ií]mbolo|symbol/, 4], [/especie/, 4], [/instrumento|activo|c[oó]digo|t[ií]tulo/, 2]]],
   ["tipo", "Tipo de operación", false, [[/tipo.*op/, 5], [/^operaci[oó]n$|^tipo$|^side$/, 4], [/operaci|movimiento|transac/, 3], [/descrip|concepto|detalle/, 2]]],
-  ["cant", "Cantidad", true, [[/^cantidad$|^cant\.?$|^qty$|^quantity$/, 5], [/cantidad|nominal|t[ií]tulos|quantity/, 3]]],
-  ["precio", "Precio", false, [[/^precio$|^price$/, 5], [/precio|price|cotiz/, 3]]],
+  // IOL trae "Cantidad" (pedida) y "Cantidad Operada" (la que se ejecutó): manda la operada
+  ["cant", "Cantidad", true, [[/cant.*(operad|ejecutad)/, 6], [/^cantidad$|^cant\.?$|^qty$|^quantity$/, 5], [/cantidad|nominal|t[ií]tulos|quantity/, 3]]],
+  ["precio", "Precio", false, [[/precio.*(operad|ejecutad)/, 6], [/^precio$|^price$/, 5], [/precio|price|cotiz/, 3]]],
   ["moneda", "Moneda", false, [[/moneda|currency|divisa/, 5]]],
   ["importe", "Importe / monto", false, [[/importe|monto|^total$|neto|amount/, 3]]],
 ];
@@ -112,11 +115,12 @@ function detect(rows) {
 }
 
 // ---------- números y fechas ----------
-function numStyle(rows, cols) {
+function numStyle(rows, cols, delim) {
   let ar = 0, us = 0;
   rows.forEach((r) => cols.forEach((j) => { if (j == null) return; const s = String(r[j]).trim();
-    if (/\d\.\d{3},\d+$|\d,\d{1,2}$/.test(s)) ar++; else if (/\d,\d{3}\.\d+$|\d\.\d{1,2}$/.test(s)) us++; }));
-  return ar >= us ? "ar" : "us";
+    if (/\d\.\d{3},\d+$|\d,\d{1,2}$|\d,\d{4,}$/.test(s)) ar++; else if (/\d,\d{3}\.\d+$|\d\.\d{1,2}$|^-?\d+\.\d{4,}$/.test(s)) us++; }));
+  if (ar === us) return delim === "," ? "us" : "ar"; // si las columnas van separadas por coma, la coma no puede ser el decimal
+  return ar > us ? "ar" : "us";
 }
 function toNum(v, style) {
   if (typeof v === "number") return v;
@@ -146,17 +150,33 @@ function pickTicker(raw, S) {
   const par = up.match(/\(([A-Z][A-Z0-9.\-]{0,9})\)/);
   const toks = (par ? [par[1]] : []).concat(up.split(/[\s,;:|/()\-–]+/));
   for (let tk of toks) {
-    tk = tk.replace(/[^A-Z0-9.]/g, "");
+    tk = tk.replace(/[^A-Z0-9.]/g, "").replace(/\.(BA|BCBA|BYMA)$/, "").replace(/\.+$/, ""); // MSFT.BA → MSFT · "DIV." → "DIV"
     if (!tk || SKIPWORDS.has(tk) || !/^[A-Z]/.test(tk) || tk.length > 10) continue;
+    // "CEDEAR APPLE INC": nombre de empresa en vez de ticker
+    if (!S[tk] && !ALIAS[tk] && tk.length >= 4) { const n = nombreA(S)[tk]; if (n) return { t: n, usd: false, ratio: null, raw: tk }; }
     let usd = false, t = tk, ratio = null;
     if (ALIAS[t]) [t, ratio] = ALIAS[t];
     else if (!S[t] && /[DC]$/.test(t) && t.length > 2) {
-      const b = t.slice(0, -1);
-      if (ALIAS[b]) { [t, ratio] = ALIAS[b]; usd = true; } else if (S[b]) { t = b; usd = true; }
+      const b = t.slice(0, -1), tipo = t.endsWith("C") ? "C" : "D"; // D = dólar MEP · C = dólar cable
+      if (ALIAS[b]) { [t, ratio] = ALIAS[b]; usd = tipo; } else if (S[b]) { t = b; usd = tipo; }
     }
     return { t, usd, ratio, raw: tk };
   }
   return null;
+}
+
+// nombre de empresa → ticker ("APPLE" → AAPL), con la primera palabra del nombre de cada activo que tiene la app
+let NOMBRES_IDX = null, NOMBRES_N = 0;
+const GENERICAS = new Set(["BANCO", "GRUPO", "FIRST", "AMERICAN", "GENERAL", "INTERNATIONAL", "UNITED", "NATIONAL", "GLOBAL", "ISHARES", "SPDR", "VANGUARD", "INVESCO", "ETF", "TRUST", "FUND", "HOLDINGS", "COMPANIA", "EMPRESA", "TELECOM"]);
+function nombreA(S) {
+  const ks = Object.keys(S || {});
+  if (NOMBRES_IDX && NOMBRES_N === ks.length) return NOMBRES_IDX;
+  const D = window.__datos ? window.__datos() : null, nom = D && D.nombre ? D.nombre : () => "";
+  const cnt = {}, idx = {};
+  ks.forEach((t) => { const w = String(nom(t) || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[\s,.()&\-]+/)[0];
+    if (!w || w.length < 4 || SKIPWORDS.has(w) || GENERICAS.has(w) || w === t) return; cnt[w] = (cnt[w] || 0) + 1; idx[w] = t; });
+  for (const w in idx) if (cnt[w] > 1) delete idx[w]; // si el nombre lo comparten dos activos, no se adivina
+  NOMBRES_N = ks.length; return (NOMBRES_IDX = idx);
 }
 
 // ---------- dólar MEP ----------
@@ -232,13 +252,15 @@ async function run() {
   run.espera = 0;
   const start = S.SPY[0][0], hoy = today();
   const data = ROWS.slice(DET.hi + 1);
-  const style = numStyle(data, [mp.cant, mp.precio, mp.importe]);
+  const style = numStyle(data, [mp.cant, mp.precio, mp.importe], ROWS.delim);
 
   // 1) interpretar filas
   const ops = [], divRows = [], skip = { otros: 0, sinPrecio: new Map(), pend: new Set(), fecha: 0, datos: 0 };
   for (const r of data) {
     const tipoTxt = norm(mp.tipo != null ? r[mp.tipo] : r.join(" "));
-    if (/\bfondos?\b|money market|\bfci\b|rescate a |suscripcion desde/.test(norm(r.join(" ")))) { skip.otros++; continue; }
+    const filaTxt = norm(r.join(" "));
+    if (/\bfondos?\b|money market|\bfci\b|rescate a |suscripcion desde/.test(filaTxt)) { skip.otros++; continue; }
+    if (/\b(cancelad[ao]s?|rechazad[ao]s?|anulad[ao]s?)\b/.test(filaTxt)) { skip.otros++; continue; } // órdenes que no se ejecutaron
     // dividendos cobrados
     if (/dividend|\bdiv\b|\bdiv\./.test(tipoTxt)) {
       const tk = pickTicker(r[mp.ticker], S) || pickTicker(mp.tipo != null ? r[mp.tipo] : "", S);
@@ -253,7 +275,11 @@ async function run() {
       divRows.push({ t: tk.t, f, amt, cur });
       continue;
     }
-    const side = /venta|vta\b|sell|rescate/.test(tipoTxt) ? "V" : /compra|cpra\b|buy|suscrip/.test(tipoTxt) ? "C" : null;
+    let side = /venta|vta\b|sell|rescate/.test(tipoTxt) ? "V" : /compra|cpra\b|buy|suscrip/.test(tipoTxt) ? "C" : null;
+    if (!side && mp.cant != null && !/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador|ratio|split|canje|retencion|impuesto|comision/.test(tipoTxt)) {
+      const qn = toNum(r[mp.cant], style); // "Operación de mercado" con cantidad 40 o −20: el signo dice si es compra o venta
+      if (qn && isFinite(qn)) side = qn < 0 ? "V" : "C";
+    }
     if (!side) { skip.otros++; continue; }
     if (/caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
     const tk = pickTicker(r[mp.ticker], S);
@@ -267,9 +293,10 @@ async function run() {
     if (!(q > 0) || !(price > 0)) { skip.datos++; continue; }
     const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
     let cur = curSel !== "auto" ? curSel
-      : /dolar|usd|u\$s|us\$|mep|cable|exterior|ext\b|^d$/.test(monTxt) ? "USD"
-      : /peso|ars|^\$$/.test(monTxt) ? "ARS"
-      : tk.usd ? "USD" : null;
+      : /cable|exterior|\bext\b|\bccl\b|^c$/.test(monTxt) ? "USC" // dólar cable (afuera): ya vale como dólar CCL
+      : /dolar|usd|u\$s|us\$|mep|^d$/.test(monTxt) ? (tk.usd === "C" ? "USC" : "USD")
+      : /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS"
+      : tk.usd === "C" ? "USC" : tk.usd ? "USD" : null;
     const imp = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN; // con comisiones e impuestos
     ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 ? imp : null });
   }
@@ -291,7 +318,7 @@ async function run() {
 
   // 2) moneda automática por comparación con el precio en EE. UU.
   ops.forEach((o) => { if (!o.cur) { const u = at(o.t, o.f); o.cur = u && o.price / u > 2.5 ? "ARS" : "USD"; } });
-  const needMEP = ops.some((o) => o.cur === "ARS") || divRows.some((d) => d.cur === "ARS");
+  const needMEP = ops.some((o) => o.cur === "ARS" || o.cur === "USD") || divRows.some((d) => d.cur === "ARS");
   if (needMEP && MEP == null) { $("impMepMsg").textContent = "Buscando el dólar MEP de cada día…"; MEP = (await loadMEP()) || false; }
   if (needMEP && CCL == null) CCL = (await loadCCL()) || false;
   const ccl = (d) => (CCL ? atSeries(CCL, d) : null);
@@ -307,7 +334,7 @@ async function run() {
   //    El ratio se calcula una vez por activo (mediana de todas sus operaciones) para que compras y ventas sean coherentes.
   const nice = (r) => { if (!(r > 0)) return null; const sn = snap(r); if (sn) return sn; const p = Math.pow(10, Math.floor(Math.log10(r)) - 1); return Math.round(r / p) * p; };
   const rT = {};
-  ops.forEach((o) => { if (o.ratio != null) return; const u = at(o.t, o.f); if (!u) return; const m = o.cur === "USD" ? 1 : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null); if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
+  ops.forEach((o) => { if (o.ratio != null) return; const u = at(o.t, o.f); if (!u) return; const m = o.cur === "USD" || o.cur === "USC" ? 1 : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null); if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
   const ratioT = {};
   for (const t in rT) {
     const a = rT[t].sort((x, y) => x - y), med = a[a.length >> 1];
@@ -319,7 +346,14 @@ async function run() {
   const APR = ratiosGuardados();
   for (const t in ratioT) if (APR[t] && !(CEDEAR[t] === ratioT[t]) && Math.abs(Math.log(ratioT[t] / APR[t])) < 0.15) { ratioT[t] = APR[t]; }
   for (const t in RATIO_OVR) ratioT[t] = RATIO_OVR[t];
-  ops.forEach((o) => { if (RATIO_OVR[o.t]) o.ratio = RATIO_OVR[o.t]; else if (o.ratio == null && ratioT[o.t]) o.ratio = ratioT[o.t]; });
+  ops.forEach((o) => {
+    if (RATIO_OVR[o.t]) { o.ratio = RATIO_OVR[o.t]; return; }
+    if (o.ratio != null || !ratioT[o.t]) return;
+    o.ratio = ratioT[o.t];
+    // si esta operación da un ratio el doble (o la mitad) que el resto, hubo un cambio de ratio: se usa el suyo
+    const u = at(o.t, o.f), m = o.cur === "USD" || o.cur === "USC" ? 1 : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null);
+    if (u && m) { const e = (u * m) / o.price, sn = snap(e); if (sn && Math.abs(Math.log(e / o.ratio)) > Math.log(1.6)) o.ratio = sn; }
+  });
   const RINFO = (RINFO_G = {}); // para mostrar y corregir en la vista previa
   ops.forEach((o) => { if (o.cur === "ARS" || (o.ratio && o.ratio !== 1)) RINFO[o.t] = { r: o.ratio, med: rT[o.t] ? rT[o.t].sort((x, y) => x - y)[rT[o.t].length >> 1] : null, ovr: !!RATIO_OVR[o.t], conocido: CEDEAR[o.t] === o.ratio, apr: !RATIO_OVR[o.t] && APR[o.t] === o.ratio && CEDEAR[o.t] !== o.ratio }; });
   let fallback = 0;
@@ -327,12 +361,13 @@ async function run() {
     const u = at(o.t, o.f);
     o.us = u;
     if (o.ratio == null && u) {
-      if (o.cur === "USD") { const r0 = u / o.price; o.ratio = r0 > 0.8 && r0 < 1.25 ? 1 : snap(r0); }
+      if (o.cur === "USD" || o.cur === "USC") { const r0 = u / o.price; o.ratio = r0 > 0.8 && r0 < 1.25 ? 1 : snap(r0); }
       else { const m = mep(o.f); o.ratio = m ? snap((u * m) / o.price) : null; }
     }
     const pagado = o.imp && o.q ? o.imp / o.q : o.price; // por CEDEAR, con comisiones (venta: lo que cobraste neto)
     const cc = ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null);
-    const conv = !o.ratio ? null : o.cur === "USD" ? (mep(o.f) && cc ? (pagado * o.ratio * mep(o.f)) / cc : pagado * o.ratio) : cc ? (pagado * o.ratio) / cc : null;
+    // dólar MEP: se lleva a dólar CCL (lo que vale afuera) · dólar cable: ya está afuera · pesos: al CCL del día
+    const conv = !o.ratio ? null : o.cur === "USC" ? pagado * o.ratio : o.cur === "USD" ? (mep(o.f) && cc ? (pagado * o.ratio * mep(o.f)) / cc : pagado * o.ratio) : cc ? (pagado * o.ratio) / cc : null;
     o.usd = mode === "mep" ? conv : u;
     if (mode === "mep" && conv == null) { o.usd = u; fallback++; }
     o.qU = o.ratio ? o.q / o.ratio : null; // acciones de EE. UU. equivalentes
@@ -363,6 +398,8 @@ async function run() {
   const ya = new Set(M().list().map((e) => e.t));
   const abM = MERGED.entries.filter((e) => e.pv == null), actM = new Set(abM.map((e) => e.t)).size;
   if (M().list().length) txt += `<div class="imp-merge"><b>Si tocás "Agregar a mi cartera"</b>, se combina con lo que ya tenés (${M().list().length} ${M().list().length === 1 ? "operación" : "operaciones"}): las operaciones repetidas no se duplican y las ventas nuevas cierran tus compras anteriores. Quedarías con <b>${actM} ${actM === 1 ? "activo" : "activos"}</b> en cartera${MERGED.sinCompra ? ` (${MERGED.sinCompra} venta(s) sin su compra ni en el archivo ni en tu cartera)` : ""}. <b>"Reemplazar"</b> borra lo anterior y deja solo lo del archivo.</div>`;
+  const dist = combinar.distintas || [];
+  if (dist.length && M().list().length) txt += `<div class="imp-pend"><b>Ojo:</b> en ${dist.length === 1 ? "una operación" : dist.length + " operaciones"} (${esc(dist.slice(0, 4).join(", "))}${dist.length > 4 ? "…" : ""}) tu cartera ya tiene una compra o venta del mismo activo y día con otra cantidad, y "Agregar" toma la del archivo. <b>Si son de dos brokers distintos</b>, importá cada uno en su propia cartera (arriba de Mi cartera, en el selector de carteras) y vas a ver el total en "Todas".</div>`;
   if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior, importá primero ese y después este con "Agregar".`;
   if (PEND.length) txt += `<div class="imp-pend"><b>${PEND.join(", ")}</b> todavía no ${PEND.length === 1 ? "tiene" : "tienen"} precios en la app. Ya lo pedimos: GitHub los suma esta noche (después de las 19 h). Mañana volvé a importar este mismo archivo con <b>"Agregar"</b> y se suma solo, sin duplicar lo demás.</div>`;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
@@ -421,7 +458,13 @@ function combinar(actual, nuevas) {
   const A = agr(ops), N = agr(nuevas), out = [];
   const keys = new Set([...A.keys(), ...N.keys()]);
   // si el archivo trae esa operación (mismo activo, día y tipo), manda el archivo: corrige datos viejos o mal calculados
-  keys.forEach((k) => { const a = A.get(k), n = N.get(k), x = n || a; out.push({ side: x.side, t: x.t, f: x.f, q: x.q, px: x.v / x.q }); });
+  // si la cantidad guardada es distinta, puede ser otra cuenta del mismo activo y día: se avisa (cada broker en su cartera)
+  combinar.distintas = [];
+  keys.forEach((k) => {
+    const a = A.get(k), n = N.get(k), x = n || a;
+    if (a && n && Math.abs(a.q - n.q) > Math.max(1e-6, 0.01 * Math.max(a.q, n.q))) combinar.distintas.push(`${n.t} ${fd(n.f)}`);
+    out.push({ side: x.side, t: x.t, f: x.f, q: x.q, px: x.v / x.q });
+  });
   // compras sin cantidad (cargadas a mano): se conservan si el archivo no trae ese mismo activo y día
   ops.filter((o) => o.sinQ && !N.has(`C|${o.t}|${o.f}`)).forEach((o) => out.push(o));
   nuevas.filter((o) => o.sinQ).forEach((o) => out.push(o));

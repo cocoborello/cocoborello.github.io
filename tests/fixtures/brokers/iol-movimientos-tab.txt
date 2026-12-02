@@ -1,0 +1,7 @@
+﻿Fecha Concertación	Fecha Liquidación	Tipo de Movimiento	Símbolo	Cantidad	Precio	Importe	Moneda
+05/01/2026	06/01/2026	Compra	MSFT	60	24.219,38	-1.461.881,78	Pesos
+15/06/2026	16/06/2026	Compra	PG	30	15.001,87	-452.756,44	Pesos
+12/06/2026	12/06/2026	Pago de Dividendos	MSFT			1,66	Dólares
+12/06/2026	12/06/2026	Retención Dividendos	MSFT			-0,50	Dólares
+01/07/2026	01/07/2026	Depósito				500.000,00	Pesos
+

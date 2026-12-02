@@ -1,0 +1,4 @@
+Nro. de Operación;Tipo;Estado;Fecha Orden;Fecha Operada;Símbolo;Mercado;Cantidad;Precio;Monto;Moneda;Cantidad Operada;Precio Operado;Monto Operado
+9201;Compra;Terminada;12/2/26 10:31;12/2/26 10:32;KO;BCBA;50;23.145,42;1.157.271,00;AR$;50;23.145,42;1.157.271,00
+9202;Compra;Cancelada;14/5/26 10:31;;META;BCBA;48;38.087,56;1.828.202,88;AR$;0;;
+9203;Compra;Parcialmente Terminada;7/10/26 10:31;7/10/26 10:32;MSFT;BCBA;90;28.444,58;2.560.012,20;AR$;30;28.444,58;853.337,40

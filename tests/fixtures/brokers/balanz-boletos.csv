@@ -1,0 +1,8 @@
+"Nro. Boleto","Fecha Concertación","Fecha Liquidación","Tipo de Operación","Ticker","Descripción Especie","Cantidad","Precio","Monto Bruto","Arancel","Derechos de Mercado","IVA","Monto Neto","Moneda"
+"8001","02/04/2026","06/04/2026","Compra","GGAL","GRUPO FINANCIERO GALICIA S.A., ACC. ORD. B","100","6.857,00","685.700,00","3.428,50","548,56","719,99","690.397,05","Pesos"
+"8002","02/04/2026","06/04/2026","Compra","YPFD","YPF S.A., ACC. CL. D","20","67.115,52","1.342.310,40","6.711,55","1.073,85","1.409,43","1.351.505,23","Pesos"
+"8003","02/04/2026","06/04/2026","Compra","ALUA","ALUAR ALUMINIO ARGENTINO S.A.I.C.","500","1.023,50","511.750,00","2.558,75","409,40","537,34","515.255,49","Pesos"
+"8004","15/06/2026","16/06/2026","Compra","MELI","CEDEAR MERCADOLIBRE, INC.","120","20.519,13","2.462.295,60","12.311,48","1.969,84","2.585,41","2.479.162,33","Pesos"
+"8005","15/06/2026","16/06/2026","Compra","MELI","CEDEAR MERCADOLIBRE, INC.","120","20.560,17","2.467.220,40","12.336,10","1.973,78","2.590,58","2.484.120,86","Pesos"
+"8006","08/07/2026","09/07/2026","Compra","AAPLD","CEDEAR APPLE INC. (DOLARES MEP)","40","16,02","640,80","3,20","0,51","0,67","645,18","Dólares"
+"8007","01/09/2026","02/09/2026","Venta","GGAL","GRUPO FINANCIERO GALICIA S.A., ACC. ORD. B","30","7.103,23","213.096,90","1.065,48","170,48","223,75","211.637,19","Pesos"

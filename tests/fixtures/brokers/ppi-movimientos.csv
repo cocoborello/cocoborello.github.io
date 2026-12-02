@@ -1,0 +1,6 @@
+Fecha,Fecha Liquidación,Operación,Instrumento,Cantidad,Precio,Importe,Moneda,
+2026-05-14,2026-05-15,Compra,"NVDA - CEDEAR NVIDIA CORP.","72","14,518.64","-1,051,614.13",ARS,
+2026-06-15,2026-06-16,Compra,"AVGO - CEDEAR BROADCOM INC.","78","15,107.09","-1,185,423.14",ARS,
+2026-06-20,2026-06-20,Rescate FCI,"PPI AHORRO PLUS - CLASE A","1,000","1.5321","1,532.10",ARS,
+2026-10-07,2026-10-08,Venta,"NVDA - CEDEAR NVIDIA CORP.","-24","15,938.19","380,235.15",ARS,
+,,,"Total",,,"123,456.78",,

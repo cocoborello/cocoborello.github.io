@@ -1,0 +1,7 @@
+Fecha,Tipo,Ticker,Descripcion,Cantidad,Precio,Monto,Moneda,Estado
+2026-03-20 11:05:32,Compra,TSLA,"Tesla, Inc. CEDEAR",45,36072.35,1623255.75,ARS,Ejecutada
+2026-04-02 15:59:01,Compra,GOOGLD,"Alphabet Inc. CEDEAR (USD)",116,5.27,611.32,USD,Ejecutada
+2026-04-10 10:00:00,Suscripción,COCOSPPA,"FCI Cocos Pesos Plus",100000,1.00,100000.00,ARS,Ejecutada
+2026-06-15 12:30:00,Venta,TSLA,"Tesla, Inc. CEDEAR",15,40994.40,614916.00,ARS,Ejecutada
+2026-07-01 09:00:00,Caución,PESOS,"Caución tomadora 1 día",1,200000.00,200000.00,ARS,Ejecutada
+2026-07-08 14:00:00,Compra,AMZN,"Amazon.com, Inc. CEDEAR",288,2649.20,762969.60,ARS,Ejecutada
