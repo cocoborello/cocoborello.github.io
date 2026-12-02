@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612022011";
+import { renderPro, alertasPropias } from "./pro.js?v=202612022016";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1650,9 +1650,10 @@ document.addEventListener("prefs", (e) => {
   $("cocoEye").textContent = PREF.enPesos() ? "Cartera modelo · En pesos (dólar MEP)" : "Cartera modelo · En dólares";
   if (D) { renderCoco(); renderMia(); }
 });
-// la app abre en Inicio; desde ahí se recuerda la última solapa (la primera vez con la versión nueva, Inicio)
-const h = (location.hash || "").slice(1), saved = LS.get("cc.ini1") ? LS.get("cocoCartera.tab") : "inicio"; LS.set("cc.ini1", "1");
-show(TABS.includes(h) ? h : TABS.includes(saved) ? saved : "inicio");
+// la app SIEMPRE abre en Inicio (celular o compu). Solo un link o un acceso directo del ícono que apunta a una solapa
+// (./#mia, ./#graf, ./#news) abre directo ahí.
+const h = (location.hash || "").slice(1);
+show(TABS.includes(h) ? h : "inicio");
 { const sm = window.__setMia; window.__setMia = (d) => { sm(d); reIni(); }; }
 load();
 

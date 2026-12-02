@@ -170,3 +170,14 @@ test("Argentina se actualiza en vivo (dólares, acciones, bonos y riesgo país)"
   await expect(page.locator("#ag-bonos")).toContainText("55,50");
   expect(errores).toEqual([]);
 });
+
+test("la app siempre abre en Inicio, aunque la última vez hayas estado en otra solapa", async ({ page }) => {
+  await abrir(page);
+  await solapa(page, "graf");
+  await page.reload();
+  await expect(page.locator("#p-inicio")).toBeVisible();
+  await expect(page.locator("#p-graf")).toBeHidden();
+  // un acceso directo del ícono (./#mia) sí abre directo en esa solapa
+  await page.goto("/index.html#mia"); await page.reload(); // abrir la app desde el acceso directo (carga nueva)
+  await expect(page.locator("#p-mia")).toBeVisible();
+});
