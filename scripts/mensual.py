@@ -16,7 +16,7 @@ import sys
 import time
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formataddr
+from email.utils import formataddr, formatdate, make_msgid
 
 sys.path.insert(0, os.path.dirname(__file__))
 from emails import APP, DATA, ESC, FONT, INK, LINE, MUT, NEG, POS, hoy_ar, leer, suscripciones  # noqa: E402
@@ -134,6 +134,8 @@ def main():
             m["Subject"] = f"Tu {mes_txt} en números | Resumen del mes"
             m["From"] = formataddr(("Cartera Coco Borello", user))
             m["To"] = s["email"]
+            m["Date"] = formatdate(localtime=False)  # fecha y un identificador único: sin ellos los filtros desconfían
+            m["Message-ID"] = make_msgid(domain=user.split("@")[-1])
             m["List-Unsubscribe"] = f"<{APP}#news>"
             m.attach(MIMEText(texto, "plain", "utf-8"))
             m.attach(MIMEText(cuerpo, "html", "utf-8"))
