@@ -52,8 +52,8 @@ export function montarCapa(ctx) {
   const { box, chart, serie, d, all, n } = ctx;
   const ts = chart.timeScale();
   const svg = el("svg", { class: "gcapa" });
-  const gVP = el("g"), gL = el("g"), gPrev = el("g"), gA = el("g");
-  svg.append(gVP, gL, gPrev, gA);
+  const gZ = el("g"), gVP = el("g"), gL = el("g"), gPrev = el("g"), gA = el("g");
+  svg.append(gZ, gVP, gL, gPrev, gA);
   const modo = () => (ctx.modo ? ctx.modo() : ctx.dibujando() ? "t" : null);
   const cubre = el("rect", { class: "gcapa-tapa", x: 0, y: 0, width: 0, height: 0 });
   svg.append(cubre);
@@ -171,6 +171,25 @@ export function montarCapa(ctx) {
     }
   }
 
+  // ---------- zonas y marcas de indicadores (Smart Money: order blocks, FVG, BOS/CHoCH, HH/HL…) ----------
+  function zonas() {
+    gZ.replaceChildren();
+    const Z = ctx.zonas ? ctx.zonas() : null; if (!Z) return;
+    const { w } = dim(), txt = (x, y, t, col, anchor = "start") => { const e = el("text", { x, y, fill: col, class: "gcapa-t gcapa-z", "text-anchor": anchor }); e.textContent = t; gZ.append(e); };
+    (Z.cajas || []).forEach((z) => {
+      const x0 = X(z.i0), y1 = Y(z.top), y2 = Y(z.bot); if (x0 == null || y1 == null || y2 == null) return;
+      const x1 = z.i1 != null ? X(z.i1) : w; if (x1 == null) return;
+      gZ.append(el("rect", { x: x0, y: Math.min(y1, y2), width: Math.max(1, x1 - x0), height: Math.max(1, Math.abs(y2 - y1)), fill: z.col, "fill-opacity": z.op || 0.16, stroke: z.col, "stroke-opacity": 0.5, "stroke-width": 1 }));
+      if (z.txt) txt(Math.max(x0 + 4, 4), Math.min(y1, y2) + 12, z.txt, z.col);
+    });
+    (Z.segs || []).forEach((g) => {
+      const x0 = X(g.i0), x1 = X(g.i1), y = Y(g.p); if (x0 == null || x1 == null || y == null) return;
+      gZ.append(el("line", { x1: x0, x2: x1, y1: y, y2: y, stroke: g.col, "stroke-width": 1.4, "stroke-dasharray": g.dash ? "5 4" : "" }));
+      if (g.txt) txt((x0 + x1) / 2, y + (g.abajo ? 13 : -4), g.txt, g.col, "middle");
+    });
+    (Z.etq || []).forEach((g) => { const x = X(g.i), y = Y(g.p); if (x == null || y == null) return; txt(x, g.arriba ? y - 6 : y + 14, g.txt, g.col, "middle"); });
+  }
+
   function pintar() {
     const { w, h } = dim();
     svg.setAttribute("width", w); svg.setAttribute("height", h); svg.style.width = w + "px"; svg.style.height = h + "px";
@@ -183,7 +202,7 @@ export function montarCapa(ctx) {
     const esFib = modo() === "f";
     if (nuevo && nuevo.b) { if (esFib) fibo(gPrev, { a: nuevo.a, b: nuevo.b, x: true }, null); else linea(gPrev, nuevo.a, nuevo.b, { c: ctx.color() }, null); }
     else if (nuevo) { const x = X(t2i(nuevo.a.t)), y = Y(nuevo.a.p); if (x != null && y != null) gPrev.append(el("circle", { cx: x, cy: y, r: 6, class: "gcapa-h", stroke: esFib ? "#22d3ee" : ctx.color() })); }
-    perfil();
+    perfil(); zonas();
     ubicarBarra();
   }
   // redibuja solo cuando cambia algo (zoom, desplazamiento, escala o tamaño)

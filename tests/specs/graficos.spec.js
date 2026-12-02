@@ -20,7 +20,7 @@ test("la línea de tendencia se estira, se ajusta y se mueve", async ({ page }) 
   const a = { x: b.x + b.width * 0.25, y: b.y + b.height * 0.45 }, z = { x: b.x + b.width * 0.55, y: b.y + b.height * 0.25 };
   await page.mouse.move(a.x, a.y); await page.mouse.down();
   await page.mouse.move((a.x + z.x) / 2, (a.y + z.y) / 2, { steps: 5 });
-  await expect(page.locator(".gcapa > g:nth-of-type(3) line")).toHaveCount(1); // vista previa mientras se estira
+  await expect(page.locator(".gcapa > g:nth-of-type(4) line")).toHaveCount(1); // vista previa mientras se estira
   await page.mouse.move(z.x, z.y, { steps: 5 }); await page.mouse.up();
   let d = await dibujos(page);
   expect(d).toHaveLength(1); expect(d[0].k).toBe("t");
@@ -53,7 +53,7 @@ test("Fibonacci: se estira con los valores escritos, se ajusta y tiene objetivos
   const a = { x: b.x + b.width * 0.2, y: b.y + b.height * 0.75 }, z = { x: b.x + b.width * 0.6, y: b.y + b.height * 0.25 };
   await page.mouse.move(a.x, a.y); await page.mouse.down();
   await page.mouse.move((a.x + z.x) / 2, (a.y + z.y) / 2, { steps: 5 });
-  await expect(page.locator(".gcapa > g:nth-of-type(3) .gcapa-ft")).toHaveCount(7); // niveles visibles mientras se estira
+  await expect(page.locator(".gcapa > g:nth-of-type(4) .gcapa-ft")).toHaveCount(7); // niveles visibles mientras se estira
   await page.mouse.move(z.x, z.y, { steps: 5 }); await page.mouse.up();
   let d = await dibujos(page);
   expect(d).toHaveLength(1); expect(d[0].k).toBe("f"); expect(d[0].x).toBe(true);
@@ -101,7 +101,7 @@ test("medias móviles a medida y perfil de volumen", async ({ page }) => {
   await page.click("#gIndOk");
   await expect(page.locator("#gIndC")).toContainText("EMA 34");
   await expect(page.locator(".gcapa-t").first()).toContainText(/POC|VAH|VAL/);
-  expect(await page.$$eval(".gcapa > g:first-of-type rect", (r) => r.length)).toBeGreaterThan(10);
+  expect(await page.$$eval(".gcapa > g:nth-of-type(2) rect", (r) => r.length)).toBeGreaterThan(10);
 });
 
 test("calculadora de posición", async ({ page }) => {
@@ -135,5 +135,25 @@ test("por defecto: MACD y Ultimate RSI; cada indicador se configura con su engra
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("graf.cfg")).ursi.p)).toBe(21);
   await page.click("#cfgReset");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("graf.cfg")).ursi)).toBeUndefined();
+  expect(errores).toEqual([]);
+});
+
+test("indicadores de la comunidad, favoritos, buscador y dibujo plegable", async ({ page }) => {
+  const errores = await abrirGrafico(page, { "graf.ind": JSON.stringify(["smc", "sqz"]) });
+  await expect(page.locator(".gcapa-z").first()).toBeVisible(); // Smart Money: BOS/CHoCH, order blocks, FVG
+  await expect(page.locator("#gLeg")).toContainText("Squeeze");
+  // buscador y estrella de favorito
+  await page.click("#gIndBtn"); await page.fill("#gIndQ", "regresión");
+  await expect(page.locator("#gIndList .ind-r:visible")).toHaveCount(1);
+  await page.locator('#gIndList .ind-r:visible [data-fav="lr"]').click();
+  await page.click("#gIndOk");
+  const chip = page.locator('#gFavBar [data-fq="lr"]');
+  await expect(chip).toBeVisible();
+  await chip.click(); // se prende desde la barra rápida
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#gLeg")).toBeVisible();
+  // la barra de dibujo se pliega y se despliega
+  await page.click("#gDrawTg"); await expect(page.locator("#gDrawIn")).toBeHidden();
+  await page.click("#gDrawTg"); await expect(page.locator("#gDT")).toBeVisible();
   expect(errores).toEqual([]);
 });

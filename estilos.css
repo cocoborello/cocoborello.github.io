@@ -1507,3 +1507,32 @@ body.sig-on .inst-fab { display: none; } /* mientras se ve el aviso, el botón d
 .splash.sp-pisa { animation: spShake .35s ease-out !important; }
 .splash.sp-pisa .sp-ring.r1 { animation: spRing .5s ease-out !important; }
 @media (prefers-reduced-motion: reduce) { .sp-toca { animation: spUp .4s 1s ease-out forwards; } }
+/* ---------- Gráficos: barra ordenada, favoritos y dibujo vertical plegable (como TradingView) ---------- */
+.gfavbar { display: flex; flex-wrap: wrap; gap: 6px; }
+.gfavbar[hidden] { display: none; }
+.gopc-b { margin-left: auto; }
+.gopc[hidden] { display: none; }
+.ind-q { display: block; position: sticky; top: 0; z-index: 2; padding: 0 0 8px; background: var(--surface); }
+.ind-q input { width: 100%; min-height: 42px; border-radius: 10px; padding: 0 12px; font-size: 15px; }
+.ind-r { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; gap: 4px; }
+.ind-r[hidden] { display: none; }
+.ind-fav { width: 36px; height: 36px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--line-2); font-size: 20px; cursor: pointer; }
+.ind-fav[aria-pressed="true"] { color: #f5b942; }
+.ind-fav:hover, .ind-fav:focus-visible { border-color: var(--line-2); }
+:root[data-theme="light"] .ind-fav[aria-pressed="true"] { color: #8a5600; }
+.ind-favs { border-color: rgba(245, 185, 66, .45) !important; }
+/* barra de dibujo dentro del gráfico, a la izquierda */
+.gdraw-v { position: absolute; z-index: 5; left: 0; top: 0; bottom: 0; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; }
+.gdraw-v::-webkit-scrollbar { display: none; }
+.gdraw-v[data-abierta="0"] { top: auto; bottom: 34px; left: 6px; width: 40px; padding: 0; background: none; border: 0; overflow: visible; }
+.gdw-tg, .gdw-in .tgl { width: 34px; height: 34px; min-height: 34px; padding: 0; display: grid; place-items: center; border-radius: 8px; font-size: 16px; line-height: 1; }
+.gdw-tg { border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.gdraw-v[data-abierta="0"] .gdw-tg { box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.gdraw-v[data-abierta="1"] .gdw-tg { color: var(--accent); }
+.gdw-tg svg, .gdw-in .tgl svg { width: 18px; height: 18px; }
+.gdw-in { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gdw-in[hidden] { display: none; }
+.gdw-in .gdc { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.gdw-in .gdc button { width: 22px; height: 22px; }
+.gchart.dw-abierta #tvChart { left: 44px; }
+.gchart.dw-abierta .gtopl { left: 52px; }

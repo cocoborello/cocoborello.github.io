@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612021230";
-import { renderFundamental } from "./fundamental.js?v=202612021230";
-import { montarCapa } from "./capa.js?v=202612021230";
+import * as I from "./indicadores.js?v=202612021253";
+import { renderFundamental } from "./fundamental.js?v=202612021253";
+import { montarCapa } from "./capa.js?v=202612021253";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -33,6 +33,12 @@ const IND = [
   { k: "obv", g: "Volumen", l: "OBV", d: "Volumen acumulado", pane: 1 },
   { k: "mfi", g: "Volumen", l: "MFI 14", d: "RSI con volumen", pane: 1 },
   { k: "vp", g: "Volumen", l: "Perfil de volumen", d: "Volumen por precio del tramo que estás viendo: POC y área de valor" },
+  { k: "vwap", g: "Volumen", l: "VWAP anclado", d: "Precio promedio ponderado por volumen desde el comienzo de lo que estás viendo" },
+  // versiones propias del mismo concepto que los indicadores más usados de la comunidad de TradingView
+  { k: "smc", g: "Comunidad (estilo TradingView)", l: "Smart Money Concepts", d: "Estructura (HH, HL, LH, LL), quiebres BOS y CHoCH, order blocks y fair value gaps: la idea del de LuxAlgo" },
+  { k: "sqz", g: "Comunidad (estilo TradingView)", l: "Squeeze Momentum", d: "Volatilidad comprimida (punto rojo) y fuerza del impulso: la idea del de LazyBear", pane: 1 },
+  { k: "ribbon", g: "Comunidad (estilo TradingView)", l: "Cinta de medias (EMA Ribbon)", d: "8 medias exponenciales de 20 a 55: tendencia y fuerza de un vistazo" },
+  { k: "lr", g: "Comunidad (estilo TradingView)", l: "Canal de regresión lineal", d: "La tendencia de las últimas 100 velas ± 2 desvíos" },
 ];
 const COL = { a: "#f5b942", b: "#4c8dff", c: "#c084fc", d: "#f472b6", e: "#22d3ee", up: "#2ee59d", dn: "#ff6b81", mut: "#8a97ad" };
 const MA_COL = { sma20: "#f5b942", sma50: "#4c8dff", sma200: "#c084fc", ema9: "#22d3ee", ema21: "#f472b6", ema50: "#60a5fa", ema200: "#e879f9" };
@@ -74,6 +80,11 @@ if (LS.get("graf.def2") !== "1") { st.ind.add("macd"); if (st.ind.has("rsi")) st
 // n = número, c = color, b = sí/no, s = opciones. Los valores por defecto son los clásicos de cada indicador.
 const MAS_T = ["EMA", "SMA", "RMA", "TMA"];
 const CFG = {
+  smc: { t: "Smart Money Concepts", f: [["len", "Velas para un giro", "n", 5, 2, 30], ["est", "Quiebres BOS y CHoCH", "b", true], ["etq", "Etiquetas HH / HL / LH / LL", "b", true], ["ob", "Order blocks", "b", true], ["fvg", "Fair value gaps", "b", true], ["cu", "Color alcista", "c", "#2ee59d"], ["cd", "Color bajista", "c", "#ff6b81"]] },
+  sqz: { t: "Squeeze Momentum", f: [["bb", "Bollinger: longitud", "n", 20, 5, 100], ["bbm", "Bollinger: desvíos", "n", 2, 1, 4], ["kc", "Keltner: longitud", "n", 20, 5, 100], ["kcm", "Keltner: multiplicador", "n", 1.5, 0.5, 4]] },
+  ribbon: { t: "Cinta de medias", f: [["d", "Primera media", "n", 20, 2, 200], ["paso", "Separación", "n", 5, 1, 50], ["n", "Cantidad de medias", "n", 8, 2, 12]] },
+  lr: { t: "Canal de regresión lineal", f: [["len", "Velas", "n", 100, 10, 1000], ["k", "Desvíos", "n", 2, 0.5, 4], ["c", "Color", "c", "#4c8dff"]] },
+  vwap: { t: "VWAP anclado", f: [["c", "Color", "c", "#f5b942"]] },
   ursi: { t: "Ultimate RSI (LuxAlgo)", f: [["p", "Longitud", "n", 14, 2, 200], ["m", "Promedio", "s", "RMA", MAS_T], ["ps", "Línea de señal: longitud", "n", 14, 1, 200], ["ms", "Línea de señal: promedio", "s", "EMA", MAS_T], ["ob", "Sobrecompra", "n", 80, 50, 100], ["os", "Sobreventa", "n", 20, 0, 50], ["auto", "Color según la zona", "b", true], ["c", "Color de la línea", "c", "#c9d3e3"], ["cob", "Color de sobrecompra", "c", "#089981"], ["cos", "Color de sobreventa", "c", "#f23645"], ["cs", "Color de la señal", "c", "#ff5d00"], ["sig", "Mostrar la línea de señal", "b", true], ["zonas", "Pintar las zonas", "b", true]] },
   rsi: { t: "RSI", f: [["p", "Longitud", "n", 14, 2, 200], ["ob", "Sobrecompra", "n", 70, 50, 100], ["os", "Sobreventa", "n", 30, 0, 50], ["c", "Color", "c", "#c084fc"], ["mid", "Línea de 50", "b", true]] },
   macd: { t: "MACD", f: [["f", "Rápida", "n", 12, 1, 200], ["s", "Lenta", "n", 26, 2, 400], ["g", "Señal", "n", 9, 1, 100], ["cm", "Color del MACD", "c", "#4c8dff"], ["cs", "Color de la señal", "c", "#f5b942"], ["hist", "Mostrar el histograma", "b", true], ["cu", "Histograma positivo", "c", "#2ee59d"], ["cd", "Histograma negativo", "c", "#ff6b81"]] },
@@ -285,6 +296,7 @@ function tema() {
 
 // ---------- armado del gráfico ----------
 let chart = null, ro = null, capa = null;
+let ZONAS = null; // Smart Money Concepts: cajas, quiebres y etiquetas para la capa
 async function dibujar() {
   cortarVivo();
   if (capa) { capa.quitar(); capa = null; }
@@ -377,6 +389,21 @@ async function dibujar() {
   }
   if (on("psar")) line(pts(I.psar(h, l, P("psar").st, P("psar").mx)), P("psar").c, 1, 0, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 });
   if (on("st")) { const q = P("st"), s = I.supertrend(h, l, c, q.p, q.m); line(pts(s.line.map((x, i) => (s.dir[i] === 1 ? x : null))), q.cu, 2); line(pts(s.line.map((x, i) => (s.dir[i] === -1 ? x : null))), q.cd, 2); }
+  if (on("ribbon")) { const q = P("ribbon"); for (let j = 0; j < q.n; j++) { const per = q.d + j * q.paso; if (per < n) line(pts(I.ema(c, per)), `hsl(${150 - j * 16}, 70%, ${58 - j * 2}%)`, j === 0 ? 1.6 : 1); } }
+  if (on("lr")) { const q = P("lr"), r = I.regresion(c, q.len, q.k); if (r) { const mk = (off) => time.map((t, i) => (i < r.i0 ? { time: t } : { time: t, value: r.mid(i) + off })); line(mk(0), q.c, 1.5, 0, { lineStyle: 2, title: "Regresión" }); line(mk(r.sd), hexA(q.c, 0.8), 1); line(mk(-r.sd), hexA(q.c, 0.8), 1); } }
+  if (on("vwap")) { const [, br] = RANGOS.find(([k]) => k === st.rango) || RANGOS[2], vn = d.iv ? Math.min(n, 160) : br ? Math.max(20, Math.round(br / TF[st.tf])) : n, a = I.vwap(h, l, c, v, Math.max(0, n - vn)); line(pts(a), P("vwap").c, 2, 0, { title: "VWAP" }); LG.push({ lab: "VWAP", a, col: P("vwap").c }); }
+  // Smart Money Concepts: las zonas y marcas se dibujan en la capa de arriba del gráfico
+  ZONAS = null;
+  if (on("smc")) {
+    const q = P("smc"), z = I.smc(o, h, l, c, q.len), col = (dir) => (dir === 1 ? q.cu : q.cd);
+    ZONAS = {
+      cajas: [].concat(q.ob ? z.ob.map((b) => ({ i0: b.i0, top: b.top, bot: b.bot, col: col(b.dir), op: 0.16, txt: b.dir === 1 ? "OB alcista" : "OB bajista" })) : [],
+        q.fvg ? z.fvg.map((b) => ({ i0: b.i0, top: b.top, bot: b.bot, col: col(b.dir), op: 0.09, txt: "FVG" })) : []),
+      segs: q.est ? z.eventos.slice(-5).map((e) => ({ i0: e.i0, i1: e.i, p: e.p, col: col(e.dir), txt: e.tipo, dash: e.tipo === "BOS", abajo: e.dir === -1 })) : [],
+      etq: q.etq ? z.etiquetas.slice(-8).map((e) => ({ i: e.i, p: e.p, txt: e.txt, arriba: e.arriba, col: "#8a97ad" })) : [],
+    };
+    LG.push({ lab: `SMC: estructura ${z.tend === 1 ? "alcista" : z.tend === -1 ? "bajista" : "sin definir"}`, a: [], solo: true, col: col(z.tend || 1) });
+  }
 
   // paneles inferiores
   let pane = 0;
@@ -406,6 +433,14 @@ async function dibujar() {
     if (q.sig) line(pts(u.signal), q.cs, 1.5, p, { title: "Señal" });
     nivel(s2, q.ob, hexA(q.cob, 0.8)); nivel(s2, 50, "rgba(138,151,173,.35)"); nivel(s2, q.os, hexA(q.cos, 0.8));
     LG.push({ lab: "U-RSI", a: u.ursi, col: q.auto ? q.cob : q.c, d: 1 });
+  }
+  if (on("sqz")) {
+    const q = P("sqz"), p = panel(), z = I.squeeze(h, l, c, q.bb, q.bbm, q.kc, q.kcm);
+    const hs = chart.addSeries(LW.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, title: "Squeeze" }, p); hs.priceScale().applyOptions({ mode: 0 });
+    hs.setData(time.map((t, i) => (z.val[i] == null ? { time: t } : { time: t, value: z.val[i], color: z.val[i] >= 0 ? (i && z.val[i] > z.val[i - 1] ? "#2ee59d" : "#1d8f62") : (i && z.val[i] < z.val[i - 1] ? "#ff6b81" : "#a3394b") })));
+    const pt = chart.addSeries(LW.LineSeries, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 2.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, p);
+    pt.setData(time.map((t, i) => (z.on[i] == null ? { time: t } : { time: t, value: 0, color: z.on[i] === 1 ? "#ff6b81" : z.on[i] === 0 ? "#2ee59d" : "#8a97ad" })));
+    LG.push({ lab: "Squeeze", a: z.val, col: "#2ee59d", d: 2 });
   }
   if (on("rsi")) { const q = P("rsi"), p = panel(), a = I.rsi(c, q.p), s = line(pts(a), q.c, 1.5, p, { title: `RSI ${q.p}`, lastValueVisible: true }); nivel(s, q.ob); nivel(s, q.os); if (q.mid) nivel(s, 50, "rgba(138,151,173,.25)"); LG.push({ lab: "RSI", a, col: q.c, d: 1 }); }
   if (on("stoch")) { const q = P("stoch"), p = panel(), s = I.stoch(h, l, c, q.k, q.ks, q.d); const a = line(pts(s.k), q.ck, 1.5, p, { title: "%K", lastValueVisible: true }); line(pts(s.d), q.cd, 1.5, p, { title: "%D" }); nivel(a, q.ob); nivel(a, q.os); }
@@ -569,7 +604,7 @@ async function dibujar() {
     const dd = d.c[n - 1] < 1 ? 6 : 2, i0 = Math.max(0, n - vis);
     leg.innerHTML = `<b>${esc(st.t)}</b> <span class="lg-d">${fdt(time[i])}</span> A <b>${nf(d.o[i], dd)}</b> M <b>${nf(d.h[i], dd)}</b> m <b>${nf(d.l[i], dd)}</b> C <b class="${ch >= 0 ? "pos" : "neg"}">${nf(d.c[i], dd)}</b> <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>` +
       (st.prom && (ops.promMio || ops.promCoco) ? `<span class="lg-i">${ops.promMio ? `<span style="color:#4c8dff">Tu promedio ${nf(ops.promMio, dd)} (${pc(d.c[i] / ops.promMio - 1)})</span>` : ""}${ops.promCoco ? `<span style="color:#f5b942">Prom. Coco ${nf(ops.promCoco, dd)} (${pc(d.c[i] / ops.promCoco - 1)})</span>` : ""}</span>` : "") +
-      (LG.length ? `<span class="lg-i">${LG.map((x) => { const v = x.a[i]; if (v == null) return ""; if (x.cmp) { const b = x.a.slice(i0).find((y) => y != null); return `<span style="color:${x.col}">${esc(x.lab)} ${b ? pc(v / b - 1) : nf(v)}</span>`; } return `<span style="color:${x.col}">${esc(x.lab)} ${nf(v, x.d != null ? x.d : dd)}</span>`; }).join(" ")}</span>` : "");
+      (LG.length ? `<span class="lg-i">${LG.map((x) => { if (x.solo) return `<span style="color:${x.col}">${esc(x.lab)}</span>`; const v = x.a[i]; if (v == null) return ""; if (x.cmp) { const b = x.a.slice(i0).find((y) => y != null); return `<span style="color:${x.col}">${esc(x.lab)} ${b ? pc(v / b - 1) : nf(v)}</span>`; } return `<span style="color:${x.col}">${esc(x.lab)} ${nf(v, x.d != null ? x.d : dd)}</span>`; }).join(" ")}</span>` : "");
   };
   show(n - 1);
   let mirando = false;
@@ -584,7 +619,7 @@ async function dibujar() {
     terminar: (m) => { if (st.dib === "t" || st.dib === "f") { st.dib = null; st.dibA = null; } dibUI(); $("gDrawMsg").textContent = m; },
     mensaje: (m) => { $("gDrawMsg").textContent = m; },
     alCambiar: (a) => { $("gDX").hidden = $("gDU").hidden = !a.length; },
-    vp: { on: on("vp"), ...P("vp") }, fmt: (p) => nf(p, ddCapa),
+    vp: { on: on("vp"), ...P("vp") }, fmt: (p) => nf(p, ddCapa), zonas: () => ZONAS,
   });
   analisis(d, raw);
   calculadora(d, velasS);
@@ -910,6 +945,17 @@ function configurar(k) {
   if (!dlg.open) dlg.showModal();
 }
 
+// indicadores favoritos (como en TradingView): arriba en la lista y como botones rápidos arriba del gráfico
+const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+let FAV = new Set(); try { FAV = new Set(JSON.parse(LS.get("graf.fav") || '["macd","ursi","smc","sqz"]')); } catch (e) { FAV = new Set(); }
+const guardarFav = () => LS.set("graf.fav", JSON.stringify([...FAV]));
+function barraFav() {
+  const box = $("gFavBar"); if (!box) return;
+  const L = IND.filter((x) => FAV.has(x.k));
+  box.innerHTML = L.map((x) => `<button type="button" class="tgl gfav-i" data-fq="${x.k}" aria-pressed="${st.ind.has(x.k)}" title="${esc(x.d)}">★ ${esc(x.l.replace(/ \(.*\)$/, ""))}</button>`).join("");
+  box.hidden = !L.length;
+  box.querySelectorAll("[data-fq]").forEach((b) => (b.onclick = () => { const k = b.dataset.fq; if (st.ind.has(k)) st.ind.delete(k); else st.ind.add(k); save(); $("gIndN").textContent = nInd(); barraFav(); dibujar(); }));
+}
 function panelIndicadores() {
   const grupos = [...new Set(IND.map((x) => x.g))];
   const fila = (m, i) => `<div class="ma-row" data-mi="${i}">
@@ -922,8 +968,15 @@ function panelIndicadores() {
       <div id="gMaList">${MAS.map(fila).join("") || `<p class="sub ma-vacio">Todavía no agregaste ninguna.</p>`}</div>
       <div class="ma-add"><button type="button" class="btn sm" data-ma-add="sma">+ SMA</button><button type="button" class="btn sm" data-ma-add="ema">+ EMA</button>
       <span class="ma-sug">Rápidas: ${[["ema", 9], ["ema", 21], ["sma", 50], ["sma", 200]].map(([k, v]) => `<button type="button" class="chip" data-ma-q="${k}:${v}">${k.toUpperCase()} ${v}</button>`).join("")}</span></div></fieldset>`;
-  $("gIndList").innerHTML = medias + grupos.map((g) => `<fieldset><legend>${esc(g)}</legend>${IND.filter((x) => x.g === g).map((x) => `<label class="ind"><input type="checkbox" value="${x.k}" ${st.ind.has(x.k) ? "checked" : ""}><span><b>${esc(x.l)}</b><small>${esc(x.d)}</small></span></label>`).join("")}</fieldset>`).join("");
-  $("gIndList").querySelectorAll('input[type="checkbox"]').forEach((i) => (i.onchange = () => { if (i.checked) st.ind.add(i.value); else st.ind.delete(i.value); save(); $("gIndN").textContent = nInd(); }));
+  // cada indicador con su estrella de favorito; los favoritos van arriba y en la barra rápida
+  const filaInd = (x) => `<div class="ind-r" data-busca="${esc(norm(x.l + " " + x.d + " " + x.g))}"><label class="ind"><input type="checkbox" value="${x.k}" ${st.ind.has(x.k) ? "checked" : ""}><span><b>${esc(x.l)}</b><small>${esc(x.d)}</small></span></label><button type="button" class="ind-fav" data-fav="${x.k}" aria-pressed="${FAV.has(x.k)}" aria-label="${FAV.has(x.k) ? "Quitar de" : "Agregar a"} favoritos: ${esc(x.l)}" title="Favorito">★</button></div>`;
+  const favs = IND.filter((x) => FAV.has(x.k));
+  $("gIndList").innerHTML = `<label class="ind-q"><span class="vh">Buscar indicador</span><input id="gIndQ" type="search" placeholder="Buscar: RSI, Smart Money, Squeeze, medias…" autocomplete="off"></label>`
+    + `<fieldset class="ind-favs"><legend>★ Favoritos</legend>${favs.length ? favs.map(filaInd).join("") : `<p class="sub">Tocá la ★ de un indicador para tenerlo acá y en la barra de arriba del gráfico.</p>`}</fieldset>`
+    + medias + grupos.map((g) => `<fieldset class="ind-g"><legend>${esc(g)}</legend>${IND.filter((x) => x.g === g).map(filaInd).join("")}</fieldset>`).join("");
+  $("gIndList").querySelectorAll('input[type="checkbox"]').forEach((i) => (i.onchange = () => { if (i.checked) st.ind.add(i.value); else st.ind.delete(i.value); $("gIndList").querySelectorAll(`input[value="${i.value}"]`).forEach((j) => (j.checked = i.checked)); save(); $("gIndN").textContent = nInd(); barraFav(); }));
+  $("gIndList").querySelectorAll("[data-fav]").forEach((b) => (b.onclick = () => { const k = b.dataset.fav; if (FAV.has(k)) FAV.delete(k); else FAV.add(k); guardarFav(); const y = $("gIndList").scrollTop; panelIndicadores(); $("gIndList").scrollTop = y; barraFav(); }));
+  const q = $("gIndQ"); q.oninput = () => { const t = norm(q.value); $("gIndList").querySelectorAll(".ind-r").forEach((r) => (r.hidden = t && !r.dataset.busca.includes(t))); $("gIndList").querySelectorAll("fieldset").forEach((f) => { if (f.classList.contains("ma-box") || f.classList.contains("ind-favs")) { f.hidden = !!t; return; } f.hidden = !!t && ![...f.querySelectorAll(".ind-r")].some((r) => !r.hidden); }); };
   // medias: editar, agregar y quitar
   const L = $("gMaList");
   const otraVez = () => { save(); $("gIndN").textContent = nInd(); panelIndicadores(); };
@@ -980,7 +1033,14 @@ async function abrir() {
     $("gGo").onclick = () => elegir($("gTick").value);
     document.querySelectorAll("#gSub [data-gs]").forEach((b) => (b.onclick = () => sub(b.dataset.gs)));
     $("gIndBtn").onclick = () => { panelIndicadores(); $("gInd").showModal(); };
-    $("gIndOk").onclick = () => { $("gInd").close(); dibujar(); };
+    barraFav();
+    // "Ver más": las opciones del gráfico se pliegan (en el celular empiezan plegadas)
+    { const b = $("gOpcB"), box = $("gOpc"), abrir = (on) => { box.hidden = !on; b.setAttribute("aria-expanded", String(on)); b.textContent = on ? "Ver menos ▴" : "Ver más ▾"; LS.set("graf.opc", on ? "1" : "0"); };
+      abrir(LS.get("graf.opc") ? LS.get("graf.opc") === "1" : window.innerWidth >= 900); b.onclick = () => abrir(box.hidden); }
+    // barra de dibujo vertical, plegable como la de TradingView (en el celular empieza plegada)
+    { const b = $("gDrawTg"), bar = $("gDraw"), cb = $("gchartBox"), abrir = (on) => { bar.dataset.abierta = on ? "1" : "0"; $("gDrawIn").hidden = !on; cb.classList.toggle("dw-abierta", on); b.setAttribute("aria-expanded", String(on)); LS.set("graf.dw", on ? "1" : "0"); };
+      abrir(LS.get("graf.dw") ? LS.get("graf.dw") === "1" : window.innerWidth >= 900); b.onclick = () => abrir(bar.dataset.abierta !== "1"); }
+    $("gIndOk").onclick = () => { $("gInd").close(); barraFav(); dibujar(); };
     $("gIndClear").onclick = () => { st.ind.clear(); MAS = []; save(); panelIndicadores(); $("gIndN").textContent = 0; };
     toolbar();
     new MutationObserver(() => { if (chart && !$("p-graf").hidden) dibujar(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

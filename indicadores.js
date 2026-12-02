@@ -313,3 +313,83 @@ export function ultimateRsi(c, p = 14, tipo = "RMA", ps = 14, tipoS = "EMA") {
   if (g >= 0) maTipo(u.slice(g), ps, tipoS).forEach((v, k) => (sig[k + g] = v));
   return { ursi: u, signal: sig };
 }
+
+// ================= indicadores al estilo de la comunidad de TradingView (versiones propias del mismo concepto) =================
+
+// Smart Money Concepts: estructura del mercado (máximos y mínimos de giro), quiebres de estructura (BOS: el precio
+// rompe el último giro a favor de la tendencia; CHoCH: lo rompe en contra, posible cambio de tendencia), order blocks
+// (la última vela contraria antes del impulso que rompió) y fair value gaps (huecos entre la mecha de la vela 1 y la 3).
+export function smc(o, h, l, c, len = 5, maxOB = 4, maxFVG = 6) {
+  const n = c.length, piv = [];
+  for (let i = len; i < n - len; i++) {
+    let esH = true, esL = true;
+    for (let k = i - len; k <= i + len; k++) { if (k === i) continue; if (h[k] > h[i]) esH = false; if (l[k] < l[i]) esL = false; }
+    if (esH) piv.push({ i, p: h[i], t: "H" }); if (esL) piv.push({ i, p: l[i], t: "L" });
+  }
+  piv.sort((a, b) => a.i - b.i);
+  const eventos = [], ob = [], etiquetas = [];
+  let tend = 0, ultH = null, ultL = null, prevH = null, prevL = null, k = 0;
+  for (let i = 0; i < n; i++) {
+    // un giro se "confirma" len velas después
+    while (k < piv.length && piv[k].i + len <= i) {
+      const q = piv[k++];
+      if (q.t === "H") { etiquetas.push({ i: q.i, p: q.p, txt: prevH ? (q.p > prevH.p ? "HH" : "LH") : "H", arriba: true }); prevH = q; ultH = { ...q, roto: false }; }
+      else { etiquetas.push({ i: q.i, p: q.p, txt: prevL ? (q.p > prevL.p ? "HL" : "LL") : "L", arriba: false }); prevL = q; ultL = { ...q, roto: false }; }
+    }
+    if (ultH && !ultH.roto && c[i] > ultH.p) {
+      ultH.roto = true; eventos.push({ i, i0: ultH.i, p: ultH.p, tipo: tend === -1 ? "CHoCH" : "BOS", dir: 1 }); tend = 1;
+      for (let j = i - 1; j >= Math.max(ultH.i - len, 0); j--) if (c[j] < o[j]) { ob.push({ i0: j, top: h[j], bot: l[j], dir: 1 }); break; } // última vela bajista antes de la suba
+    }
+    if (ultL && !ultL.roto && c[i] < ultL.p) {
+      ultL.roto = true; eventos.push({ i, i0: ultL.i, p: ultL.p, tipo: tend === 1 ? "CHoCH" : "BOS", dir: -1 }); tend = -1;
+      for (let j = i - 1; j >= Math.max(ultL.i - len, 0); j--) if (c[j] > o[j]) { ob.push({ i0: j, top: h[j], bot: l[j], dir: -1 }); break; }
+    }
+  }
+  // order blocks vigentes: se borran cuando el precio cierra del otro lado
+  const vivos = ob.filter((z) => { for (let i = z.i0 + 1; i < n; i++) if ((z.dir === 1 && c[i] < z.bot) || (z.dir === -1 && c[i] > z.top)) return false; return true; }).slice(-maxOB);
+  // fair value gaps sin rellenar
+  const fvg = [];
+  for (let i = 2; i < n; i++) {
+    if (l[i] > h[i - 2]) fvg.push({ i0: i - 1, top: l[i], bot: h[i - 2], dir: 1 });
+    if (h[i] < l[i - 2]) fvg.push({ i0: i - 1, top: l[i - 2], bot: h[i], dir: -1 });
+  }
+  const fvgVivos = fvg.filter((z) => { for (let i = z.i0 + 2; i < n; i++) if ((z.dir === 1 && l[i] <= z.bot) || (z.dir === -1 && h[i] >= z.top)) return false; return true; }).slice(-maxFVG);
+  return { eventos, ob: vivos, fvg: fvgVivos, etiquetas, tend };
+}
+
+// Squeeze Momentum (idea de LazyBear, código abierto): "squeeze" cuando las Bollinger quedan dentro del Keltner (volatilidad
+// comprimida, suele anticipar un movimiento fuerte). Histograma = regresión lineal del precio contra el centro del rango.
+export function squeeze(h, l, c, bbLen = 20, bbMult = 2, kcLen = 20, kcMult = 1.5) {
+  const n = c.length, bb = bollinger(c, bbLen, bbMult), ma = sma(c, kcLen), rng = sma(trueRange(h, l, c), kcLen);
+  const on = [], val = [], base = [];
+  for (let i = 0; i < n; i++) {
+    if (bb.up[i] == null || ma[i] == null || rng[i] == null) { on.push(null); base.push(null); continue; }
+    const ku = ma[i] + rng[i] * kcMult, kl = ma[i] - rng[i] * kcMult;
+    on.push(bb.lo[i] > kl && bb.up[i] < ku ? 1 : bb.lo[i] < kl && bb.up[i] > ku ? 0 : 0.5);
+    let hh = -Infinity, ll = Infinity; for (let k = Math.max(0, i - kcLen + 1); k <= i; k++) { if (h[k] > hh) hh = h[k]; if (l[k] < ll) ll = l[k]; }
+    base.push(c[i] - ((hh + ll) / 2 + ma[i]) / 2);
+  }
+  for (let i = 0; i < n; i++) val.push(i < kcLen * 2 || base[i] == null ? null : linregUlt(base.slice(i - kcLen + 1, i + 1)));
+  return { val, on };
+}
+function linregUlt(y) { // valor de la recta de regresión en el último punto
+  const n = y.length; if (y.some((v) => v == null)) return null;
+  let sx = 0, sy = 0, sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sx += i; sy += y[i]; sxy += i * y[i]; sxx += i * i; }
+  const b = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1), a = (sy - b * sx) / n; return a + b * (n - 1);
+}
+
+// Canal de regresión lineal de las últimas N velas (centro ± k desvíos), como el de TradingView
+export function regresion(c, len = 100, k = 2) {
+  const n = c.length, m = Math.min(len, n); if (m < 5) return null;
+  const y = c.slice(n - m); let sx = 0, sy = 0, sxy = 0, sxx = 0;
+  for (let i = 0; i < m; i++) { sx += i; sy += y[i]; sxy += i * y[i]; sxx += i * i; }
+  const b = (m * sxy - sx * sy) / (m * sxx - sx * sx || 1), a = (sy - b * sx) / m;
+  let s2 = 0; for (let i = 0; i < m; i++) s2 += (y[i] - (a + b * i)) ** 2;
+  const sd = Math.sqrt(s2 / m), i0 = n - m;
+  return { i0, mid: (i) => a + b * (i - i0), sd: sd * k, pend: b };
+}
+
+// VWAP anclado: precio promedio ponderado por volumen desde una vela (por defecto, el comienzo de lo que estás viendo)
+export function vwap(h, l, c, v, desde = 0) {
+  let pv = 0, vv = 0; return c.map((x, i) => { if (i < desde) return null; const tp = (h[i] + l[i] + c[i]) / 3, vol = v && v[i] > 0 ? v[i] : 0; pv += tp * vol; vv += vol; return vv ? pv / vv : null; });
+}
