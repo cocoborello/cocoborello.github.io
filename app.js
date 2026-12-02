@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612022004";
+import { renderPro, alertasPropias } from "./pro.js?v=202612022011";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1286,6 +1286,36 @@ function renderComportamiento(A) {
   }).catch(() => {});
 }
 
+// ---------- bonos y ON: un solo lugar para guardarlos (este dispositivo + tu cuenta) ----------
+// Se guardan en el dispositivo (cc.bonos.<uid>, para que anden sin conexión) y en la cuenta (users/<uid>/bonos),
+// para verlos en todos lados. La primera vez que la cuenta los recibe, se suben los que ya estaban en el teléfono.
+const BK = () => "cc.bonos." + ((window.__auth && window.__auth.uid) || "anon");
+const idBono = (t) => String(t).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+const bonoLimpio = (b) => { const o = { t: String(b.t).slice(0, 12), vn: +b.vn }; if (b.pc > 0) o.pc = +b.pc; if (b.g) o.g = 1; if (b.mon === "ARS" || b.mon === "USD") o.mon = b.mon; if (b.imp) o.imp = 1; return o; };
+window.__bonosLeer = () => { try { const v = JSON.parse(localStorage.getItem(BK()) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+window.__bonosNube = null; // null: todavía no se sabe · true: la cuenta guarda bonos · false: las reglas no lo permiten
+window.__bonosGuardar = (L0, todos) => {
+  const L = (L0 || []).filter((b) => b && b.t && b.vn > 0).map(bonoLimpio), prev = todos ? [] : window.__bonosLeer(); // todos: subir todo (la primera vez)
+  try { localStorage.setItem(BK(), JSON.stringify(L)); } catch (e) { /* sin almacenamiento */ }
+  const Au = window.__auth;
+  if (Au && Au.putBono && window.__bonosNube !== false) {
+    const ids = new Set(L.map((b) => idBono(b.t)));
+    L.forEach((b) => { const p = prev.find((x) => idBono(x.t) === idBono(b.t)); if (!p || JSON.stringify(bonoLimpio(p)) !== JSON.stringify(b)) Au.putBono(idBono(b.t), b).catch(() => { window.__bonosNube = false; }); });
+    prev.forEach((b) => { if (!ids.has(idBono(b.t))) Au.delBono(idBono(b.t)).catch(() => {}); });
+  }
+  return L.length;
+};
+window.__setBonos = (docs) => {
+  window.__bonosNube = true;
+  const loc = window.__bonosLeer(), kS = "cc.bonosSync." + ((window.__auth && window.__auth.uid) || "anon");
+  let yaSync = false; try { yaSync = localStorage.getItem(kS) === "1"; localStorage.setItem(kS, "1"); } catch (e) { /* nada */ }
+  // primera vez: se suben los del teléfono. Después la cuenta manda (si quedó vacía, es porque los borraste en otro lado)
+  if (!docs.length && loc.length && !yaSync) { window.__bonosGuardar(loc, true); return; }
+  try { localStorage.setItem(BK(), JSON.stringify(docs.filter((b) => b && b.t && b.vn > 0).map(bonoLimpio))); } catch (e) { /* nada */ }
+  if (D) renderMia();
+  if (window.__argMisBonos) window.__argMisBonos();
+};
+
 // ---------- bonos y ON en Mi cartera ----------
 // Los que el usuario cargó en Argentina → Mi renta o vinieron en el archivo de su broker (cc.bonos.<uid>).
 // Se valúan con los precios de la solapa Argentina; solo se carga ese módulo si hay bonos.
@@ -1306,7 +1336,11 @@ function renderBonosMia(pl) {
     // el saldo: lo de las acciones + los bonos (todo en la moneda que elegiste)
     if (sal && !sal.hidden && r.valCCL > 0) {
       const vA = +sal.dataset.v || 0;
-      sal.insertAdjacentHTML("beforeend", `<div class="saldo-bonos"><span>Bonos, letras y ON <b>${usd(r.valCCL)}</b></span><span>Total con todo <b>${usd(vA + r.valCCL)}</b></span></div>`);
+      const tot = vA + r.valCCL, pA = tot > 0 ? vA / tot : 0;
+      sal.insertAdjacentHTML("beforeend", `<div class="saldo-bonos"><span>Acciones y CEDEARs <b>${usd(vA)}</b></span><span>Bonos, letras y ON <b>${usd(r.valCCL)}</b></span><span>Total con todo <b>${usd(tot)}</b></span>
+        <div class="comp" role="img" aria-label="Composición: ${pcu(pA)} en acciones y ${pcu(1 - pA)} en renta fija"><div class="comp-bar"><i class="comp-a" style="width:${(pA * 100).toFixed(1)}%"></i><i class="comp-b" style="width:${((1 - pA) * 100).toFixed(1)}%"></i></div>
+        <div class="comp-l"><span><i class="comp-a"></i>Acciones ${pcu(pA)}</span><span><i class="comp-b"></i>Renta fija ${pcu(1 - pA)}</span></div></div>
+        <p class="note">Las métricas de rendimiento, riesgo y comparación con el S&amp;P 500 son solo de tus acciones; los bonos tienen las suyas (TIR, cobros) en Posiciones.</p></div>`);
     }
   }).catch(() => {});
 }

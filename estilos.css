@@ -1586,3 +1586,10 @@ body.sig-on .inst-fab { display: none; } /* mientras se ve el aviso, el botón d
 .prow.bono .ptk { font-weight: 800; }
 .saldo-bonos { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; color: var(--mut); }
 .saldo-bonos b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.saldo-bonos .comp { flex-basis: 100%; display: grid; gap: 6px; margin-top: 4px; }
+.comp-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.comp-bar i { display: block; height: 100%; }
+.comp-a { background: var(--accent); } .comp-b { background: #f5b942; }
+.comp-l { display: flex; gap: 16px; font-size: 13px; }
+.comp-l i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.saldo-bonos .note { flex-basis: 100%; margin: 2px 0 0; font-size: 12.5px; }

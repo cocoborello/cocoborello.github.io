@@ -477,5 +477,26 @@ test("bonos que vendiste no quedan en tu cartera y los bonos van dentro de Posic
   await expect(page.locator('#dMia [data-k="nab"]')).toHaveText("1 acción · 2 bonos"); // AAPL del archivo + los 2 bonos
   await page.click('#dMia [data-st="res"]').catch(() => {});
   await expect(page.locator(".saldo-bonos")).toContainText("Total con todo");
+  await expect(page.locator(".saldo-bonos .comp-l")).toContainText("Renta fija");
+  expect(errores).toEqual([]);
+});
+
+test("los bonos se guardan en la cuenta: se suben los del teléfono la primera vez y llegan a otro dispositivo", async ({ page }) => {
+  const errores = await abrir(page); await sesion(page);
+  await page.evaluate(() => {
+    window.__nubeB = {};
+    window.__auth.putBono = async (id, o) => { window.__nubeB[id] = o; };
+    window.__auth.delBono = async (id) => { delete window.__nubeB[id]; };
+    localStorage.setItem("cc.bonos.prueba", JSON.stringify([{ t: "AL30D", vn: 600, pc: 48.71 }, { t: "DICP", vn: 6000, g: 1, mon: "ARS" }]));
+    window.__setBonos([]); // la cuenta todavía no tiene bonos: se suben los del teléfono
+  });
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__nubeB).sort())).toEqual(["AL30D", "DICP"]);
+  expect(await page.evaluate(() => window.__nubeB.DICP)).toEqual({ t: "DICP", vn: 6000, g: 1, mon: "ARS" });
+  // otro dispositivo cambió algo: llega desde la cuenta y reemplaza lo local
+  await page.evaluate(() => window.__setBonos([{ t: "GD30D", vn: 500 }]));
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cc.bonos.prueba")))).toEqual([{ t: "GD30D", vn: 500 }]);
+  // y borrar uno lo borra en la cuenta
+  await page.evaluate(() => { window.__nubeB = { GD30D: { t: "GD30D", vn: 500 } }; window.__bonosGuardar([]); });
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__nubeB))).toEqual([]);
   expect(errores).toEqual([]);
 });

@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612022004";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612022011";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -156,11 +156,12 @@ async function start() {
   $("outBtn").onclick = () => { sessionStorageSafe.del("cc.unlocked"); salir(); };
 
   // ---------- sesión ----------
-  let unsub = null, unsubD = null, unsubS = null, current = null;
+  let unsub = null, unsubD = null, unsubS = null, unsubB = null, current = null;
   A.onAuthStateChanged(auth, (u) => {
     current = u;
     if (unsub) { unsub(); unsub = null; }
     if (unsubD) { unsubD(); unsubD = null; }
+    if (unsubB) { unsubB(); unsubB = null; }
     if (unsubS) { unsubS(); unsubS = null; }
     $("miaAuth").hidden = !!u;
     $("miaApp").hidden = !u;
@@ -177,6 +178,7 @@ async function start() {
     $("whoName").textContent = u.displayName || u.email || "vos";
     const col = F.collection(db, "users", u.uid, "posiciones");
     const colD = F.collection(db, "users", u.uid, "dividendos");
+    const colB = F.collection(db, "users", u.uid, "bonos");
     window.__auth = {
       uid: u.uid,
       put: (id, o) => F.setDoc(F.doc(col, id), o),
@@ -186,6 +188,8 @@ async function start() {
       savePush: (o) => F.setDoc(F.doc(db, "push", u.uid), o),
       delPush: () => F.deleteDoc(F.doc(db, "push", u.uid)),
       delDiv: (id) => F.deleteDoc(F.doc(colD, id)),
+      putBono: (id, o) => F.setDoc(F.doc(colB, id), o),
+      delBono: (id) => F.deleteDoc(F.doc(colB, id)),
     };
     const tm = setTimeout(() => { $("mMsg").textContent = "Tarda en cargar tu cartera… revisá tu conexión."; }, 10000);
     unsub = F.onSnapshot(col, (s) => {
@@ -197,6 +201,9 @@ async function start() {
     window.__userEmailOk = !!u.emailVerified; // el resumen por email solo se activa con el email confirmado
     unsubS = F.onSnapshot(F.doc(db, "suscripciones", u.uid), (d) => { window.__setSub && window.__setSub(d.exists() ? d.data() : null); }, () => { window.__setSub && window.__setSub(null); });
     unsubD = F.onSnapshot(colD, (s) => { window.__setDiv && window.__setDiv(s.docs.map((d) => ({ id: d.id, data: d.data() }))); }, () => {});
+    // bonos y ON (renta fija): en la cuenta, así se ven en todos tus dispositivos. Si las reglas todavía no lo permiten,
+    // se siguen guardando solo en este dispositivo, sin romper nada.
+    unsubB = F.onSnapshot(colB, (s) => { window.__setBonos && window.__setBonos(s.docs.map((d) => d.data())); }, () => { window.__bonosNube = false; });
     bioUI();
     maybeLock();
   });

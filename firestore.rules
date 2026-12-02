@@ -23,6 +23,18 @@ service cloud.firestore {
         && request.resource.data.t is string && request.resource.data.t.size() <= 12
         && request.resource.data.f is string && request.resource.data.f.size() == 10 && request.resource.data.usd is number;
     }
+    // Bonos, letras y ON (renta fija) de cada usuario: el código, los nominales y, opcional, el precio de compra.
+    match /users/{uid}/bonos/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['t', 'vn', 'pc', 'g', 'mon', 'imp'])
+        && request.resource.data.t is string && request.resource.data.t.size() <= 12
+        && request.resource.data.vn is number && request.resource.data.vn > 0
+        && (!('pc' in request.resource.data) || request.resource.data.pc is number)
+        && (!('g' in request.resource.data) || request.resource.data.g is number)
+        && (!('mon' in request.resource.data) || request.resource.data.mon in ['ARS', 'USD'])
+        && (!('imp' in request.resource.data) || request.resource.data.imp is number);
+    }
     // Suscripción al resumen diario por email. La lee solo la cuenta bot que manda los emails
     // (verificada, con el email de Coco + "bot").
     match /suscripciones/{uid} {

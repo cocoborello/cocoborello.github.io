@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612022004";
-import { puntaje } from "./fundamental.js?v=202612022004";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612022004";
+import { mapaCalor } from "./mapacalor.js?v=202612022011";
+import { puntaje } from "./fundamental.js?v=202612022011";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612022011";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -456,7 +456,8 @@ function misBonos() { try { const v = JSON.parse(LS.get("cc.bonos." + uidB()) ||
 // los bonos "de mercado" (en pesos, letras, ON fuera de la lista: vienen del archivo del broker) no están en el editor de arriba:
 // se conservan siempre al guardar lo que se edita ahí
 const conMercado = (L) => L.filter((b) => b.t && b.vn > 0 && !b.g).concat(misBonos().filter((b) => b.g && !L.some((x) => x.t === b.t)));
-function guardarMisBonos(L) { LS.set("cc.bonos." + uidB(), JSON.stringify(conMercado(L))); if (window.__pushActivo && window.__pushActivo() && window.__pushResinc) window.__pushResinc(); }
+const guardarB = (L) => (window.__bonosGuardar ? window.__bonosGuardar(L) : LS.set("cc.bonos." + uidB(), JSON.stringify(L)));
+function guardarMisBonos(L) { guardarB(conMercado(L)); if (window.__pushActivo && window.__pushActivo() && window.__pushResinc) window.__pushResinc(); }
 function misBonosHTML() {
   if (!instrumentos().length) return "";
   return `<section class="card" id="ag-mis"><div class="card-h"><div><h2>Tus bonos y ON</h2><span class="sub">cargá los nominales que tenés y mirá cuánto valen hoy y cuándo cobrás</span></div></div>
@@ -477,7 +478,7 @@ function misBonosArmar() {
   const num = (v) => parseFloat(String(v || "").replace(/\./g, "").replace(",", "."));
   const leer = () => [...box.querySelectorAll(".rf-fila")].map((f) => ({ t: f.querySelector("select").value, vn: num(f.querySelector("[data-mv]").value), pc: num(f.querySelector("[data-mp]").value) || null }));
   box.querySelectorAll("select,input").forEach((e) => e.addEventListener(e.tagName === "SELECT" ? "change" : "change", () => { guardarMisBonos(leer()); misBonosCalc(); }));
-  box.querySelectorAll("input").forEach((e) => e.addEventListener("input", () => { LS.set("cc.bonos." + uidB(), JSON.stringify(conMercado(leer()))); misBonosCalc(); }));
+  box.querySelectorAll("input").forEach((e) => e.addEventListener("input", () => { LS.set("cc.bonos." + uidB(), JSON.stringify(conMercado(leer()))); misBonosCalc(); })); // mientras escribís, solo en el dispositivo; al terminar (change) se guarda en la cuenta
   box.querySelectorAll("[data-mq]").forEach((b) => (b.onclick = () => { const f = leer(); f.splice(+b.dataset.mq, 1); guardarMisBonos(f); misBonosArmar(); misBonosCalc(); }));
   const mas = $("agMisMas"); if (mas) mas.onclick = () => { const k = box.querySelectorAll(".rf-fila").length, f = document.createElement("div"); f.innerHTML = `<div class="rf-fila rf-fila3"><select data-mt="${k}" aria-label="Bono u ON ${k + 1}">${opt("")}</select><input inputmode="decimal" data-mv="${k}" placeholder="Nominales" aria-label="Nominales ${k + 1}"><input inputmode="decimal" data-mp="${k}" placeholder="Compra US$ (opcional)" aria-label="Precio de compra cada 100 nominales ${k + 1}"><button type="button" class="btn ghost sm" data-mq="${k}" aria-label="Quitar ${k + 1}">×</button></div>`; const fila = f.firstElementChild; box.appendChild(fila);
     fila.querySelectorAll("select,input").forEach((e) => e.addEventListener("change", () => { guardarMisBonos(leer()); misBonosCalc(); }));
@@ -521,7 +522,7 @@ function pesosArmar() {
     if (!v) return msg(`No encontré ${t} cotizando hoy en BYMA. Revisá el código (si es un bono en dólares, elegilo en la lista de arriba).`, "err");
     const mon = v.p > 1000 ? "ARS" : /[DC]$/.test(t) ? "USD" : "ARS";
     const L = misBonos().filter((x) => x.t !== t).concat([{ t, vn, ...(pc > 0 ? { pc } : {}), g: 1, mon }]);
-    LS.set("cc.bonos." + uidB(), JSON.stringify(L));
+    guardarB(L);
     ["agPesT", "agPesV", "agPesP"].forEach((id) => ($(id).value = ""));
     msg(`Listo: ${t} agregado (${nf(vn, 0)} nominales). También aparece en Mi cartera.`, "ok");
     mercadoCalc();
@@ -535,7 +536,7 @@ async function mercadoCalc() {
   const tot = P.reduce((s2, x) => s2 + (x.usdV || 0), 0);
   box.innerHTML = `<h3 class="ag-h3">Bonos, letras y ON a precio de mercado</h3><p class="sub">Vinieron del archivo de tu broker. Se valúan con su último precio en BYMA${mepHoy() ? `; los en pesos se pasan al MEP de hoy (${"$ " + nf(mepHoy(), 0)})` : ""}. En total ≈ <b>${usd(tot)}</b>.</p>
     <ul class="mb-lista">${P.map((x) => filaMercado(x).replace("</li>", `<button type="button" class="btn ghost sm mb-quitar" data-mgq="${esc(x.t)}" aria-label="Quitar ${esc(x.t)}">×</button></li>`)).join("")}</ul>`;
-  box.querySelectorAll("[data-mgq]").forEach((b) => (b.onclick = () => { LS.set("cc.bonos." + uidB(), JSON.stringify(misBonos().filter((x) => x.t !== b.dataset.mgq))); mercadoCalc(); }));
+  box.querySelectorAll("[data-mgq]").forEach((b) => (b.onclick = () => { guardarB(misBonos().filter((x) => x.t !== b.dataset.mgq)); mercadoCalc(); }));
 }
 function misBonosCalc() {
   mercadoCalc();
@@ -740,6 +741,7 @@ function cablear(box) {
 }
 window.__argentina = render;
 window.__argDatos = () => cargar().then(() => A);
+window.__argMisBonos = () => { if ($("agMisF")) { misBonosArmar(); misBonosCalc(); } }; // cuando llegan bonos de la cuenta
 // "Tus bonos y ON" también en Mi cartera (los que cargaste a mano o vinieron en el archivo de tu broker)
 window.__misBonosCartera = () => cargar().then(async () => {
   const I = Object.fromEntries(instrumentos().map((x) => [x.t, x]));

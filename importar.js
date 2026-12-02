@@ -308,7 +308,7 @@ function guardarBonosImp(reemplazar) {
     const enArch = new Set(BONOSIMP.map((b) => b.t));
     L = L.filter((x) => !BONOSVENDIDOS.includes(x.t) && !(reemplazar && x.imp && !enArch.has(x.t)));
     BONOSIMP.forEach((b) => { const i = L.findIndex((x) => x.t === b.t); if (i >= 0) L[i] = { ...L[i], ...b }; else L.push(b); });
-    localStorage.setItem(k, JSON.stringify(L.filter((b) => b.t && b.vn > 0)));
+    if (window.__bonosGuardar) window.__bonosGuardar(L); else localStorage.setItem(k, JSON.stringify(L.filter((b) => b.t && b.vn > 0)));
     if (window.__pushActivo && window.__pushActivo() && window.__pushResinc) window.__pushResinc();
     return BONOSIMP.length;
   } catch (e) { return 0; }
