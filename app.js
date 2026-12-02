@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021220";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021227";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1513,3 +1513,53 @@ load();
 // botones que antes tenían el código adentro del HTML (la política de seguridad no permite código suelto)
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-cerrar-dlg]"); if (b) { const d = b.closest("dialog"); if (d) d.close(); } });
 { const b = $("prefHelp"); if (b) b.addEventListener("click", () => { $("prefPop").hidden = true; $("helpOpen").click(); }); }
+
+// ---------- al llegar al final de una sección, seguir deslizando pasa a la siguiente (Mi cartera, Cartera Coco, Argentina) ----------
+{
+  const pill = document.createElement("button");
+  pill.type = "button"; pill.className = "sig-sec"; pill.hidden = true;
+  pill.innerHTML = `<span class="sig-t">Seguí bajando</span><b class="sig-n"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><i class="sig-p"></i>`;
+  document.body.appendChild(pill);
+  // la sección siguiente del panel que se está viendo (botones de sub-solapa en orden)
+  const siguiente = () => {
+    const panel = [...document.querySelectorAll("main.panel, .panel")].find((p) => !p.hidden && p.offsetParent !== null);
+    if (!panel || !["p-mia", "p-coco", "p-arg"].includes(panel.id)) return null;
+    const B = [...panel.querySelectorAll("[data-st], [data-ags]")].filter((b) => b.offsetParent !== null);
+    const i = B.findIndex((b) => b.getAttribute("aria-selected") === "true");
+    return i >= 0 && i < B.length - 1 ? { panel, btn: B[i + 1] } : null;
+  };
+  const alFinal = () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 6;
+  let sig = null, carga = 0, tRueda = 0, y0 = null;
+  const pintar = () => { pill.style.setProperty("--p", Math.min(1, carga).toFixed(3)); };
+  const actualizar = () => {
+    sig = alFinal() && !document.body.classList.contains("as-open") && !document.querySelector("dialog[open]") ? siguiente() : null;
+    if (sig) { pill.querySelector(".sig-n").textContent = sig.btn.textContent.trim(); pill.setAttribute("aria-label", "Ir a " + sig.btn.textContent.trim()); }
+    pill.hidden = !sig; document.body.classList.toggle("sig-on", !!sig); if (!sig) { carga = 0; pintar(); }
+  };
+  const pasar = () => {
+    if (!sig) return; const { panel, btn } = sig; carga = 0; pintar(); pill.hidden = true;
+    btn.click(); if (window.__vibrar) window.__vibrar(12);
+    // arrancar la sección nueva desde arriba (debajo del encabezado y las sub-solapas)
+    requestAnimationFrame(() => {
+      const cont = panel.querySelector("[data-sp]:not([hidden]), .ag-p:not([hidden])"), nav = panel.querySelector(".subnav");
+      if (!cont) return; const hdr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdr")) || 0;
+      const y = cont.getBoundingClientRect().top + window.scrollY - hdr - (nav ? nav.offsetHeight : 0) - 10;
+      if (window.scrollY > y) window.scrollTo({ top: Math.max(0, y) });
+      setTimeout(actualizar, 300);
+    });
+  };
+  pill.addEventListener("click", pasar);
+  window.addEventListener("scroll", actualizar, { passive: true });
+  window.addEventListener("resize", actualizar);
+  document.addEventListener("click", () => setTimeout(actualizar, 50));
+  // celular: seguir empujando hacia arriba con el dedo estando al final
+  window.addEventListener("touchstart", (e) => { y0 = alFinal() && sig ? e.touches[0].clientY : null; carga = 0; }, { passive: true });
+  window.addEventListener("touchmove", (e) => { if (y0 == null || !sig) return; carga = Math.max(0, (y0 - e.touches[0].clientY) / 140); pintar(); if (carga >= 1) { y0 = null; pasar(); } }, { passive: true });
+  window.addEventListener("touchend", () => { y0 = null; if (carga < 1) { carga = 0; pintar(); } }, { passive: true });
+  // compu: seguir girando la rueda estando al final
+  window.addEventListener("wheel", (e) => {
+    if (!sig || e.deltaY <= 0 || !alFinal()) return;
+    clearTimeout(tRueda); carga += Math.min(e.deltaY, 120) / 420; pintar();
+    if (carga >= 1) pasar(); else tRueda = setTimeout(() => { carga = 0; pintar(); }, 500);
+  }, { passive: true });
+}

@@ -114,7 +114,7 @@
   const ios = () => { if (!sw) { const l = document.createElement("label"), i = document.createElement("input"); i.type = "checkbox"; i.setAttribute("switch", ""); l.style.cssText = "position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none"; l.setAttribute("aria-hidden", "true"); i.tabIndex = -1; l.appendChild(i); document.body.appendChild(l); sw = l; } sw.click(); };
   window.__vibrar = (ms = 8) => {
     try { if (localStorage.getItem("cc.vibrar") === "0") return; } catch (e) { /* sin almacenamiento */ }
-    try { if (navigator.vibrate) { navigator.vibrate(ms); return; } if (/iP(hone|ad|od)/.test(navigator.userAgent)) ios(); } catch (e) { /* sin vibración */ }
+    try { const u = navigator.userActivation; if (navigator.vibrate) { if (!u || u.hasBeenActive) navigator.vibrate(ms); return; } if (/iP(hone|ad|od)/.test(navigator.userAgent)) ios(); } catch (e) { /* sin vibración */ }
   };
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-bnav],.tab,[data-st],[data-ags],[data-gs],.as-fab,.as-sug button,[data-fu]")) window.__vibrar(8);

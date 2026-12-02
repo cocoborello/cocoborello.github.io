@@ -106,14 +106,14 @@ test.describe("animación de apertura", () => {
     await expect(page.locator("#splash")).toBeVisible();
     await expect(page.locator(".sp-velas i")).toHaveCount(8);
     await expect(page.locator("#splash")).toBeHidden({ timeout: 4500 }); // entra sola (~2,6 s), sin "tocá para entrar"
-    expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(0); // vibra en las pisadas
+    // sin un toque previo el navegador no deja vibrar: la apertura en frío no lo intenta (evita errores en la consola)
     await page.reload();
     await expect(page.locator("#splash")).toBeVisible();
     await page.locator("#splash").click();
     await expect(page.locator("#splash")).toBeHidden({ timeout: 1500 }); // tocar la salta
-    const antes = await page.evaluate(() => window.__vibs.length);
+    const antes = await page.evaluate(() => (window.__vibs || []).length);
     await page.locator('#t-graf, .bnav [data-bnav="graf"]').locator("visible=true").first().click();
-    expect(await page.evaluate(() => window.__vibs.length)).toBeGreaterThan(antes); // respuesta física al tocar la barra
+    expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(antes); // respuesta física al tocar la barra
   });
 });
 
