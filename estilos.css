@@ -832,7 +832,7 @@ body.as-open .inst-fab, body.noscroll .inst-fab { display: none; }
 .gtopl .gleg { position: static; right: auto; }
 .gind-c { display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
 .ichip { display: inline-flex; align-items: center; pointer-events: auto; border-radius: 6px; background: color-mix(in srgb, var(--surface) 82%, transparent); border: 1px solid var(--line); font-size: 11.5px; overflow: hidden; }
-.ichip button { border: 0; background: none; color: var(--ink-2); font: 600 11.5px var(--f); cursor: pointer; padding: 2px 6px; min-height: 22px; }
+.ichip button { border: 0; background: none; color: var(--ink-2); font: 600 11.5px var(--f); cursor: pointer; padding: 2px 6px; min-height: 24px; min-width: 24px; } /* WCAG 2.2: al menos 24 × 24 px */
 .ichip-x { color: var(--mut) !important; border-left: 1px solid var(--line) !important; font-size: 14px !important; padding: 0 7px !important; }
 .ichip-x:hover { color: var(--neg) !important; background: var(--neg-soft) !important; }
 .gtec.fs .gind-c { max-width: 70%; }
@@ -1607,7 +1607,7 @@ body.sig-on .inst-fab { display: none; } /* mientras se ve el aviso, el botón d
 .bf-g4 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 720px) { .bf-datos, .bf-g4 { grid-template-columns: 1fr; } .bf-col { border-right: 0; } }
 .bf-g4 > div { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
-.bf-g4 h4 { margin: 2px 0 4px; font-size: 14px; text-align: center; }
+.bf-g4 .bf-h { margin: 2px 0 4px; font-size: 14px; text-align: center; }
 .bf-t td, .bf-t th { font-variant-numeric: tabular-nums; }
 .bf-t tr.bf-hoy td { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 700; }
 .bf-t tr.bf-pago td { color: var(--mut); }

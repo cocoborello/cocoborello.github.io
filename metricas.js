@@ -64,6 +64,7 @@ export function comportamiento(lista, valorHoy, hoy, S = {}) {
     dG, dP, nG: cerr.filter((e) => e.pv > e.px).length, nP: cerr.filter((e) => e.pv < e.px).length, top, nActivos: resT.length, medidas, enMax, costoAnual, valorHoy };
 }
 
+const escM = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nf = (x, d = 0) => (x == null || !isFinite(x) ? "—" : Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const usd = (x) => (x == null || !isFinite(x) ? "—" : (x < 0 ? "−" : "+") + "US$ " + nf(Math.abs(x), 2));
 const chip = (estado) => {
@@ -118,9 +119,9 @@ export function htmlComportamiento(m, oculto) {
   if (!m.top || m.top.peso == null || m.nActivos < 2) { e4 = "info"; t4 = "Concentración del resultado"; d4 = "Cuando tengas ganancias en más de un activo te mostramos cuánto depende tu resultado de uno solo."; }
   else {
     e4 = m.top.peso <= 0.4 ? "ok" : m.top.peso <= 0.7 ? "mirar" : "mal";
-    t4 = m.top.peso <= 0.4 ? "Resultado repartido" : m.top.peso <= 0.7 ? `Mucho depende de ${m.top.t}` : `Casi todo viene de ${m.top.t}`;
-    d4 = `${m.top.t} aporta el ${nf(m.top.peso * 100)} % de lo que ganaste (${$(usd(m.top.g))}). ` + (m.top.peso <= 0.4 ? "Tu ganancia no depende de un solo acierto." : "Si ese activo se da vuelta, se va buena parte de tu resultado: pensá si querés tomar algo de ganancia o diversificar.");
-    p4 = `${m.top.t} · ${nf(m.top.peso * 100)} % de la ganancia`;
+    t4 = m.top.peso <= 0.4 ? "Resultado repartido" : m.top.peso <= 0.7 ? `Mucho depende de ${escM(m.top.t)}` : `Casi todo viene de ${escM(m.top.t)}`;
+    d4 = `${escM(m.top.t)} aporta el ${nf(m.top.peso * 100)} % de lo que ganaste (${$(usd(m.top.g))}). ` + (m.top.peso <= 0.4 ? "Tu ganancia no depende de un solo acierto." : "Si ese activo se da vuelta, se va buena parte de tu resultado: pensá si querés tomar algo de ganancia o diversificar.");
+    p4 = `${escM(m.top.t)} · ${nf(m.top.peso * 100)} % de la ganancia`;
   }
   // 5) compras en máximos
   let e5, t5, d5, p5 = "";

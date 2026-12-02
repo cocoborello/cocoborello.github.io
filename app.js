@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612022308";
+import { renderPro, alertasPropias } from "./pro.js?v=202612022340";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1623,10 +1623,12 @@ document.querySelector(".tabs").addEventListener("keydown", (e) => {
 const getJSON = (f) => fetch(f, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
 // El dólar MEP y CCL ya los bajó prefs.js al abrir: se reusan (solo se vuelven a pedir al tocar Actualizar).
 const serieDolar = (k, btn) => (!btn && window.PREF && PREF.serieP && PREF.serieP[k]) || getJSON(`data/${k}.json`);
+// cede el turno al navegador (para que atienda toques y pinte) entre tareas pesadas
+const ceder = () => new Promise((r) => (window.scheduler && window.scheduler.yield ? window.scheduler.yield().then(r) : setTimeout(r, 0)));
 function load(btn) {
   if (btn) { btn.disabled = true; $("refMsg").textContent = "Buscando los últimos precios…"; }
   const prev = hoyMia();
-  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), noticias(), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), serieDolar("mep", btn), serieDolar("ccl", btn), cargarVivo()]).then(([c, p, n, dv, rs, cal, mh, ch]) => {
+  return Promise.allSettled([getJSON("data/cartera.json"), getJSON("data/precios.json"), noticias(), getJSON("data/dividendos.json"), getJSON("data/resumen.json"), getJSON("data/calendario.json"), serieDolar("mep", btn), serieDolar("ccl", btn), cargarVivo()]).then(async ([c, p, n, dv, rs, cal, mh, ch]) => {
     const hist = (x) => (x.status === "fulfilled" && Array.isArray(x.value) ? x.value.filter((y) => y.venta > 0).map((y) => [String(y.fecha).slice(0, 10), +y.venta]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) : null);
     MEPH = hist(mh) || MEPH; CCLH = hist(ch) || CCLH;
     if (cal.status === "fulfilled" && cal.value && cal.value.ev) CAL = cal.value;
@@ -1638,7 +1640,14 @@ function load(btn) {
       for (const t in PR.cierres) { const a = PR.cierres[t], s = []; for (let i = 0; i < F.length; i++) if (a[i] != null) s.push([F[i], a[i]]); PRS[t] = s; }
     }
     if (n.status === "fulfilled" && n.value) NEWS = n.value;
-    fillDatalist(); renderCoco(); renderMia(); renderNews(); reIni();
+    // se dibuja primero la solapa que estás mirando y las demás después, en tandas cortas: así el teléfono no se traba
+    // (antes todo de una sola vez: ~200 ms sin responder a los toques en un celular común)
+    const visible = ["coco", "mia", "news"].find((k) => !$("p-" + k).hidden) || "inicio";
+    const pasos = { coco: renderCoco, mia: renderMia, news: renderNews, inicio: reIni };
+    const orden = [visible].concat(["inicio", "mia", "coco", "news"].filter((k) => k !== visible));
+    fillDatalist();
+    for (const k of orden) { pasos[k](); await ceder(); }
+    if (visible !== "inicio") reIni();
     if (btn) $("refMsg").textContent = VIVO && VIVO.fecha === hoyMia() && VIVO.abierto ? `Listo: precios en vivo de las ${horaVivo()} h.` : hoyMia() !== prev ? `Listo: precios al ${fd(hoyMia())}.` : `Ya tenés lo último: precios al ${fd(hoyMia())}.`;
   }).finally(() => { if (btn) btn.disabled = false; });
 }
@@ -1669,7 +1678,7 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-ce
   document.body.appendChild(pill);
   // la sección siguiente del panel que se está viendo (botones de sub-solapa en orden)
   const siguiente = () => {
-    const panel = [...document.querySelectorAll("main.panel, .panel")].find((p) => !p.hidden && p.offsetParent !== null);
+    const panel = [...document.querySelectorAll(".panel")].find((p) => !p.hidden && p.offsetParent !== null);
     if (!panel || !["p-mia", "p-coco", "p-arg"].includes(panel.id)) return null;
     const B = [...panel.querySelectorAll("[data-st], [data-ags]")].filter((b) => b.offsetParent !== null);
     const i = B.findIndex((b) => b.getAttribute("aria-selected") === "true");

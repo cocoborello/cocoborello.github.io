@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612022308";
-import { puntaje } from "./fundamental.js?v=202612022308";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612022308";
+import { mapaCalor } from "./mapacalor.js?v=202612022340";
+import { puntaje } from "./fundamental.js?v=202612022340";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612022340";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -640,7 +640,7 @@ function fichaPro(x, a) {
     </div>
     <div class="rf-alerta"><label>Avisame cuando la TIR llegue a <input inputmode="decimal" id="agTirObj" placeholder="${nf(a.tir * 100 + (a.tir > 0.1 ? -1 : 1), 1)}" aria-label="TIR objetivo en por ciento"> %</label><button type="button" class="btn ghost sm" id="agTirOk">Avisame</button><span class="msg" id="agTirMsg" aria-live="polite"></span></div>
     <div class="bf-tabs" role="tablist" aria-label="Detalle del bono">${[["gra", "Gráficos"], ["sen", "Sensibilidad"], ["des", "Desarrollo"], ["sim", "Simulador"], ["emi", "Emisión"]].map(([k, l], i) => `<button type="button" role="tab" data-bft="${k}" aria-selected="${i === 0}">${l}</button>`).join("")}</div>
-    <div class="bf-p" data-bfp="gra"><div class="bf-g4"><div><h4>Precio</h4><div id="bfGP"><p class="sub">Cargando historial…</p></div></div><div><h4>TIR</h4><div id="bfGT"></div></div><div><h4>Paridad</h4><div id="bfGR"></div></div><div><h4>Duration Macaulay</h4><div id="bfGD"></div></div></div></div>
+    <div class="bf-p" data-bfp="gra"><div class="bf-g4"><div><h3 class="bf-h">Precio</h3><div id="bfGP"><p class="sub">Cargando historial…</p></div></div><div><h3 class="bf-h">TIR</h3><div id="bfGT"></div></div><div><h3 class="bf-h">Paridad</h3><div id="bfGR"></div></div><div><h3 class="bf-h">Duration Macaulay</h3><div id="bfGD"></div></div></div></div>
     <div class="bf-p" data-bfp="sen" hidden>${sensibilidadHTML(a)}</div>
     <div class="bf-p" data-bfp="des" hidden>${desarrolloHTML(a)}</div>
     <div class="bf-p" data-bfp="sim" hidden><div class="bf-sim"><label>Nominales (láminas VN) <input id="bfVN" inputmode="decimal" value="1000"></label><span class="sub">o</span><label>Quiero invertir US$ <input id="bfUSD" inputmode="decimal" placeholder="ej. 5000"></label></div><div id="bfSimR"></div></div>
@@ -662,7 +662,7 @@ function emisionHTML(x, a, tipo) {
   const F = flujos(a.serie), fila = (l, v) => `<tr><th>${l}</th><td>${v}</td></tr>`;
   return `<div class="tbl-wrap"><table class="mtab bf-emi"><tbody>
     ${fila("Emisor", esc(x.emisor || (tipo === "Soberano" ? "República Argentina" : "Banco Central de la República Argentina")))}${fila("Tipo", esc(tipo))}${fila("Ley", esc(a.ley))}
-    ${x.clase ? fila("Clase", esc(x.clase)) : ""}${fila("Emisión", fd(x.emision || "2020-09-04"))}${fila("Vencimiento", fd(a.venc))}
+    ${x.clase ? fila("Clase", esc(x.clase)) : ""}${fila("Emisión", esc(fd(x.emision || "2020-09-04")))}${fila("Vencimiento", fd(a.venc))}
     ${fila("Interés", esc(x.interes_txt || "Escalonado (step-up), pagadero cada 6 meses (9 de enero y 9 de julio)"))}${fila("Amortización", esc(x.amort_txt || `En cuotas: ${F.filter((f) => f.am > 0).length} pagos de capital desde el ${fd((F.find((f) => f.am > 0) || {}).f || a.venc)}`))}
     ${x.isin ? fila("ISIN", esc(x.isin)) : ""}${fila("Moneda de pago", "Dólares")}${fila("Pagos que quedan", String(a.fut.length))}${fila("Cobrás en total (c/100)", "US$ " + nf(a.cobra, 2))}
     </tbody></table></div>`;
