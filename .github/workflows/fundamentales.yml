@@ -1,9 +1,9 @@
-# Baja los datos fundamentales de cada empresa (Yahoo Finance) una vez por semana.
+# Baja los datos fundamentales de las empresas principales (Yahoo Finance) cada día hábil, después del cierre.
 name: Actualizar fundamentales
 
 on:
   schedule:
-    - cron: "15 12 * * 6"   # sábados 9:15 hora argentina
+    - cron: "55 22 * * 1-5"   # respaldo: 19:55 hora argentina (el motor "Tiempo real" la dispara 18:55)
   workflow_dispatch:
   push:
     branches: [main]

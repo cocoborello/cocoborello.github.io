@@ -168,7 +168,18 @@ def main():
 
     # ---------- fundamentales: los más viejos primero ----------
     estado = leer(os.path.join(out, "fund-estado.json"), {})
-    pend = sorted([t for t in ok], key=lambda t: estado.get(t, "0000"))[:n_fund]  # primero los que nunca tuvieron
+    # orden: 1) los que nunca tuvieron datos, 2) los que presentaron balance después de la última bajada, 3) los más viejos
+    hoy = time.strftime("%Y-%m-%d")
+
+    def presento(t):
+        f = leer(os.path.join(out, "fund", t + ".json"), {})
+        ts = f.get("balance_ts") or f.get("balance_ini")
+        if not ts:
+            return False
+        d = time.strftime("%Y-%m-%d", time.gmtime(ts))
+        return estado.get(t, "0000") < d <= hoy
+
+    pend = sorted(ok, key=lambda t: (0 if t not in estado else 1 if presento(t) else 2, estado.get(t, "0000")))[:n_fund]
     hechos = 0
     for t in pend:
         try:
@@ -183,6 +194,54 @@ def main():
         time.sleep(1.0)
     escribir(os.path.join(out, "fund-estado.json"), estado)
     print(f"fundamentales: {hechos} actualizados hoy · {len(estado)} en total")
+    escribir(os.path.join(out, "sectores.json"), sectores(os.path.join(out, "fund")))
+
+
+# ---------- referencias por sector: percentiles de cada métrica, para comparar a cada empresa con sus pares ----------
+def metricas(f):
+    """Las mismas métricas que calcula fundamental.js (derivar), con los datos del archivo."""
+    g = lambda k: f.get(k) if isinstance(f.get(k), (int, float)) else None  # noqa: E731
+    m = {k: g(k) for k in ("per", "per_fwd", "ev_ebitda", "p_ventas", "margen_bruto", "margen_operativo", "margen_neto", "roe", "crec_ventas")}
+    cap, fcf, ventas, deuda, caja, ebitda = g("capitalizacion"), g("fcf"), g("ventas"), g("deuda"), g("caja"), g("ebitda")
+    m["fcf_yield"] = fcf / cap if fcf is not None and cap else None
+    m["margen_fcf"] = fcf / ventas if fcf is not None and ventas else None
+    m["deuda_ebitda"] = (deuda - (caja or 0)) / ebitda if deuda is not None and ebitda and ebitda > 0 else None
+    a, b = f.get("anual") or {}, f.get("balance") or {}
+    try:
+        op, pn, dd, cj = a["operativo"][-1], b["pn"][-1], b.get("deuda", [0])[-1] or 0, b.get("caja", [0])[-1] or 0
+        tasa = (a.get("tasa_impuesto") or [None])[-1]
+        tasa = tasa if isinstance(tasa, (int, float)) and 0 <= tasa <= 0.5 else 0.21
+        ic = pn + dd - cj
+        m["roic"] = op * (1 - tasa) / ic if op is not None and pn and ic > 0 else None
+    except (KeyError, IndexError, TypeError):
+        m["roic"] = None
+    for k in ("per", "per_fwd", "ev_ebitda"):  # múltiplos negativos (pérdidas) no son comparables
+        if m[k] is not None and m[k] <= 0:
+            m[k] = None
+    return m
+
+
+def sectores(carpeta):
+    grupos = {}
+    for nom in os.listdir(carpeta):
+        f = leer(os.path.join(carpeta, nom), {})
+        if not f or f.get("etf") or not f.get("sector"):
+            continue
+        m = metricas(f)
+        for k, v in m.items():
+            if v is not None and math.isfinite(v):
+                grupos.setdefault(f["sector"], {}).setdefault(k, []).append(v)
+                grupos.setdefault("_todas", {}).setdefault(k, []).append(v)
+
+    def pct(vals):
+        vals = sorted(vals)
+        q = lambda p: vals[min(len(vals) - 1, max(0, round(p * (len(vals) - 1))))]  # noqa: E731
+        return [round(q(p), 4) for p in (0.1, 0.25, 0.5, 0.75, 0.9)]
+    out = {"actualizado": time.strftime("%Y-%m-%d"), "s": {}}
+    for sec, ms in grupos.items():
+        out["s"][sec] = {k: pct(v) + [len(v)] for k, v in ms.items() if len(v) >= 12}
+    print("sectores:", {k: len(v) for k, v in out["s"].items()})
+    return out
 
 
 if __name__ == "__main__":

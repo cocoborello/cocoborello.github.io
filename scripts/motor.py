@@ -6,7 +6,7 @@ Este motor corre hasta ~5 h 40 min y, antes del límite de GitHub, se relanza so
   · noticias (scripts/noticias.py) cada 10 minutos de 7 a 23 (hora argentina), cada 30 minutos de noche;
     precios y noticias se publican en la rama "datos" (no disparan una publicación de la página);
   · dispara a su hora los otros flujos: Argentina (12:10, 14:40, 17:25), precios del cierre (18:40),
-    avisos (19:15), base ampliada (19:30), email (20:20) y fundamentales (sábados 9:15).
+    avisos (19:15), base ampliada (19:30), email (20:20) y fundamentales de las principales (18:55).
 El estado (qué se disparó hoy) queda en motor.json de la rama datos, así un relevo no repite nada.
 
 Uso (lo corre .github/workflows/tiempo-real.yml): python scripts/motor.py <carpeta_rama_datos>
@@ -31,7 +31,7 @@ INICIO, LIMITE = time.time(), float(os.environ.get("MOTOR_MINUTOS", "340")) * 60
 # (flujo, días de la semana (0 = lunes), hora argentina "HH:MM")
 TAREAS = [("argentina.yml", range(5), "12:10"), ("argentina.yml", range(5), "14:40"), ("argentina.yml", range(5), "17:25"),
           ("precios.yml", range(5), "18:40"), ("avisos.yml", range(5), "19:15"), ("base-amplia.yml", range(5), "19:30"),
-          ("emails.yml", range(5), "20:20"), ("fundamentales.yml", [5], "09:15")]
+          ("emails.yml", range(5), "20:20"), ("fundamentales.yml", range(5), "18:55")]
 
 
 def log(*a):

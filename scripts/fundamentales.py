@@ -19,7 +19,7 @@ CAMPOS = [
     # info de Yahoo → nombre corto
     ("longName", "nombre"), ("sector", "sector"), ("industry", "industria"), ("country", "pais"),
     ("fullTimeEmployees", "empleados"), ("website", "web"), ("longBusinessSummary", "descripcion_en"),
-    ("currency", "moneda"), ("currentPrice", "precio"), ("regularMarketPrice", "precio2"),
+    ("currency", "moneda"), ("financialCurrency", "moneda_fin"), ("currentPrice", "precio"), ("regularMarketPrice", "precio2"),
     ("marketCap", "capitalizacion"), ("enterpriseValue", "ev"),
     ("trailingPE", "per"), ("forwardPE", "per_fwd"), ("pegRatio", "peg"), ("trailingPegRatio", "peg2"),
     ("priceToBook", "p_vl"), ("priceToSalesTrailing12Months", "p_ventas"), ("enterpriseToEbitda", "ev_ebitda"),
@@ -38,6 +38,7 @@ CAMPOS = [
     ("targetMeanPrice", "objetivo_medio"), ("targetHighPrice", "objetivo_max"), ("targetLowPrice", "objetivo_min"),
     ("recommendationKey", "recomendacion"), ("recommendationMean", "recomendacion_num"),
     ("numberOfAnalystOpinions", "analistas"), ("sharesOutstanding", "acciones"),
+    ("earningsTimestampStart", "balance_ini"), ("earningsTimestamp", "balance_ts"), ("mostRecentQuarter", "ult_trimestre"),
     ("heldPercentInsiders", "insiders"), ("heldPercentInstitutions", "institucionales"), ("shortPercentOfFloat", "short"),
     # ETF
     ("totalAssets", "activos_etf"), ("yield", "rend_etf"), ("netExpenseRatio", "gastos_etf"),
@@ -52,11 +53,17 @@ FILAS = {
     "neto": ["Net Income", "Net Income Common Stockholders"],
     "eps": ["Diluted EPS", "Basic EPS"],
     "ebitda": ["EBITDA", "Normalized EBITDA"],
+    "tasa_impuesto": ["Tax Rate For Calcs"],
+    "intereses": ["Interest Expense", "Interest Expense Non Operating"],
+    "acciones_dil": ["Diluted Average Shares", "Basic Average Shares"],
 }
 FILAS_BAL = {"activos": ["Total Assets"], "pasivos": ["Total Liabilities Net Minority Interest"], "pn": ["Stockholders Equity", "Common Stock Equity"],
-             "caja": ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"], "deuda": ["Total Debt"]}
+             "caja": ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"], "deuda": ["Total Debt"],
+             "activo_corriente": ["Current Assets"], "pasivo_corriente": ["Current Liabilities"], "deuda_lp": ["Long Term Debt"],
+             "ganancias_retenidas": ["Retained Earnings"], "acciones": ["Ordinary Shares Number", "Share Issued"]}
 FILAS_CF = {"flujo_operativo": ["Operating Cash Flow"], "capex": ["Capital Expenditure"], "fcf": ["Free Cash Flow"],
-            "recompras": ["Repurchase Of Capital Stock"], "dividendos": ["Cash Dividends Paid", "Common Stock Dividend Paid"]}
+            "recompras": ["Repurchase Of Capital Stock"], "dividendos": ["Cash Dividends Paid", "Common Stock Dividend Paid"],
+            "sbc": ["Stock Based Compensation"]}
 
 
 def limpio(v):
@@ -100,6 +107,53 @@ def uno(t):
                     out[nombre] = tb
             except Exception as e:  # noqa: BLE001 - un estado faltante no frena el resto
                 print(f"{t}: sin {nombre} ({e})")
+        out.update(extras(tk))
+    return out
+
+
+def num(v):
+    try:
+        v = float(v)
+        return None if math.isnan(v) or math.isinf(v) else v
+    except (TypeError, ValueError):
+        return None
+
+
+def extras(tk):
+    """Métricas "modernas" que no vienen en info: revisiones de las estimaciones y compras de directivos."""
+    out = {}
+    try:  # cómo cambió en 90 días la ganancia por acción que esperan los analistas para el año que viene
+        tr = tk.eps_trend
+        if tr is not None and not tr.empty:
+            for per, nom in (("+1y", "rev_eps_1a"), ("0y", "rev_eps_0a")):
+                if per in tr.index:
+                    a, b = num(tr.loc[per].get("current")), num(tr.loc[per].get("90daysAgo"))
+                    if a is not None and b and b > 0:
+                        out[nom] = round(a / b - 1, 4)
+    except Exception:  # noqa: BLE001
+        pass
+    try:  # cuántos analistas subieron o bajaron su estimación en los últimos 30 días
+        rv = tk.eps_revisions
+        if rv is not None and not rv.empty and "0y" in rv.index:
+            r = rv.loc["0y"]
+            up, dn = num(r.get("upLast30days")), num(r.get("downLast30days") if "downLast30days" in r else r.get("downLast30Days"))
+            if up is not None:
+                out["rev_sube"] = int(up)
+            if dn is not None:
+                out["rev_baja"] = int(dn)
+    except Exception:  # noqa: BLE001
+        pass
+    try:  # compras netas de directivos en 6 meses (% de sus acciones)
+        ip = tk.insider_purchases
+        if ip is not None and not ip.empty:
+            col0 = ip.columns[0]
+            for _, r in ip.iterrows():
+                if "% Net Shares" in str(r[col0]):
+                    v = num(r.get("Shares"))
+                    if v is not None:
+                        out["insider_neto"] = round(v, 4)
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

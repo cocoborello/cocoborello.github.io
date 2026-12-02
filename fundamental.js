@@ -18,49 +18,68 @@ const menor = (g, r) => (v) => (v == null ? null : v <= g ? "g" : v >= r ? "r" :
 const mayor = (g, r) => (v) => (v == null ? null : v >= g ? "g" : v <= r ? "r" : "y");
 const positivo = (fn) => (v) => (v == null ? null : v <= 0 ? "r" : fn(v));
 
+const pp = (x) => (x == null || !isFinite(x) ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(Math.abs(x * 100), 1) + " pp");
+const entre = (a, b) => (v) => (v == null ? null : v >= a && v <= b ? "g" : "y");
+
+// Cada métrica: [clave, nombre, formato, regla (verde / amarillo / rojo), explicación, comparación con el sector ("+" más es mejor, "-" menos es mejor)]
 const CATS = [
-  { k: "val", t: "Valuación", d: "¿Está cara o barata respecto de lo que gana?", m: [
-    ["per", "P/E (precio / ganancia)", veces, positivo(menor(15, 35)), "Cuántos años de ganancias pagás. Menos de 15 es barato; más de 35, caro."],
-    ["per_fwd", "P/E proyectado", veces, positivo(menor(15, 30)), "Igual que el P/E pero con la ganancia esperada para los próximos 12 meses."],
+  { k: "cal", t: "Calidad del negocio", d: "¿Es un buen negocio, que gana plata de verdad y la reinvierte bien?", m: [
+    ["roic", "ROIC (retorno sobre el capital invertido)", pct, mayor(0.15, 0.07), "Cuánto gana el negocio por cada dólar invertido en él (deuda + capital de los accionistas). Si supera el 9-10 %, que es lo que cuesta ese capital, la empresa crea valor; es la métrica preferida de los inversores profesionales.", "+"],
+    ["roe", "ROE (retorno sobre patrimonio)", pct, mayor(0.15, 0.08), "Cuánto gana sobre el capital de los accionistas.", "+"],
+    ["margen_bruto", "Margen bruto", pct, mayor(0.4, 0.2), "Lo que queda de cada venta después del costo directo. Alto = poder para fijar precios.", "+"],
+    ["margen_operativo", "Margen operativo", pct, mayor(0.15, 0.05), "Lo que queda después de todos los gastos del negocio.", "+"],
+    ["margen_fcf", "Margen de flujo de caja libre", pct, mayor(0.1, 0), "Efectivo que realmente le queda después de invertir, por cada dólar vendido.", "+"],
+    ["calidad_ganancias", "Calidad de las ganancias (caja ÷ ganancia)", veces, mayor(1, 0.8), "Flujo operativo dividido la ganancia neta. Si es 1 o más, las ganancias están respaldadas por plata que entra de verdad y no solo por números contables."],
+    ["sbc_ventas", "Pago en acciones a empleados ÷ ventas", pct, menor(0.03, 0.1), "Parte de las ventas que se paga con acciones nuevas. Es un costo que no se ve en la caja pero diluye al accionista; típico de las tecnológicas."],
+    ["piotroski", "Piotroski F-Score", (x) => `${x} / 9`, mayor(7, 3), "9 pruebas contables (rentabilidad, deuda, liquidez, eficiencia) comparando el último año con el anterior. 7 a 9 = empresa que mejora; 0 a 3 = empresa que se deteriora."],
+  ] },
+  { k: "val", t: "Valuación", d: "¿El precio es razonable para lo que gana y lo que va a ganar?", m: [
+    ["mos", "Margen de seguridad (vs. valor razonable)", pcs, mayor(0.15, -0.1), "Diferencia entre el valor razonable estimado (ver más abajo) y el precio de hoy. Positivo: cotiza por debajo de lo que vale."],
+    ["per_fwd", "P/E proyectado", veces, positivo(menor(15, 30)), "Cuántos años de la ganancia esperada para los próximos 12 meses pagás.", "-"],
+    ["per", "P/E (precio ÷ ganancia)", veces, positivo(menor(15, 35)), "Cuántos años de ganancias actuales pagás.", "-"],
     ["peg", "PEG (P/E ÷ crecimiento)", (x) => nf(x, 2), positivo(menor(1, 2.2)), "Ajusta el P/E por el crecimiento. Menos de 1 suele ser atractivo."],
-    ["p_ventas", "Precio / ventas", veces, menor(3, 10), "Cuánto pagás por cada dólar de ventas."],
-    ["p_vl", "Precio / valor libros", veces, menor(3, 10), "Precio contra el patrimonio contable."],
-    ["ev_ebitda", "EV / EBITDA", veces, positivo(menor(12, 25)), "Valor de la empresa (con deuda) contra su ganancia operativa. Menos de 12 es razonable."],
-    ["fcf_yield", "Rendimiento del flujo de caja libre", pct, mayor(0.05, 0.02), "Caja libre que genera por año sobre lo que vale en bolsa. Más de 5 % es atractivo; es como el \"interés\" que te paga el negocio."],
+    ["ev_ebitda", "EV / EBITDA", veces, positivo(menor(12, 25)), "Valor de la empresa (con su deuda) contra su ganancia operativa.", "-"],
+    ["fcf_yield", "Rendimiento del flujo de caja libre", pct, mayor(0.05, 0.02), "Caja libre que genera por año sobre lo que vale en bolsa. Más de 5 % es atractivo: es como el \"interés\" que te paga el negocio.", "+"],
+    ["p_ventas", "Precio / ventas", veces, menor(3, 10), "Cuánto pagás por cada dólar de ventas.", "-"],
   ] },
-  { k: "ren", t: "Rentabilidad", d: "¿Es rentable con lo que vende y con los activos que tiene?", m: [
-    ["margen_bruto", "Margen bruto", pct, mayor(0.4, 0.2), "Lo que queda de cada venta después del costo directo."],
-    ["margen_operativo", "Margen operativo", pct, mayor(0.15, 0.05), "Lo que queda después de todos los gastos del negocio."],
-    ["margen_neto", "Margen neto", pct, mayor(0.1, 0.03), "La ganancia final por cada dólar vendido."],
-    ["roe", "ROE (retorno sobre patrimonio)", pct, mayor(0.15, 0.08), "Cuánto gana sobre el capital de los accionistas."],
-    ["roa", "ROA (retorno sobre activos)", pct, mayor(0.07, 0.03), "Cuánto gana sobre todo lo que tiene."],
-    ["margen_fcf", "Margen de flujo de caja libre", pct, mayor(0.1, 0), "Efectivo que realmente le queda después de invertir, por cada dólar vendido."],
-  ] },
-  { k: "cre", t: "Crecimiento", d: "¿Está creciendo?", m: [
-    ["crec_ventas", "Ventas (interanual)", pcs, mayor(0.1, 0), "Cuánto crecieron las ventas contra el mismo trimestre del año pasado."],
-    ["crec_ganancias", "Ganancias (interanual)", pcs, mayor(0.1, 0), "Cuánto crecieron las ganancias contra el año pasado."],
+  { k: "cre", t: "Crecimiento", d: "¿Crece, y crece cada vez mejor?", m: [
+    ["crec_ventas", "Ventas (interanual)", pcs, mayor(0.1, 0), "Cuánto crecieron las ventas contra el mismo trimestre del año pasado.", "+"],
     ["crec_ventas_3a", "Ventas, promedio anual 3 años", pcs, mayor(0.08, 0), "Crecimiento anual compuesto de las ventas en los últimos años."],
+    ["crec_ganancias", "Ganancias (interanual)", pcs, mayor(0.1, 0), "Cuánto crecieron las ganancias contra el año pasado."],
     ["crec_eps_fwd", "Ganancia por acción esperada", pcs, mayor(0.1, 0), "Cuánto se espera que crezca la ganancia por acción el próximo año."],
+    ["exp_margen", "Expansión del margen operativo", pp, mayor(0.01, -0.02), "Cuánto mejoró el margen operativo contra el año anterior (en puntos). Si crece vendiendo más y ganando más por cada venta, el negocio escala."],
     ["regla40", "Regla del 40 (crecimiento + margen de caja)", pct, mayor(0.4, 0.15), "Suma del crecimiento de ventas y el margen de flujo libre. Más de 40 % es una empresa que crece y a la vez genera caja."],
+    ["rev_eps", "Revisión de estimaciones (90 días)", pcs, mayor(0.03, -0.03), "Cuánto cambió la ganancia que esperan los analistas para el año próximo en los últimos 3 meses. Que la suban es una de las señales más fuertes de que al negocio le va mejor de lo previsto."],
   ] },
-  { k: "sal", t: "Salud financiera", d: "¿Puede pagar lo que debe?", m: [
-    ["deuda_pn_x", "Deuda / patrimonio", veces, menor(0.5, 1.5), "Cuánta deuda tiene por cada dólar de patrimonio. Menos de 0,5 es conservador."],
-    ["deuda_ebitda", "Deuda neta / EBITDA", veces, (v) => (v == null ? null : v <= 1 ? "g" : v >= 3 ? "r" : "y"), "Cuántos años de ganancia operativa necesita para pagar su deuda neta."],
+  { k: "sol", t: "Solidez financiera", d: "¿Aguanta un mal año? ¿Puede pagar lo que debe?", m: [
+    ["deuda_ebitda", "Deuda neta / EBITDA", veces, (v) => (v == null ? null : v <= 1 ? "g" : v >= 3 ? "r" : "y"), "Cuántos años de ganancia operativa necesita para pagar su deuda neta. Negativo = tiene más caja que deuda.", "-"],
+    ["cobertura", "Cobertura de intereses", veces, mayor(8, 3), "Cuántas veces la ganancia operativa cubre los intereses de la deuda. Menos de 3 es ajustado."],
+    ["altman", "Altman Z-Score (riesgo de quiebra)", (x) => nf(x, 1), mayor(3, 1.8), "Combina liquidez, ganancias acumuladas, rentabilidad, valor de mercado y ventas. Más de 3 = zona segura; menos de 1,8 = zona de riesgo."],
     ["liquidez_corriente", "Liquidez corriente", veces, mayor(1.5, 1), "Activos de corto plazo contra deudas de corto plazo. Más de 1,5 es cómodo."],
-    ["prueba_acida", "Prueba ácida", veces, mayor(1, 0.7), "Como la liquidez, pero sin contar el inventario."],
+    ["dilucion", "Dilución (cambio de acciones en el año)", pcs, menor(0, 0.03), "Si la cantidad de acciones sube, tu porción de la empresa se achica. Negativo = recompra acciones (bueno para vos)."],
     ["caja_neta", "Caja neta (caja − deuda)", plata, (v) => (v == null ? null : v >= 0 ? "g" : "y"), "Si es positiva, tiene más plata que deuda."],
   ] },
-  { k: "div", t: "Dividendos", d: "¿Reparte ganancias y es sostenible?", m: [
+  { k: "mom", t: "Tendencia y momentum", d: "¿El mercado ya está acompañando o todavía no?", m: [
+    ["vs200", "Precio vs. media de 200 días", pcs, mayor(0.03, -0.05), "Arriba de la media de 200 días = tendencia de fondo alcista. Comprar contra la tendencia suele salir caro."],
+    ["vs50", "Precio vs. media de 50 días", pcs, mayor(0.02, -0.05), "Tendencia de corto plazo."],
+    ["dist_max", "Distancia al máximo de 52 semanas", pcs, mayor(-0.1, -0.35), "Cerca del máximo = fuerza. Muy lejos puede ser oportunidad o señal de problemas."],
+    ["rev_neta", "Analistas que suben vs. bajan estimaciones (30 días)", (v, x) => `${x.rev_sube ?? 0} ↑ · ${x.rev_baja ?? 0} ↓`, mayor(0.3, -0.3), "Cuántos analistas subieron y cuántos bajaron su estimación de ganancias en el último mes."],
+  ] },
+  { k: "mer", t: "Analistas y accionistas", d: "¿Qué esperan los analistas y cómo trata la empresa a sus accionistas?", m: [
+    ["potencial", "Potencial al precio objetivo", pcs, mayor(0.15, 0), "Distancia entre el precio de hoy y el precio objetivo promedio de los analistas."],
+    ["recomendacion_num", "Recomendación promedio", (x) => nf(x, 1) + " / 5", menor(2, 3.2), "1 = compra fuerte · 3 = mantener · 5 = venta fuerte."],
+    ["ret_accionista", "Retorno al accionista (dividendos + recompras)", pct, mayor(0.04, 0), "Plata que la empresa devolvió a sus accionistas en el último año, sobre lo que vale en bolsa."],
+    ["insider_neto", "Compras netas de los directivos (6 meses)", pcs, (v) => (v == null ? null : v > 0 ? "g" : v <= -0.1 ? "r" : "y"), "Si los que manejan la empresa compran acciones con su plata, es buena señal. Vender es más común (cobran en acciones) y pesa menos."],
+    ["short", "Acciones vendidas en corto", pct, menor(0.03, 0.1), "Mucho corto indica que muchos apuestan a la baja."],
+    ["beta", "Beta (volatilidad vs. mercado)", (x) => nf(x, 2), (v) => (v == null ? null : v <= 1.2 ? "g" : v >= 1.8 ? "r" : "y"), "Mayor a 1: se mueve más que el mercado (sube y baja más fuerte)."],
+  ] },
+  { k: "div", t: "Dividendos", d: "¿Reparte ganancias y es sostenible? (se muestra, no suma ni resta)", m: [
     ["rend_dividendo_x", "Rendimiento por dividendo", pct, (v) => (v == null ? null : v >= 0.02 ? "g" : v > 0 ? "y" : "n"), "Dividendo anual sobre el precio."],
     ["payout", "Payout (parte de la ganancia repartida)", pct, (v) => (v == null || v === 0 ? null : v <= 0.6 ? "g" : v >= 0.9 ? "r" : "y"), "Si reparte más del 90 % de lo que gana, el dividendo puede estar en riesgo."],
   ] },
-  { k: "ana", t: "Analistas y mercado", d: "¿Qué esperan los analistas?", m: [
-    ["potencial", "Potencial al precio objetivo", pcs, mayor(0.15, 0), "Distancia entre el precio de hoy y el precio objetivo promedio de los analistas."],
-    ["recomendacion_num", "Recomendación promedio", (x) => nf(x, 1) + " / 5", menor(2, 3.2), "1 = compra fuerte · 3 = mantener · 5 = venta fuerte."],
-    ["beta", "Beta (volatilidad vs. mercado)", (x) => nf(x, 2), (v) => (v == null ? null : v <= 1.2 ? "g" : v >= 1.8 ? "r" : "y"), "Mayor a 1: se mueve más que el mercado."],
-    ["short", "Acciones vendidas en corto", pct, menor(0.03, 0.1), "Mucho corto indica que muchos apuestan a la baja."],
-  ] },
 ];
+// en bancos y aseguradoras estas métricas no se leen igual: se muestran pero no se puntúan
+const NO_FIN = ["roic", "margen_bruto", "margen_fcf", "calidad_ganancias", "fcf_yield", "ev_ebitda", "deuda_ebitda", "cobertura", "altman", "liquidez_corriente"];
 const PUNTOS = { g: 1, y: 0.5, r: 0 };
 const ETIQ = { g: "Bueno", y: "Normal", r: "Débil", n: "—" };
 
@@ -68,6 +87,9 @@ const SECTORES = { "Technology": "Tecnología", "Communication Services": "Comun
   "Consumer Defensive": "Consumo básico", "Healthcare": "Salud", "Financial Services": "Financieras", "Energy": "Energía", "Utilities": "Servicios públicos",
   "Industrials": "Industria", "Basic Materials": "Materiales", "Real Estate": "Inmobiliario" };
 const PAISES = { "United States": "EE. UU.", "Argentina": "Argentina", "China": "China", "Taiwan": "Taiwán", "Uruguay": "Uruguay", "Brazil": "Brasil", "Canada": "Canadá", "Netherlands": "Países Bajos", "Ireland": "Irlanda", "Sweden": "Suecia", "Luxembourg": "Luxemburgo", "Cayman Islands": "Islas Caimán", "United Kingdom": "Reino Unido", "Switzerland": "Suiza" };
+
+const ult = (a, i = 1) => (Array.isArray(a) && a.length >= i ? a[a.length - i] : null);
+const ok = (v) => v != null && isFinite(v);
 
 function derivar(f0) {
   // precio en vivo (data912 / Action "Precios en vivo"): se recalculan los múltiplos que dependen del precio
@@ -78,46 +100,169 @@ function derivar(f0) {
     if (f0.max_52s != null && pv > f0.max_52s) y.max_52s = pv; if (f0.min_52s != null && pv < f0.min_52s) y.min_52s = pv;
     return y; })() : f0;
   const x = { ...f };
-  x.precio = f.precio || f.precio2;
+  const p = (x.precio = f.precio || f.precio2);
+  // si los balances están en otra moneda que la acción (ADR de Taiwán, China, Brasil…) los cocientes con la capitalización no sirven
+  const mismaMoneda = !f.moneda_fin || !f.moneda || f.moneda_fin === f.moneda;
   x.peg = f.peg ?? f.peg2;
   x.deuda_pn_x = f.deuda_pn != null ? f.deuda_pn / 100 : null;
   x.margen_fcf = f.fcf != null && f.ventas ? f.fcf / f.ventas : null;
-  x.caja_neta = f.caja != null && f.deuda != null ? f.caja - f.deuda : null;
+  x.caja_neta = mismaMoneda && f.caja != null && f.deuda != null ? f.caja - f.deuda : null;
   x.deuda_ebitda = f.deuda != null && f.ebitda > 0 ? (f.deuda - (f.caja || 0)) / f.ebitda : null;
-  x.potencial = f.objetivo_medio && x.precio ? f.objetivo_medio / x.precio - 1 : null;
+  x.potencial = f.objetivo_medio && p ? f.objetivo_medio / p - 1 : null;
   // Yahoo cambió el formato del rendimiento por dividendo (a veces 0,5 = 0,5 %)
-  x.rend_dividendo_x = f.dividendo_anual && x.precio ? f.dividendo_anual / x.precio : f.rend_dividendo == null ? null : f.rend_dividendo / 100;
+  x.rend_dividendo_x = f.dividendo_anual && p ? f.dividendo_anual / p : f.rend_dividendo == null ? null : f.rend_dividendo / 100;
   x.crec_eps_fwd = f.eps > 0 && f.eps_fwd ? f.eps_fwd / f.eps - 1 : null;
-  x.fcf_yield = f.fcf != null && f.capitalizacion > 0 ? f.fcf / f.capitalizacion : null;
+  x.fcf_yield = mismaMoneda && f.fcf != null && f.capitalizacion > 0 ? f.fcf / f.capitalizacion : null;
   x.regla40 = f.crec_ventas != null && x.margen_fcf != null ? f.crec_ventas + x.margen_fcf : null;
-  const v = f.anual && f.anual.ventas ? f.anual.ventas.filter((a) => a != null && a > 0) : [];
+  const A = f.anual || {}, B = f.balance || {}, F = f.flujos || {};
+  const v = A.ventas ? A.ventas.filter((a) => a != null && a > 0) : [];
   x.crec_ventas_3a = v.length >= 3 ? Math.pow(v[v.length - 1] / v[0], 1 / (v.length - 1)) - 1 : null;
+  // ROIC = ganancia operativa después de impuestos ÷ (patrimonio + deuda − caja)
+  const op = ult(A.operativo), pn = ult(B.pn), tasa0 = ult(A.tasa_impuesto), tasa = ok(tasa0) && tasa0 >= 0 && tasa0 <= 0.5 ? tasa0 : 0.21;
+  const ic = ok(pn) ? pn + (ult(B.deuda) || 0) - (ult(B.caja) || 0) : null;
+  x.roic = ok(op) && ic > 0 ? (op * (1 - tasa)) / ic : null;
+  const ne = ult(A.neto), fo = ult(F.flujo_operativo);
+  x.calidad_ganancias = ok(fo) && ne > 0 ? fo / ne : null;
+  x.sbc_ventas = ok(ult(F.sbc)) && ult(v) ? ult(F.sbc) / ult(v) : null;
+  const mo = (i) => (ok(ult(A.operativo, i)) && ult(A.ventas, i) > 0 ? ult(A.operativo, i) / ult(A.ventas, i) : null);
+  x.exp_margen = ok(mo(1)) && ok(mo(2)) ? mo(1) - mo(2) : null;
+  const int = ult(A.intereses);
+  x.cobertura = ok(op) && ok(int) && Math.abs(int) > 0 ? op / Math.abs(int) : null;
+  const sh = B.acciones && B.acciones.filter(ok).length >= 2 ? B.acciones.filter(ok) : A.acciones_dil ? A.acciones_dil.filter(ok) : [];
+  x.dilucion = sh.length >= 2 && ult(sh, 2) > 0 ? ult(sh) / ult(sh, 2) - 1 : null;
+  x.rev_eps = f.rev_eps_1a ?? f.rev_eps_0a ?? null;
+  x.rev_neta = (f.rev_sube || 0) + (f.rev_baja || 0) > 0 ? ((f.rev_sube || 0) - (f.rev_baja || 0)) / ((f.rev_sube || 0) + (f.rev_baja || 0)) : null;
+  x.vs200 = p && f.media_200 ? p / f.media_200 - 1 : null;
+  x.vs50 = p && f.media_50 ? p / f.media_50 - 1 : null;
+  x.dist_max = p && f.max_52s ? p / f.max_52s - 1 : null;
+  const dv = ult(F.dividendos), rc = ult(F.recompras);
+  x.ret_accionista = mismaMoneda && f.capitalizacion > 0 && (ok(dv) || ok(rc)) ? (Math.abs(dv || 0) + Math.abs(rc || 0)) / f.capitalizacion : null;
+  // Altman Z (empresas no financieras)
+  const ta = ult(B.activos), tl = ult(B.pasivos), wc = ok(ult(B.activo_corriente)) && ok(ult(B.pasivo_corriente)) ? ult(B.activo_corriente) - ult(B.pasivo_corriente) : null;
+  x.altman = mismaMoneda && ta > 0 && tl > 0 && ok(wc) && ok(ult(B.ganancias_retenidas)) && ok(op) && f.capitalizacion > 0 && ult(v)
+    ? 1.2 * wc / ta + 1.4 * ult(B.ganancias_retenidas) / ta + 3.3 * op / ta + 0.6 * f.capitalizacion / tl + ult(v) / ta : null;
+  x.piotroski = piotroski(A, B, F);
   return x;
 }
 
-function evaluar(x, sector) {
-  const fin = /financ/i.test(sector || "") || sector === "Financieras";
+// Piotroski F-Score: 9 pruebas, comparando el último año con el anterior
+function piotroski(A, B, F) {
+  const r = (a, i) => ult(a, i), d = (a, b) => (ok(a) && ok(b) && b !== 0 ? a / b : null);
+  const T = [];
+  const ne = r(A.neto, 1), fo = r(F.flujo_operativo, 1), ta1 = r(B.activos, 1), ta2 = r(B.activos, 2);
+  T.push(ok(ne) ? ne > 0 : null);
+  T.push(ok(fo) ? fo > 0 : null);
+  const roa1 = d(ne, ta1), roa2 = d(r(A.neto, 2), ta2); T.push(ok(roa1) && ok(roa2) ? roa1 > roa2 : null);
+  T.push(ok(fo) && ok(ne) ? fo > ne : null);
+  const lev1 = d(r(B.deuda_lp, 1) ?? r(B.deuda, 1), ta1), lev2 = d(r(B.deuda_lp, 2) ?? r(B.deuda, 2), ta2); T.push(ok(lev1) && ok(lev2) ? lev1 <= lev2 : null);
+  const cr1 = d(r(B.activo_corriente, 1), r(B.pasivo_corriente, 1)), cr2 = d(r(B.activo_corriente, 2), r(B.pasivo_corriente, 2)); T.push(ok(cr1) && ok(cr2) ? cr1 > cr2 : null);
+  const s1 = r(B.acciones, 1) ?? r(A.acciones_dil, 1), s2 = r(B.acciones, 2) ?? r(A.acciones_dil, 2); T.push(ok(s1) && ok(s2) ? s1 <= s2 * 1.005 : null);
+  const gm1 = d(r(A.bruto, 1), r(A.ventas, 1)), gm2 = d(r(A.bruto, 2), r(A.ventas, 2)); T.push(ok(gm1) && ok(gm2) ? gm1 > gm2 : null);
+  const at1 = d(r(A.ventas, 1), ta1), at2 = d(r(A.ventas, 2), ta2); T.push(ok(at1) && ok(at2) ? at1 > at2 : null);
+  const hechas = T.filter((z) => z !== null);
+  return hechas.length >= 7 ? Math.round((hechas.filter(Boolean).length / hechas.length) * 9) : null;
+}
+
+// posición dentro de su sector (0 = la peor, 1 = la mejor), con los percentiles 10-25-50-75-90 de la base ampliada
+function percentil(v, q) {
+  if (!ok(v) || !q) return null;
+  const P = [0.1, 0.25, 0.5, 0.75, 0.9], Q = q.slice(0, 5);
+  if (v <= Q[0]) return 0.05; if (v >= Q[4]) return 0.95;
+  for (let i = 0; i < 4; i++) if (v <= Q[i + 1]) return P[i] + ((P[i + 1] - P[i]) * (v - Q[i])) / ((Q[i + 1] - Q[i]) || 1);
+  return 0.5;
+}
+
+function evaluar(x, sector, SEC) {
+  const fin = /financ/i.test(sector || "");
+  const ref = SEC && SEC.s && (SEC.s[sector] || null);
   return CATS.map((cat) => {
-    const filas = cat.m.map(([k, l, fmt, regla, h]) => {
-      let c = regla(x[k]);
-      if (fin && ["deuda_pn_x", "deuda_ebitda", "liquidez_corriente", "prueba_acida", "margen_bruto", "ev_ebitda"].includes(k)) c = x[k] == null ? null : "n";
-      return { k, l, v: x[k], txt: x[k] == null ? "—" : fmt(x[k]), c, h };
+    const filas = cat.m.map(([k, l, fmt, regla, h, dir]) => {
+      const v = x[k];
+      let c = regla(v), pts = c && c !== "n" ? PUNTOS[c] : null, rel = null;
+      if (pts != null && dir && ref && ref[k] && !(["per", "per_fwd", "ev_ebitda"].includes(k) && v <= 0)) {
+        const pc = percentil(v, ref[k]);
+        if (pc != null) { rel = dir === "+" ? pc : 1 - pc; pts = 0.5 * pts + 0.5 * rel; c = pts >= 0.67 ? "g" : pts <= 0.33 ? "r" : "y"; }
+      }
+      if (fin && NO_FIN.includes(k)) { c = v == null ? null : "n"; pts = null; }
+      return { k, l, v, txt: v == null ? "—" : k === "rev_neta" ? fmt(v, x) : fmt(v), c, pts, rel, h };
     });
-    const ev = filas.filter((f) => f.c && f.c !== "n");
-    return { ...cat, filas, score: ev.length ? Math.round((ev.reduce((s, f) => s + PUNTOS[f.c], 0) / ev.length) * 100) : null };
+    const ev = filas.filter((f) => f.pts != null);
+    return { ...cat, filas, n: ev.length, score: ev.length >= 2 ? Math.round((ev.reduce((s, f) => s + f.pts, 0) / ev.length) * 100) : null };
   });
 }
 
-// puntaje total ponderado: valuación y rentabilidad 25 %, crecimiento y salud 20 %, analistas 10 %
-// (los dividendos se muestran pero no suman ni restan: muchas empresas buenas no pagan)
-const PESOS = { val: 0.25, ren: 0.25, cre: 0.2, sal: 0.2, ana: 0.1, div: 0 };
+// puntaje total ponderado. Los dividendos se muestran pero no suman ni restan: muchas empresas buenas no pagan.
+const PESOS = { cal: 0.25, val: 0.25, cre: 0.2, sol: 0.15, mom: 0.1, mer: 0.05, div: 0 };
 function totalDe(cats) {
   let s = 0, w = 0; cats.forEach((c) => { const p = PESOS[c.k] ?? 0; if (c.score != null && p) { s += c.score * p; w += p; } });
   return w >= 0.5 ? Math.round(s / w) : null;
 }
-const colorScore = (s) => (s == null ? "var(--mut)" : s >= 67 ? "var(--pos)" : s >= 40 ? "#f5b942" : "var(--neg)");
-const textoScore = (s) => (s == null ? "Sin datos" : s >= 75 ? "Sólido" : s >= 60 ? "Bueno" : s >= 40 ? "Aceptable" : "Débil");
+const colorScore = (s) => (s == null ? "var(--mut)" : s >= 65 ? "var(--pos)" : s >= 45 ? "var(--warn)" : "var(--neg)");
+const nota = (s) => (s == null ? "—" : s >= 80 ? "A" : s >= 65 ? "B" : s >= 50 ? "C" : s >= 35 ? "D" : "E");
+const textoScore = (s) => (s == null ? "Sin datos" : s >= 80 ? "Excelente" : s >= 65 ? "Sólida" : s >= 50 ? "Aceptable" : s >= 35 ? "Floja" : "Débil");
 
+// ---------- valor razonable: tres métodos independientes y su mediana ----------
+function valorRazonable(x, f, SEC) {
+  const p = x.precio; if (!p) return null;
+  const g0 = [x.crec_eps_fwd, x.crec_ventas_3a, f.crec_ventas].filter(ok);
+  const g = g0.length ? Math.max(-0.05, Math.min(0.25, g0.reduce((a, b) => a + b, 0) / g0.length)) : 0.05;
+  const M = [];
+  // 1) por ganancias: ganancia esperada × un P/E justo según su crecimiento (y el de su sector)
+  if (f.eps_fwd > 0) {
+    let pe = Math.max(10, Math.min(32, 10 + 90 * Math.max(g, 0)));
+    const ref = SEC && SEC.s && SEC.s[f.sector] && SEC.s[f.sector].per_fwd;
+    if (ref) pe = (pe + Math.max(8, Math.min(40, ref[2]))) / 2;
+    M.push({ k: "Por ganancias", d: `ganancia esperada × P/E justo de ${nf(pe, 1)}`, v: f.eps_fwd * pe });
+  }
+  // 2) flujo de caja descontado a 10 años (el crecimiento se va frenando hasta el 3 %; después crece 2,5 % para siempre)
+  if (x.fcf_yield > 0) {
+    const r = Math.max(0.075, Math.min(0.12, 0.085 + 0.02 * ((f.beta || 1) - 1))), g1 = Math.max(0, Math.min(0.2, g));
+    let k = 1, s = 0;
+    for (let i = 1; i <= 10; i++) { k *= 1 + g1 + ((0.03 - g1) * (i - 1)) / 9; s += k / Math.pow(1 + r, i); }
+    s += (k * 1.025) / (r - 0.025) / Math.pow(1 + r, 10);
+    M.push({ k: "Flujo de caja descontado", d: `tasa ${nf(r * 100, 1)} %, crecimiento inicial ${nf(g1 * 100, 0)} %`, v: p * x.fcf_yield * s });
+  }
+  // 3) consenso de los analistas
+  if (f.objetivo_medio && (f.analistas || 0) >= 3) M.push({ k: "Analistas", d: `promedio de ${f.analistas} analistas`, v: f.objetivo_medio });
+  const V = M.map((m) => m.v).filter((v) => v > 0).sort((a, b) => a - b);
+  if (!V.length) return null;
+  const vr = V.length % 2 ? V[(V.length - 1) / 2] : (V[V.length / 2 - 1] + V[V.length / 2]) / 2;
+  return { metodos: M, vr, lo: V[0], hi: V[V.length - 1], mos: vr / p - 1, disp: V.length > 1 ? (V[V.length - 1] - V[0]) / vr : null };
+}
+
+// ---------- decisión: ¿comprar, esperar o evitar? (reglas, sin IA) ----------
+function decidir(x, f, cats, total, VR) {
+  const C = Object.fromEntries(cats.map((c) => [c.k, c.score]));
+  const fin = /financ/i.test(f.sector || ""), mos = VR ? VR.mos : null, tend = x.vs200;
+  const cobertura = cats.filter((c) => PESOS[c.k]).reduce((s, c) => s + c.n, 0) / cats.filter((c) => PESOS[c.k]).reduce((s, c) => s + c.filas.length, 0);
+  const conv = total == null ? "Baja" : cobertura >= 0.7 && (VR?.disp ?? 1) < 0.6 ? "Alta" : cobertura >= 0.5 ? "Media" : "Baja";
+  const p = x.precio, compra = VR ? VR.vr * 0.85 : null;
+  let d;
+  if (total == null) d = { t: "Sin datos suficientes", c: "n", ic: "·", d: "Faltan datos para dar una opinión confiable." };
+  else if ((C.sol != null && C.sol < 30) || (!fin && x.altman != null && x.altman < 1.8 && (C.cal ?? 0) < 55))
+    d = { t: "Evitar por ahora", c: "r", ic: "✕", d: "La salud financiera está floja: si el negocio tiene un mal año puede tener problemas para pagar sus deudas." };
+  else if ((C.cal ?? 50) < 40 && (C.cre ?? 50) < 40)
+    d = { t: "Evitar por ahora", c: "r", ic: "✕", d: "El negocio gana poco y no crece. Aunque parezca barata, puede ser una trampa de valor." };
+  else if (total >= 65 && mos != null && mos >= 0.1 && (tend == null || tend > -0.03))
+    d = { t: "Comprar", c: "g", ic: "▲", d: `Buen negocio, sano y creciendo, que cotiza ${pc0(mos)} por debajo de su valor razonable, y el mercado ya acompaña.` };
+  else if (total >= 60 && mos != null && mos >= 0 && tend != null && tend <= -0.03)
+    d = { t: "Esperar confirmación", c: "y", ic: "◷", d: `Los números son buenos y el precio es razonable, pero la acción está en tendencia bajista. Conviene esperar que recupere la media de 200 días (${M(f.media_200)}) o entrar de a poco.` };
+  else if (total >= 60 && mos != null && mos >= -0.05)
+    d = { t: "Comprar de a poco", c: "g", ic: "◑", d: "Buena empresa a un precio cercano a lo que vale. Tiene sentido entrar en partes, para promediar si baja." };
+  else if (total >= 55 && mos != null && mos < -0.05)
+    d = { t: "Esperar mejor precio", c: "y", ic: "◷", d: `Muy buen negocio, pero hoy está ${pc0(-mos)} por encima de su valor razonable: el precio ya descuenta mucho de lo bueno.` };
+  else if (total >= 55)
+    d = { t: "Interesante", c: "y", ic: "◐", d: "Tiene más cosas a favor que en contra, pero no hay datos suficientes para estimar su valor razonable." };
+  else d = { t: "Seguir de cerca", c: "y", ic: "◐", d: "Tiene puntos a favor y en contra: no hay una señal clara para comprar ni para descartarla." };
+  // balance cerca: mejor esperar el resultado
+  const bal = f.balance_ini || f.balance_ts, dias = bal ? Math.round((bal * 1000 - Date.now()) / 864e5) : null;
+  let aviso = null;
+  if (dias != null && dias >= 0 && dias <= 10) { aviso = `Presenta su balance ${dias === 0 ? "hoy" : dias === 1 ? "mañana" : "en " + dias + " días"} (${fechaTs(bal)}): el precio puede moverse fuerte. Si vas a comprar, considerá esperar el resultado.`; if (d.t === "Comprar") d = { ...d, t: "Comprar de a poco" }; }
+  else if (dias != null && dias < 0 && dias >= -7 && f.actualizado && f.actualizado < new Date(bal * 1000).toISOString().slice(0, 10)) aviso = `Presentó su balance el ${fechaTs(bal)}; los números de esta ficha se actualizan en las próximas horas.`;
+  return { ...d, conv, compra: compra && p && compra < p ? compra : null, aviso, dias };
+}
+const pc0 = (x) => nf(Math.abs(x * 100), 0) + " %";
+const fechaTs = (s) => { const d = new Date(s * 1000); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; };
 function barras(titulo, fechas, serieA, nomA, serieB, nomB, anual) {
   if (!fechas || !serieA) return "";
   // se descartan los períodos que Yahoo todavía no tiene cargados
@@ -138,17 +283,24 @@ function barras(titulo, fechas, serieA, nomA, serieB, nomB, anual) {
 function tabla(titulo, t, filas) {
   if (!t || !t.fechas) return "";
   const rows = filas.filter(([k]) => t[k]).map(([k, l]) => `<tr><td>${esc(l)}</td>${t[k].map((v) => `<td class="n ${v < 0 ? "neg" : ""}">${corto(v)}</td>`).join("")}</tr>`).join("");
-  return rows ? `<div class="tbl-wrap"><table class="mtab ft"><thead><tr><th>${esc(titulo)}</th>${t.fechas.map((d) => `<th class="n">${d.slice(0, 4)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">En ${ARS ? "pesos" : "US$"}. M = millones; mil M = miles de millones.</p>` : "";
+  return rows ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="${esc(titulo)}"><table class="mtab ft"><thead><tr><th>${esc(titulo)}</th>${t.fechas.map((d) => `<th class="n">${d.slice(0, 4)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">En ${ARS ? "pesos" : "US$"}. M = millones; mil M = miles de millones.</p>` : "";
 }
 
+
 const cache = new Map();
-let descs = null;
+let descs = null, SEC = undefined;
+const RAMA = `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`;
+async function sectores() {
+  if (SEC === undefined) { try { const r = await fetch(RAMA + "sectores.json"); SEC = r.ok ? await r.json() : null; } catch (e) { SEC = null; } }
+  return SEC;
+}
 async function datos(t, base = "data/") {
   if (!cache.has(t)) {
     const r = await fetch(`${base}fund/${encodeURIComponent(t)}.json${base === "data/" ? "?v=" + new Date().toISOString().slice(0, 10) : ""}`);
     cache.set(t, r.ok ? await r.json() : null);
   }
   if (descs === null) { try { const r = await fetch("data/descripciones.json"); descs = r.ok ? await r.json() : {}; } catch (e) { descs = {}; } }
+  await sectores();
   return cache.get(t);
 }
 
@@ -157,53 +309,63 @@ export async function puntaje(t, base = "data/") {
   const f = await datos(t, base).catch(() => null);
   if (!f) return null;
   if (f.etf) return { etf: true, nombre: f.nombre || t };
-  const cats = evaluar(derivar(f), f.sector), total = totalDe(cats);
-  return { nombre: f.nombre || t, total, texto: textoScore(total), cats: cats.map((c) => ({ t: c.t, score: c.score })) };
+  const x = derivar(f), cats = evaluar(x, f.sector, SEC), total = totalDe(cats), VR = valorRazonable(x, f, SEC), D = decidir(x, f, cats, total, VR);
+  return { nombre: f.nombre || t, total, nota: nota(total), texto: textoScore(total), decision: D.t, valor: VR && VR.vr, mos: VR && VR.mos, cats: cats.filter((c) => PESOS[c.k]).map((c) => ({ t: c.t, score: c.score })) };
 }
 
-// ---------- lectura rápida: ¿es oportunidad o no, y por qué? (reglas, sin IA) ----------
-function lectura(t, x, f, cats, total) {
-  const C = Object.fromEntries(cats.map((c) => [c.k, c.score])), val = C.val, cal = C.ren, cre = C.cre, sal = C.sal;
+// ---------- tarjeta de decisión: veredicto, valor razonable, a favor / en contra, chequeos profesionales ----------
+function lectura(t, x, f, cats, total, VR, D) {
   const filas = cats.filter((c) => PESOS[c.k]).flatMap((c) => c.filas.filter((r) => r.c === "g" || r.c === "r").map((r) => ({ ...r, cat: c.t })));
   // una de cada categoría primero, así se ve el panorama completo y no cuatro de lo mismo
-  const elegir = (c, k) => { const L = filas.filter((r) => r.c === c), out = [], cats2 = new Set(); L.forEach((r) => { if (!cats2.has(r.cat) && out.length < k) { cats2.add(r.cat); out.push(r); } }); L.forEach((r) => { if (!out.includes(r) && out.length < k) out.push(r); }); return out; };
-  const fuertes = elegir("g", 4), debiles = elegir("r", 3);
+  const elegir = (c, k) => { const L = filas.filter((r) => r.c === c).sort((a, b) => (c === "g" ? b.pts - a.pts : a.pts - b.pts)), out = [], cs = new Set(); L.forEach((r) => { if (!cs.has(r.cat) && out.length < k) { cs.add(r.cat); out.push(r); } }); L.forEach((r) => { if (!out.includes(r) && out.length < k) out.push(r); }); return out; };
+  const fuertes = elegir("g", 5), debiles = elegir("r", 4);
   // trampas típicas que los números solos no muestran
   if (f.crec_ganancias != null && f.crec_ganancias > 1.5) debiles.push({ c: "r", txt: pcs(f.crec_ganancias, 0), l: "Ganancias que se dispararon: puede ser un pico (sobre todo en negocios cíclicos) y el P/E bajo engañar" });
-  if (x.precio && f.max_52s && x.precio < f.max_52s * 0.65) debiles.push({ c: "r", txt: pcs(x.precio / f.max_52s - 1, 0), l: "Muy lejos de su máximo de 52 semanas: el mercado puede estar anticipando algo" });
   if (f.short != null && f.short >= 0.1) debiles.push({ c: "r", txt: pct(f.short), l: "Mucha venta en corto: bastantes inversores apuestan a la baja" });
-  const negocio = [cal, cre, sal].filter((v) => v != null), calidad = negocio.length ? negocio.reduce((a, b) => a + b, 0) / negocio.length : null;
-  let v = { t: "Para seguir de cerca", c: "y", d: "Tiene puntos a favor y en contra: no hay una señal clara para comprar ni para descartarla." };
-  if (total == null || calidad == null) v = { t: "Sin datos suficientes", c: "n", d: "Faltan datos para darle una lectura confiable." };
-  else if ((sal != null && sal < 30) || (f.margen_operativo != null && f.margen_operativo < 0 && (cre ?? 0) < 50)) v = { t: "Riesgosa", c: "r", d: "Su salud financiera o su rentabilidad están flojas: si las cosas salen mal, puede tener problemas para sostenerse." };
-  else if (calidad >= 62 && (val ?? 0) >= 55 && total >= 62) v = { t: "Oportunidad de compra", c: "g", d: "Es un buen negocio, crece, está sano y el precio todavía es razonable para lo que gana." };
-  else if (calidad >= 62 && val != null && val < 40) v = { t: "Buena empresa, pero cara", c: "y", d: "El negocio es bueno, pero el precio ya refleja mucho de eso. Conviene esperar una baja o comprar de a poco." };
-  else if ((val ?? 0) >= 60 && calidad < 45) v = { t: "Barata, pero con problemas", c: "r", d: "Parece barata, pero el negocio no acompaña: puede ser una trampa de valor (barata por algo)." };
-  else if (calidad >= 55 && (val ?? 0) >= 45) v = { t: "Interesante", c: "g", d: "Negocio correcto a un precio aceptable. Vale la pena mirarla con más detalle." };
+  // chequeos profesionales
+  const fin = /financ/i.test(f.sector || "");
+  const chk = [
+    x.piotroski != null && { t: "Piotroski F-Score", v: `${x.piotroski}/9`, c: x.piotroski >= 7 ? "g" : x.piotroski <= 3 ? "r" : "y", d: x.piotroski >= 7 ? "sus números mejoran año a año" : x.piotroski <= 3 ? "sus números se deterioran" : "sin cambios fuertes" },
+    !fin && x.altman != null && { t: "Altman Z", v: nf(x.altman, 1), c: x.altman >= 3 ? "g" : x.altman < 1.8 ? "r" : "y", d: x.altman >= 3 ? "zona segura" : x.altman < 1.8 ? "zona de riesgo" : "zona gris" },
+    !fin && x.roic != null && { t: "ROIC vs. costo del capital", v: pct(x.roic, 0), c: x.roic >= 0.12 ? "g" : x.roic < 0.07 ? "r" : "y", d: x.roic >= 0.12 ? "crea valor" : x.roic < 0.07 ? "no cubre lo que cuesta su capital" : "apenas cubre su costo" },
+    x.regla40 != null && { t: "Regla del 40", v: pct(x.regla40, 0), c: x.regla40 >= 0.4 ? "g" : x.regla40 < 0.15 ? "r" : "y", d: x.regla40 >= 0.4 ? "crece y genera caja" : "por debajo del 40 %" },
+    x.dilucion != null && { t: "Acciones en circulación", v: pcs(x.dilucion, 1), c: x.dilucion <= 0 ? "g" : x.dilucion >= 0.03 ? "r" : "y", d: x.dilucion <= 0 ? "recompra acciones" : "emite acciones nuevas" },
+    x.rev_eps != null && { t: "Estimaciones de los analistas", v: pcs(x.rev_eps, 1), c: x.rev_eps >= 0.03 ? "g" : x.rev_eps <= -0.03 ? "r" : "y", d: x.rev_eps >= 0.03 ? "las están subiendo" : x.rev_eps <= -0.03 ? "las están bajando" : "estables" },
+  ].filter(Boolean);
   // último balance
   const q = f.trimestral || {}, n = q.fechas ? q.fechas.length : 0, yoy = (k) => (n >= 5 && q[k] && q[k][n - 1] != null && q[k][n - 5] > 0 ? q[k][n - 1] / q[k][n - 5] - 1 : null);
   const tri = n ? `T${Math.floor((+q.fechas[n - 1].slice(5, 7) - 1) / 3) + 1} ${q.fechas[n - 1].slice(0, 4)}` : null, vv = yoy("ventas"), gn = yoy("neto");
   const bal = tri && (vv != null || gn != null) ? `En su último balance (${tri}) ${vv != null ? `vendió <b class="${vv >= 0 ? "pos" : "neg"}">${pcs(vv, 0)}</b> que un año antes` : ""}${vv != null && gn != null ? " y " : ""}${gn != null ? `su ganancia neta ${gn >= 0 ? "creció" : "cayó"} <b class="${gn >= 0 ? "pos" : "neg"}">${pcs(gn, 0)}</b>` : ""}.` : "";
-  // tendencia del precio
-  const p = x.precio, tend = p && f.media_200 ? (p >= f.media_200 ? (f.media_50 && p >= f.media_50 ? "El precio está arriba de sus medias de 50 y 200 días: <b class=\"pos\">tendencia alcista</b>." : "El precio está arriba de la media de 200 días (tendencia de fondo alcista), pero se enfrió en el corto plazo.") : "El precio está debajo de la media de 200 días: <b class=\"neg\">tendencia bajista</b>; conviene esperar que se estabilice.") : "";
-  const ana = x.potencial != null && f.analistas ? `Los ${f.analistas} analistas que la siguen ven un precio objetivo ${x.potencial >= 0 ? "arriba" : "abajo"} del actual (<b class="${x.potencial >= 0 ? "pos" : "neg"}">${pcs(x.potencial, 0)}</b>).` : "";
   // noticias de la empresa (las que bajan las Actions, con tono y hora)
-  const D = window.__datos ? window.__datos() : {}, N = ((D.news && D.news.tickers && D.news.tickers[t]) || []).slice(0, 4);
+  const DD = window.__datos ? window.__datos() : {}, N = ((DD.news && DD.news.tickers && DD.news.tickers[t]) || []).slice(0, 4);
   const pos = N.filter((z) => z.s === "pos").length, neg = N.filter((z) => z.s === "neg").length;
   const notas = N.length ? `<div class="lr-n"><b>Noticias recientes</b> <span class="sub">${pos > neg ? "en general positivas" : neg > pos ? "en general negativas" : "mixtas"}</span><ul>${N.map((z) => { const u = /^https:\/\//.test(z.u || "") ? z.u : null; return `<li><span class="nwl-s ${z.s === "pos" ? "pos" : z.s === "neg" ? "neg" : ""}">${z.s === "pos" ? "▲" : z.s === "neg" ? "▼" : "●"}</span> ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(z.ti)}</a>` : esc(z.ti)} <small class="sub">${esc(z.fu || "")}${window.__hace ? " · " + esc(window.__hace(z.f || "", z.h)) : ""}</small></li>`; }).join("")}</ul></div>` : "";
-  const li = (L, cl) => L.map((r) => `<li><span class="fp ${cl}">${esc(r.txt)}</span> ${esc(r.l)}</li>`).join("");
-  return `<section class="card lr lr-${v.c}"><div class="card-h"><div><span class="lbl">Lectura rápida</span><h2 class="lr-t">${esc(v.t)}</h2></div><span class="chip">${total ?? "—"} / 100</span></div>
-    <p class="lr-d">${esc(v.d)}${x.vivo ? " Calculado con el precio de ahora." : ""}</p>
+  const li = (L, cl) => L.map((r) => `<li><span class="fp ${cl}">${esc(r.txt)}</span> ${esc(r.l)}${r.rel != null ? ` <small class="sub">· mejor que el ${Math.round(r.rel * 100)} % de su sector</small>` : ""}</li>`).join("");
+  const p = x.precio;
+  const kpi = [
+    VR && `<div class="dc-k"><span>Valor razonable</span><b>${M(VR.vr)}</b><small>rango ${M(VR.lo)} a ${M(VR.hi)}</small></div>`,
+    VR && `<div class="dc-k"><span>Margen de seguridad</span><b class="${VR.mos >= 0 ? "pos" : "neg"}">${pcs(VR.mos, 0)}</b><small>${VR.mos >= 0 ? "cotiza por debajo de su valor" : "cotiza por encima de su valor"}</small></div>`,
+    `<div class="dc-k"><span>${D.compra ? "Zona de compra" : "Precio de hoy"}</span><b>${D.compra ? "≤ " + M(D.compra) : M(p)}</b><small>${D.compra ? `${pcs(D.compra / p - 1, 0)} desde hoy (15 % bajo su valor)` : x.vivo ? "en vivo" : "último cierre"}</small></div>`,
+    `<div class="dc-k"><span>Convicción</span><b>${D.conv}</b><small>${D.conv === "Alta" ? "datos completos y métodos que coinciden" : D.conv === "Media" ? "datos parciales o métodos dispares" : "pocos datos: tomalo con pinzas"}</small></div>`,
+  ].filter(Boolean).join("");
+  const barra = VR ? (() => { const lo = Math.min(VR.lo, p) * 0.95, hi = Math.max(VR.hi, p) * 1.05, P = (v) => (((v - lo) / (hi - lo || 1)) * 100).toFixed(1);
+    return `<div class="vr"><div class="vr-b"><span class="vr-r" style="left:${P(VR.lo)}%;width:${P(VR.hi) - P(VR.lo)}%"></span>${VR.metodos.map((m) => `<i class="vr-m" style="left:${P(m.v)}%" title="${esc(m.k)}: ${M(m.v)}"></i>`).join("")}<i class="vr-v" style="left:${P(VR.vr)}%"></i><i class="vr-p" style="left:${P(p)}%"></i></div>
+      <div class="legend"><span><i style="background:var(--ink)"></i>Precio de hoy</span><span><i style="background:var(--accent)"></i>Valor razonable</span><span><i style="background:var(--mut)"></i>Cada método</span></div>
+      <details class="fold vr-met"><summary><span>Cómo se calcula el valor razonable</span></summary><table class="mtab"><tbody>${VR.metodos.map((m) => `<tr><td><b>${esc(m.k)}</b><small class="sub" style="display:block">${esc(m.d)}</small></td><td class="n">${M(m.v)}</td><td class="n ${m.v >= p ? "pos" : "neg"}">${pcs(m.v / p - 1, 0)}</td></tr>`).join("")}</tbody></table><p class="note">El valor razonable es la mediana de los métodos. Es una estimación con supuestos (crecimiento, tasa de descuento): sirve para ubicar el precio, no es un número exacto.</p></details></div>`; })() : "";
+  return `<section class="card lr dc lr-${D.c}"><div class="card-h"><div><span class="lbl">Qué hacer con ${esc(t)}</span><h2 class="lr-t"><span class="dc-ic" aria-hidden="true">${D.ic}</span> ${esc(D.t)}</h2></div><span class="chip">Nota ${nota(total)} · ${total ?? "—"}/100</span></div>
+    <p class="lr-d">${D.d}${x.vivo ? " Calculado con el precio de ahora." : ""}</p>
+    ${D.aviso ? `<p class="dc-av">📅 ${esc(D.aviso)}</p>` : ""}
+    <div class="dc-kpi">${kpi}</div>${barra}
     ${fuertes.length || debiles.length ? `<div class="lr-fc">${fuertes.length ? `<div><b class="pos">A favor</b><ul>${li(fuertes, "g")}</ul></div>` : ""}${debiles.length ? `<div><b class="neg">En contra</b><ul>${li(debiles, "r")}</ul></div>` : ""}</div>` : ""}
-    ${[bal, tend, ana].filter(Boolean).map((z) => `<p class="sub lr-p">${z}</p>`).join("")}${notas}
-    <p class="note">Lectura automática armada con reglas a partir del puntaje, los balances, el precio y las noticias. No usa IA ni es una recomendación de compra o venta.</p></section>`;
+    ${chk.length ? `<div class="dc-chk">${chk.map((c) => `<div class="dc-c ${c.c}"><span>${esc(c.t)}</span><b>${esc(c.v)}</b><small>${esc(c.d)}</small></div>`).join("")}</div>` : ""}
+    ${bal ? `<p class="sub lr-p">${bal}</p>` : ""}${notas}
+    <p class="note">Opinión automática armada con reglas (sin IA) a partir de ${cats.filter((c) => PESOS[c.k]).reduce((s, c) => s + c.n, 0)} indicadores, los balances, el precio${SEC ? ", la comparación con su sector" : ""} y las noticias. Es información para analizar, no una recomendación de compra o venta.</p></section>`;
 }
-
 export async function renderFundamental(box, t, base = "data/", sinDatos = null) {
   box.innerHTML = `<div class="empty">Cargando los datos de ${esc(t)}…</div>`;
   const f = await datos(t, base).catch(() => null);
   if (!f && sinDatos) { sinDatos(); return; }
-  if (!f) { box.innerHTML = `<section class="card"><div class="empty">Todavía no hay datos fundamentales de ${esc(t)}. Se actualizan una vez por semana.</div></section>`; return; }
+  if (!f) { box.innerHTML = `<section class="card"><div class="empty">Todavía no hay datos fundamentales de ${esc(t)}. Se cargan en los próximos días.</div></section>`; return; }
   ARS = f.moneda === "ARS" || String(t).endsWith(".BA");
   const x = derivar(f);
   const desc = (descs && descs[t]) || null;
@@ -224,11 +386,12 @@ export async function renderFundamental(box, t, base = "data/", sinDatos = null)
     return;
   }
 
-  const cats = evaluar(x, f.sector);
-  const ev = cats.filter((c) => c.score != null), total = totalDe(cats);
+  const cats = evaluar(x, f.sector, SEC), total = totalDe(cats), VR = valorRazonable(x, f, SEC), D = decidir(x, f, cats, total, VR);
+  const pil = cats.filter((c) => PESOS[c.k]), nInd = pil.reduce((s, c) => s + c.n, 0);
   const score = `<section class="card fs"><div class="fs-main"><div class="fs-ring" style="--p:${total || 0};--c:${colorScore(total)}"><b>${total ?? "—"}</b><span>de 100</span></div>
-    <div><div class="lbl">Puntaje fundamental</div><div class="mid" style="color:${colorScore(total)}">${textoScore(total)}</div><p class="sub">Resume ${ev.reduce((s, c) => s + c.filas.filter((r) => r.c && r.c !== "n").length, 0)} indicadores. Pesan más la valuación y la rentabilidad (25 % cada una), después el crecimiento y la salud financiera (20 %) y los analistas (10 %). Verde = bueno, amarillo = normal, rojo = débil.</p></div></div>
-    <div class="fs-cats">${cats.map((c) => `<a class="fs-c" href="#fc-${c.k}"><span>${esc(c.t)}</span><div class="bar-t"><i style="width:${c.score ?? 0}%;background:${colorScore(c.score)}"></i></div><b style="color:${colorScore(c.score)}">${c.score ?? "—"}</b></a>`).join("")}</div></section>`;
+    <div><div class="lbl">Puntaje fundamental</div><div class="mid" style="color:${colorScore(total)}"><span class="fs-nota" style="border-color:${colorScore(total)}">${nota(total)}</span> ${textoScore(total)}</div><p class="sub">Resume ${nInd} indicadores clásicos y modernos en 6 pilares${SEC && SEC.s && SEC.s[f.sector] ? `, comparando cada uno con las demás empresas de ${esc(SECTORES[f.sector] || f.sector)}` : ""}. Pesan más la calidad del negocio y la valuación (25 % cada una), después el crecimiento (20 %), la solidez (15 %), la tendencia (10 %) y analistas y accionistas (5 %).</p></div></div>
+    <div class="fs-cats">${pil.map((c) => `<a class="fs-c" href="#fc-${c.k}"><span>${esc(c.t)} <small>${Math.round(PESOS[c.k] * 100)} %</small></span><div class="bar-t"><i style="width:${c.score ?? 0}%;background:${colorScore(c.score)}"></i></div><b style="color:${colorScore(c.score)}">${c.score ?? "—"}</b></a>`).join("")}</div>
+    <p class="note fs-act">${[f.ult_trimestre ? `Último balance: ${fechaTs(f.ult_trimestre)}/${new Date(f.ult_trimestre * 1000).getFullYear()}` : "", f.actualizado ? `datos del ${esc(String(f.actualizado).split("-").reverse().join("/"))}` : "", x.vivo ? "precio en vivo" : "precio de cierre", (f.balance_ini || f.balance_ts) && D.dias != null && D.dias >= 0 ? `próximo balance: ${fechaTs(f.balance_ini || f.balance_ts)}` : ""].filter(Boolean).join(" · ")}</p></section>`;
 
   const precio = x.precio;
   const r52 = f.max_52s && f.min_52s && precio ? ((precio - f.min_52s) / (f.max_52s - f.min_52s)) * 100 : null;
@@ -240,8 +403,8 @@ export async function renderFundamental(box, t, base = "data/", sinDatos = null)
   const rango = r52 != null ? `<section class="card"><div class="card-h"><h2>Precio y medias</h2></div><div class="r52"><span>${M(f.min_52s)}</span><div class="r52b"><i style="left:${Math.max(0, Math.min(100, r52)).toFixed(1)}%"></i></div><span>${M(f.max_52s)}</span></div>
     <p class="sub" style="margin-top:6px">Rango de 52 semanas. ${f.media_50 ? `Media de 50 días: <b class="${precio >= f.media_50 ? "pos" : "neg"}">${M(f.media_50)}</b> (${precio >= f.media_50 ? "precio por encima" : "por debajo"}).` : ""} ${f.media_200 ? `Media de 200 días: <b class="${precio >= f.media_200 ? "pos" : "neg"}">${M(f.media_200)}</b> (${precio >= f.media_200 ? "tendencia de fondo alcista" : "tendencia de fondo bajista"}).` : ""}</p></section>` : "";
 
-  const catsHTML = cats.map((c) => `<section class="card" id="fc-${c.k}"><div class="card-h"><div><h2>${esc(c.t)}</h2><span class="sub">${esc(c.d)}</span></div><span class="fsc" style="color:${colorScore(c.score)};border-color:${colorScore(c.score)}">${c.score ?? "—"}</span></div>
-    <div class="fm">${c.filas.map((r) => `<div class="fm-r"><div><b>${esc(r.l)}</b><small>${esc(r.h)}</small></div><div class="fm-v"><span class="fp ${r.c || "n"}">${r.txt}</span><small>${r.c ? ETIQ[r.c] : "Sin dato"}</small></div></div>`).join("")}</div></section>`).join("");
+  const catsHTML = cats.map((c) => `<details class="card fcat" id="fc-${c.k}"${c.k === "cal" || c.k === "val" ? " open" : ""}><summary class="card-h"><div><h2>${esc(c.t)}</h2><span class="sub">${esc(c.d)}</span></div><span class="fsc" style="color:${colorScore(c.score)};border-color:${colorScore(c.score)}">${c.score ?? "—"}</span></summary>
+    <div class="fm">${c.filas.map((r) => `<div class="fm-r"><div><b>${esc(r.l)}</b><small>${esc(r.h)}</small></div><div class="fm-v"><span class="fp ${r.c || "n"}">${r.txt}</span><small>${r.c ? ETIQ[r.c] : "Sin dato"}${r.rel != null ? ` · supera al ${Math.round(r.rel * 100)} % del sector` : ""}</small></div></div>`).join("")}</div></details>`).join("");
 
   const est = `<section class="card"><div class="card-h"><h2>Estados contables</h2><span class="sub">últimos años</span></div>
     ${barras("Ventas y ganancia neta (anual)", f.anual && f.anual.fechas, f.anual && f.anual.ventas, "Ventas", f.anual && f.anual.neto, "Ganancia neta", true)}
@@ -250,6 +413,8 @@ export async function renderFundamental(box, t, base = "data/", sinDatos = null)
     ${tabla("Balance", f.balance, [["activos", "Activos"], ["pasivos", "Pasivos"], ["pn", "Patrimonio"], ["caja", "Caja"], ["deuda", "Deuda"]])}
     ${tabla("Flujo de fondos", f.flujos, [["flujo_operativo", "Flujo operativo"], ["capex", "Inversiones (capex)"], ["fcf", "Flujo de caja libre"], ["recompras", "Recompra de acciones"], ["dividendos", "Dividendos pagados"]])}</section>`;
 
-  box.innerHTML = head + score + lectura(t, x, f, cats, total) + obj + rango + catsHTML + est +
-    `<p class="note" style="margin:14px 2px 0">Datos de Yahoo Finance, actualizados el ${esc(String(f.actualizado || "").split("-").reverse().join("/"))}. Los colores usan referencias generales (en bancos y aseguradoras la deuda y la liquidez se leen distinto y no se puntúan). Es información para analizar, no una recomendación de compra o venta.</p>`;
+  box.innerHTML = head + lectura(t, x, f, cats, total, VR, D) + score + obj + rango + catsHTML + est +
+    `<p class="note" style="margin:14px 2px 0">Datos de Yahoo Finance, actualizados el ${esc(String(f.actualizado || "").split("-").reverse().join("/"))}. Los colores combinan referencias generales con la comparación contra su sector (en bancos y aseguradoras la deuda y la liquidez se leen distinto y no se puntúan). Es información para analizar, no una recomendación de compra o venta.</p>`;
+  // los accesos a cada pilar abren su tarjeta (sin tocar la dirección de la página)
+  box.querySelectorAll(".fs-c").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const d = box.querySelector(a.getAttribute("href")); if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } }));
 }
