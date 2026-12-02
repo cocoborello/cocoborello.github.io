@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612022117";
-import { renderFundamental } from "./fundamental.js?v=202612022117";
-import { montarCapa } from "./capa.js?v=202612022117";
+import * as I from "./indicadores.js?v=202612022136";
+import { renderFundamental } from "./fundamental.js?v=202612022136";
+import { montarCapa } from "./capa.js?v=202612022136";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -887,14 +887,35 @@ function tickers() {
   const S = window.__mia ? window.__mia.series() : {};
   return Object.keys(S).sort();
 }
+// lista de seguimiento (como una terminal): solapas Mi cartera / Favoritos / Cartera Coco / Mercado, una fila por activo
+// con precio, variación del día y, en tus activos, tu precio promedio, tu ganancia y el peso en la cartera
+const MERCADO = [["SPY", "S&P 500"], ["QQQ", "Nasdaq 100"], ["DIA", "Dow Jones"], ["IWM", "Russell 2000"], ["BTC", "Bitcoin"], ["ETH", "Ethereum"], ["SOL", "Solana"], ["TSLA", ""], ["AAPL", ""], ["NVDA", ""], ["AMZN", ""], ["MELI", ""], ["GGAL", ""]];
 function chips() {
   try { FAVS = JSON.parse(LS.get("graf.favs") || "[]"); } catch (e) { /* lista vacía */ } // la lista también se edita desde Inicio
-  const mias = [...new Set((window.__mia ? window.__mia.list() : []).filter((m) => m.pv == null).map((m) => m.t))];
-  const coco = [...new Set((window.__coco ? window.__coco() : []).filter((e) => e.pv == null).map((e) => e.t))];
-  const S = window.__mia ? window.__mia.series() : {};
-  const varDia = (t) => { const s2 = S[t]; if (!s2 || s2.length < 2) return ""; const v = s2[s2.length - 1][1] / s2[s2.length - 2][1] - 1; return ` <i class="${v >= 0 ? "pos" : "neg"}">${pc(v)}</i>`; };
-  const grupo = (tit, ts, conVar) => (ts.length ? `<div class="gch"><span class="sub">${tit}</span>${ts.map((t) => `<button type="button" data-gt="${esc(t)}" class="${t === st.t ? "on" : ""}">${esc(t)}${conVar ? varDia(t) : ""}</button>`).join("")}</div>` : "");
-  $("gChips").innerHTML = grupo("★ Favoritos", FAVS, true) + grupo("Mis activos", mias) + grupo("Cartera Coco", coco) + grupo("Índices", ["SPY", "QQQ", "DIA", "IWM"]) + grupo("Cripto", ["BTC", "ETH", "SOL", "XRP", "DOGE"]) + grupo("Populares", ["TSLA", "AAPL", "NVDA", "AMZN", "MELI", "GGAL"]);
+  const S = window.__mia ? window.__mia.series() : {}, nom = (t) => (window.__mia && window.__mia.nombre ? window.__mia.nombre(t) : "") || "";
+  const ult = (t) => { const s2 = S[t]; return s2 && s2.length ? s2[s2.length - 1][1] : null; };
+  const varDia = (t) => { const s2 = S[t]; return s2 && s2.length > 1 ? s2[s2.length - 1][1] / s2[s2.length - 2][1] - 1 : null; };
+  // posiciones abiertas agrupadas por activo: cantidad, precio promedio (US$ por acción) y valor
+  const agrupar = (L) => { const m = new Map(); L.filter((e) => e.pv == null).forEach((e) => { const x = m.get(e.t) || { t: e.t, q: 0, c: 0, n: 0 }; x.n++; if (e.q > 0) { x.q += e.q; x.c += e.q * e.px; } m.set(e.t, x); }); return [...m.values()].map((x) => ({ ...x, avg: x.q > 0 ? x.c / x.q : null, val: x.q > 0 && ult(x.t) ? x.q * ult(x.t) : null })); };
+  const mias = agrupar(window.__mia ? window.__mia.list() : []), coco = agrupar(window.__coco ? window.__coco() : []);
+  const totM = mias.reduce((s2, x) => s2 + (x.val || 0), 0);
+  mias.sort((a, b) => (b.val || 0) - (a.val || 0)); coco.sort((a, b) => (a.t < b.t ? -1 : 1));
+  const tabs = [["mia", "Mi cartera", mias.length], ["fav", "Favoritos", FAVS.length], ["coco", "Cartera Coco", coco.length], ["mer", "Mercado", MERCADO.length]].filter(([k, , n]) => n || k === "mer" || k === "fav");
+  let tab = LS.get("graf.lista") || (mias.length ? "mia" : "mer"); if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
+  const cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
+  const celdaVar = (v) => `<span class="wl-n ${cls(v)}">${v == null ? "—" : (v > 0 ? "▲ " : v < 0 ? "▼ " : "") + pc(v)}</span>`;
+  const fila = (t, extra, nombre, extraTxt) => `<button type="button" data-gt="${esc(t)}" class="wl-r${t === st.t ? " on" : ""}" aria-current="${t === st.t}" aria-label="${esc(t)}${nombre || nom(t) ? " " + esc(nombre || nom(t)) : ""}: US$ ${ult(t) != null ? nf(ult(t)) : "sin precio"}, hoy ${varDia(t) == null ? "sin dato" : pc(varDia(t))}${extraTxt ? ", " + esc(extraTxt) : ""}"><span class="wl-t"><b translate="no">${esc(t)}</b><small>${esc(nombre || nom(t))}</small></span><span class="wl-n">${ult(t) != null ? "US$ " + nf(ult(t)) : "—"}<small class="wl-hoy ${cls(varDia(t))}">${varDia(t) == null ? "" : pc(varDia(t)) + " hoy"}</small></span>${celdaVar(varDia(t))}${extra || ""}</button>`;
+  const pos = (x, conPeso) => { const g = x.avg && ult(x.t) ? ult(x.t) / x.avg - 1 : null;
+    return `<span class="wl-n wl-x">${x.avg ? "US$ " + nf(x.avg) : "—"}</span><span class="wl-n wl-x ${cls(g)}">${g == null ? "—" : pc(g)}</span>${conPeso ? `<span class="wl-n wl-x wl-p">${x.val && totM ? nf((x.val / totM) * 100, 1) + "%" : "—"}</span>` : ""}`; };
+  const cab = (cols) => `<div class="wl-h" aria-hidden="true"><span>Activo</span><span>Precio</span><span>Hoy</span>${cols}</div>`;
+  let cuerpo = "";
+  if (tab === "mia") cuerpo = cab(`<span class="wl-x">Tu promedio</span><span class="wl-x">Ganancia</span><span class="wl-x wl-p">Peso</span>`) + mias.map((x) => fila(x.t, pos(x, true), "", `tu promedio US$ ${nf(x.avg)}, ganancia ${x.avg && ult(x.t) ? pc(ult(x.t) / x.avg - 1) : "—"}`)).join("");
+  else if (tab === "coco") cuerpo = cab(`<span class="wl-x">Promedio Coco</span><span class="wl-x">Ganancia</span>`) + coco.map((x) => fila(x.t, pos(x, false), "", `promedio de Coco US$ ${nf(x.avg)}`)).join("");
+  else if (tab === "fav") cuerpo = FAVS.length ? cab("") + FAVS.map((t) => fila(t)).join("") : `<p class="sub wl-vacio">Todavía no tenés favoritos. Tocá la ★ junto al nombre de un activo para sumarlo.</p>`;
+  else cuerpo = cab("") + MERCADO.map(([t, n]) => fila(t, "", n)).join("");
+  $("gChips").innerHTML = `<div class="wl ${tab === "mia" ? "wl-c6" : tab === "coco" ? "wl-c5" : "wl-c3"}"><div class="wl-tabs" role="tablist" aria-label="Listas de activos">${tabs.map(([k, l, n]) => `<button type="button" role="tab" data-wl="${k}" aria-selected="${k === tab}">${l}${k !== "mer" ? ` <small>${n}</small>` : ""}</button>`).join("")}</div>
+    <div class="wl-g" role="group" aria-label="${esc((tabs.find(([k]) => k === tab) || [])[1] || "")}">${cuerpo}</div></div>`;
+  $("gChips").querySelectorAll("[data-wl]").forEach((b) => (b.onclick = () => { LS.set("graf.lista", b.dataset.wl); chips(); }));
   $("gChips").querySelectorAll("[data-gt]").forEach((b) => (b.onclick = () => elegir(b.dataset.gt)));
 }
 function elegir(t) {

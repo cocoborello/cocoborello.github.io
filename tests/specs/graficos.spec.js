@@ -173,3 +173,17 @@ test("indicadores de la comunidad, favoritos, buscador y dibujo plegable", async
   await page.click("#gDrawTg"); await expect(page.locator("#gDT")).toBeVisible();
   expect(errores).toEqual([]);
 });
+
+test("lista de seguimiento: Mi cartera con precio promedio y ganancia; tocar una fila cambia el gráfico", async ({ page }) => {
+  await page.route("**/*", (r) => (/^http:\/\/(localhost|127\.0\.0\.1)/.test(r.request().url()) ? r.continue() : r.abort()));
+  await page.goto("/index.html?demo"); await page.evaluate(() => localStorage.setItem("cc.splashOff", "1")); await page.reload();
+  await page.evaluate(() => window.__show("graf"));
+  const wl = page.locator("#gChips .wl");
+  await expect(wl.locator('[data-wl="mia"]')).toHaveAttribute("aria-selected", "true");
+  await expect(wl.locator(".wl-h")).toContainText("Tu promedio");
+  await expect(wl.locator(".wl-r")).toHaveCount(12); // las 12 posiciones de la demo
+  await wl.locator('.wl-r[data-gt="MSFT"]').click();
+  await expect(page.locator('#gChips .wl-r[data-gt="MSFT"]')).toHaveClass(/\bon\b/);
+  await page.click('#gChips [data-wl="mer"]');
+  await expect(page.locator("#gChips .wl-r")).toHaveCount(13);
+});
