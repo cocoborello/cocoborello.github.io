@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021209";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021213";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -348,7 +348,7 @@ function btcPorAccion(t) {
   const P = VIVO && VIVO.p, e = P && P[t], b = (P && P["BTC-USD"]) || null, r = e && b ? e / b : null;
   return r && Math.abs(r / base - 1) < 0.08 ? r : base;
 }
-const btcTxt = (q) => { if (window.PREF && PREF.ocultar) return "•• BTC"; const sats = Math.round(q * 1e8); return `${nfAR(q, 0, q < 1 ? 6 : 4)} BTC${q < 0.1 ? ` (${nfAR(sats, 0, 0)} sats)` : ""}`; };
+const btcTxt = (q) => { if (window.PREF && PREF.ocultar) return "•• BTC"; const sats = Math.round(q * 1e8); return `${nfAR(q, 0, q < 1 ? 6 : 4)} BTC${q < 0.01 ? ` (${nfAR(sats, 0, 0)} sats)` : ""}`; };
 window.__btcEq = (t, q) => { const r = btcPorAccion(t); return r && q > 0 ? { btc: q * r, porAccion: r, txt: btcTxt(q * r) } : null; };
 const usd = (x) => window.money(x, 2);
 const usdS = (x) => window.money(x, 2, { signo: true });
@@ -605,11 +605,22 @@ function renderDash(root, A, o) {
   const GP = groupLots(A.ab, false).sort((a, b) => b.w - a.w);
   const maxW = Math.max(0.0001, ...GP.map((g) => g.w));
   q("nab").textContent = `${GP.length} ${GP.length === 1 ? "posición" : "posiciones"}`;
-  q("pos").innerHTML = GP.length ? GP.map((g) => `<div class="prow"><div class="av">${esc(g.t.replace(/\..*/, "").slice(0, 4))}</div>
+  q("pos").innerHTML = GP.length ? GP.map((g) => {
+    // cada posición: lo que vale y cuánto ganás o perdés (grande), y debajo el detalle
+    const val = g.qty != null && g.v != null ? g.qty * g.v : null, gan = val != null && g.avg ? g.qty * (g.v - g.avg) : null;
+    const V = VIVO, pa = V && V.a && V.a[g.t], hoyR = pa > 0 && g.v != null && V.fecha >= (A.dates[A.dates.length - 1] || "") ? g.v / pa - 1 : null;
+    const dif = g.r != null && g.rs != null ? g.r - g.rs : null, btc = g.qty > 0 && BTC_ETF[g.t] ? btcPorAccion(g.t) : null;
+    return `<div class="prow pc ${g.r > 0 ? "gana" : g.r < 0 ? "pierde" : ""}"><div class="av">${esc(g.t.replace(/\..*/, "").slice(0, 4))}</div>
       <div><button type="button" class="ptk tkl" data-fund="${esc(g.t)}" title="Ver el análisis fundamental de ${esc(g.t)}">${esc(g.t)} <span class="tkl-i">›</span></button><div class="pnm">${esc(g.n)}${SECT[g.t] ? " · " + esc(SECT[g.t]) : ""}</div></div>
-      <div class="pos-r ${cls(g.r)}">${pc(g.r)}<span class="pos-s">S&amp;P ${pc(g.rs)}</span></div>
-      <div class="pdet"><span>Peso <b>${pcu(g.w)}</b></span>${g.qty != null ? `<span><b>${nq(g.qty)}</b> acc.</span>` : ""}${g.qty > 0 && BTC_ETF[g.t] ? `<span class="btc-eq" title="Cada acción de ${esc(g.t)} respalda ≈ ${nfAR(btcPorAccion(g.t), 0, 6)} BTC">≈ <b>${btcTxt(g.qty * btcPorAccion(g.t))}</b></span>` : ""}<span>${g.lots.length > 1 ? "Costo prom." : "Compra"} <b>${p2(g.avg)}</b></span><span>Hoy <b>${g.v != null ? p2(g.v) : "—"}</b></span>${g.qty != null && g.v != null ? `<span>Valor <b>${usd(g.qty * g.v)}</b></span>` : ""}<span>Desde ${fds(g.f0)} · ${days(g.f0, g.fe)} días</span></div>
-      <div class="wbar"><i style="width:${(g.w / maxW) * 100}%"></i></div>${g.lots.length > 1 ? lotsHTML(g, o.lotActions) : ""}${o.groupActions ? o.groupActions(g) : ""}</div>`).join("")
+      <div class="pc-v">${val != null ? `<b class="pc-val">${usd(val)}</b>` : ""}<span class="pc-g ${cls(g.r)}">${gan != null ? `${usdS(gan)} · ` : ""}${pc(g.r)}</span></div>
+      <div class="pc-info">
+        ${g.qty != null ? `<span class="pc-chip"><b>${nq(g.qty)}</b> acc.</span>` : ""}${btc ? `<span class="pc-chip btc-eq" title="Cada acción de ${esc(g.t)} respalda ≈ ${nfAR(btc, 0, 6)} BTC">₿ <b>${btcTxt(g.qty * btc)}</b></span>` : ""}<span class="pc-chip">Peso <b>${pcu(g.w)}</b></span>${hoyR != null ? `<span class="pc-chip ${cls(hoyR)}">Hoy <b>${pc(hoyR)}</b></span>` : ""}
+      </div>
+      <div class="pc-px"><span>${g.lots.length > 1 ? "Costo prom." : "Compraste a"} <b>${p2(g.avg)}</b></span><span class="pc-fl" aria-hidden="true">→</span><span>Hoy <b>${g.v != null ? p2(g.v) : "—"}</b></span></div>
+      ${dif != null ? `<div class="pc-sp ${dif >= 0 ? "pos" : "neg"}">${dif >= 0 ? "Le ganás" : "Le perdés"} al S&amp;P 500 por <b>${nfmt(Math.abs(dif * 100), 1)} pts</b> <span class="sub">(S&amp;P ${pc(g.rs)} en el mismo período)</span></div>` : ""}
+      <div class="pdet"><span>Desde ${fds(g.f0)} · ${days(g.f0, g.fe)} días</span></div>
+      <div class="wbar"><i style="width:${(g.w / maxW) * 100}%"></i></div>${g.lots.length > 1 ? lotsHTML(g, o.lotActions) : ""}${o.groupActions ? o.groupActions(g) : ""}</div>`;
+  }).join("")
     : `<div class="empty">${esc(o.emptyPos || "Sin posiciones abiertas por ahora.")}</div>`;
 
   // distribución

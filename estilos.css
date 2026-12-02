@@ -1461,3 +1461,19 @@ html { scroll-padding-top: calc(var(--hdr, 112px) + 8px); }
 .mk-reloj b { font-variant-numeric: tabular-nums; color: var(--ink); }
 .mk-hora { color: var(--mut); }
 @media (max-width: 640px) { .mk-hora { display: block; margin-top: 2px; } }
+/* ---------- Mi cartera / Cartera Coco: tarjetas de posición fáciles de leer ---------- */
+.prow.pc { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px 12px 14px 14px; margin: 0 -12px 0 -14px; border-left: 4px solid transparent; border-radius: 4px; }
+.prow.pc.gana { border-left-color: var(--pos); } .prow.pc.pierde { border-left-color: var(--neg); }
+.prow.pc .av { width: 44px; height: 44px; }
+.pc-v { text-align: right; display: grid; gap: 2px; justify-items: end; }
+.pc-val { font: 800 24px/1.05 var(--f-num); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.pc-g { font: 800 16px/1.15 var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pc-info { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.pc-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; color: var(--mut); }
+.pc-chip b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pc-chip.pos b { color: var(--pos); } .pc-chip.neg b { color: var(--neg); }
+.pc-px { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; color: var(--mut); }
+.pc-px b { color: var(--ink); font-variant-numeric: tabular-nums; } .pc-fl { color: var(--mut); }
+.pc-sp { grid-column: 2 / -1; font-size: 13.5px; } .pc-sp b { font-variant-numeric: tabular-nums; }
+.pc-sp.pos { color: var(--pos); } .pc-sp.neg { color: var(--neg); } .pc-sp .sub { color: var(--mut); }
+@media (max-width: 420px) { .pc-val { font-size: 21px; } .pc-g { font-size: 14.5px; } .prow.pc { grid-template-columns: 40px minmax(0, 1fr) auto; } .prow.pc .av { width: 40px; height: 40px; } }
