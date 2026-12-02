@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612012111";
+import { PUSH_KEY } from "./firebase-config.js?v=202612012116";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -80,7 +80,7 @@ function armarVivo() {
   const box = $("iniLive"); if (!box) return;
   if (!vivoArmado) {
     vivoArmado = true;
-    box.innerHTML = `${cintaHTML()}<section class="ini-sec"><div class="ini-h"><h2>El mercado en vivo</h2><span class="sub" id="mkEstado"></span></div>
+    box.innerHTML = `<section class="ini-sec"><div class="ini-h"><h2>El mercado en vivo</h2><span class="sub" id="mkEstado"></span></div>
       <div class="mk-tv" id="mkTV"></div>
       <div class="mk-row mk-vivo">
         ${[["BTC", "Bitcoin", "btc"], ["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["", "Dólar blue", "blue"], ["", "Dólar oficial", "oficial"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}<i class="mk-live" aria-hidden="true"></i></span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
@@ -101,8 +101,24 @@ const CINTA = [["$MEP", "Dólar MEP"], ["$CCL", "Dólar CCL"],
   ["GC=F", "Oro"], ["SI=F", "Plata"], ["CL=F", "Petróleo WTI"], ["BZ=F", "Brent"], ["HG=F", "Cobre"], ["NG=F", "Gas natural"], ["BTC", "Bitcoin"]];
 function cintaHTML() {
   const it = CINTA.map(([k, n]) => `<span class="ct-i" data-ck="${esc(k)}"><b>${esc(n)}</b> <span class="ct-v">…</span> <span class="ct-c"></span></span>`).join("");
-  return `<div class="cinta" role="marquee" aria-label="Cotizaciones del día"><div class="cinta-in">${it}<span aria-hidden="true" class="cinta-dup">${it}</span></div></div>`;
+  return `<div class="cinta" role="marquee" aria-label="Cotizaciones del día (tocá para frenarla)" tabindex="0"><div class="cinta-in">${it}<span aria-hidden="true" class="cinta-dup">${it}</span></div></div>`;
 }
+// la cinta vive debajo del encabezado, en todas las solapas: se arma una vez y se actualiza sola
+function armarCinta() {
+  const box = $("cintaG"); if (!box || box.firstChild) return;
+  box.innerHTML = cintaHTML();
+  const c = box.querySelector(".cinta");
+  const pausa = () => { c.classList.toggle("pausa"); };
+  c.addEventListener("click", pausa); c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pausa(); } });
+  pintarCinta();
+}
+// dólar MEP y CCL para la cinta aunque no estés en el Inicio (cada minuto, con la app a la vista)
+async function dolaresCinta() {
+  if (document.hidden) return;
+  try { const r = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" }); if (r.ok) { window.__dolaresVivo = await r.json(); pintarCinta(); } } catch (e) { /* sin conexión */ }
+}
+setTimeout(() => { armarCinta(); dolaresCinta(); }, 0);
+setInterval(dolaresCinta, 60e3);
 function pintarCinta() {
   const V = window.__vivo || {}, P = V.p || {}, A0 = V.a || {}, L = window.__dolaresVivo || [], d = window.__datos ? window.__datos() : {};
   const ant = (h) => { const hoy = new Date().toISOString().slice(0, 10), f = (h || []).filter(([x]) => x < hoy); return f.length ? f[f.length - 1][1] : null; };
