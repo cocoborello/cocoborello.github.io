@@ -52,7 +52,7 @@ def yahoo(t):
 def main():
     ts = tickers()
     ys = {yahoo(t): t for t in ts}
-    p, a, fecha = {}, {}, None
+    p, a, fecha, dias_acc = {}, {}, None, {}
     lista = list(ys)
     for i in range(0, len(lista), 400):  # en tandas, para no pedir todo de una
         lote = lista[i:i + 400]
@@ -68,9 +68,6 @@ def main():
         if isinstance(c, pd.Series):
             c = c.to_frame(lote[0])
         idx = c.index.tz_convert("America/New_York") if c.index.tz is not None else c.index
-        dias = sorted(set(idx.date))
-        hoy = dias[-1]
-        fecha = max(fecha or str(hoy), str(hoy))
         for col in c.columns:
             s = c[col]
             s.index = idx
@@ -78,12 +75,17 @@ def main():
             if s.empty:
                 continue
             t = ys.get(col, col)
+            # cada activo con SU último día: los futuros (oro, petróleo) operan de noche y no deben correr la fecha de las
+            # acciones; antes de la apertura, el índice muestra el último cierre y su variación de ese día
+            hoy = s.index.date[-1]
             hoy_s = s[s.index.date == hoy]
             ant = s[s.index.date < hoy]
-            if not hoy_s.empty:
-                p[t] = round(float(hoy_s.iloc[-1]), 4)
+            p[t] = round(float(hoy_s.iloc[-1]), 4)
             if not ant.empty:
                 a[t] = round(float(ant.iloc[-1]), 4)
+            if not (t.endswith("=F") or t.endswith("-USD")):
+                dias_acc[str(hoy)] = dias_acc.get(str(hoy), 0) + 1
+    fecha = max(dias_acc, key=lambda d: (dias_acc[d], d)) if dias_acc else None  # el día de la mayoría de las acciones
     ahora = dt.datetime.now(dt.timezone.utc)
     ny = ahora.astimezone(ZoneInfo("America/New_York"))
     abierto = ny.weekday() < 5 and (9, 30) <= (ny.hour, ny.minute) <= (16, 0)

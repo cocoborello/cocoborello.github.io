@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021104";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021109";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -923,8 +923,16 @@ async function cargarVivo() {
     d9.forEach((x) => { const t = String(x.symbol || "").toUpperCase().replace(/^([A-Z]+)[-/]([A-Z])$/, "$1.$2"), c = +x.c, ch = +x.pct_change; if (!t || !(c > 0)) return; p[t] = c; if (isFinite(ch) && ch > -100) a[t] = +(c / (1 + ch / 100)).toFixed(4); });
     vivo912 = { ts: new Date().toISOString().slice(0, 19) + "Z", fecha: R.fecha, abierto: R.abierto, p, a };
   }
-  const base = vivoGH && vivo912 && vivoGH.fecha === vivo912.fecha ? vivoGH : null;
-  const v = vivo912 ? { ts: vivo912.ts, fecha: vivo912.fecha, abierto: vivo912.abierto, p: { ...(base ? base.p : {}), ...vivo912.p }, a: { ...(base ? base.a : {}), ...vivo912.a }, fuente: "data912" } : vivoGH;
+  // data912 manda; lo que no tiene (índices, sectores, oro…) sale del motor "Tiempo real", cada activo con su propio
+  // último precio y su cierre anterior: con Wall Street cerrado se ven los últimos valores en vez de quedar vacío
+  let v = vivoGH;
+  if (vivo912) {
+    const p = { ...vivo912.p }, a = { ...vivo912.a };
+    if (vivoGH && vivoGH.p && (Date.now() - new Date(vivoGH.ts || 0)) < 5 * 864e5) for (const k in vivoGH.p) if (!(k in p)) { p[k] = vivoGH.p[k]; if (vivoGH.a && vivoGH.a[k] != null) a[k] = vivoGH.a[k]; }
+    // antes de la apertura el motor puede tener solo el cierre anterior: se muestra ese valor (sin variación)
+    if (vivoGH && vivoGH.a) for (const k in vivoGH.a) if (!(k in p) && k[0] === "^" || (!(k in p) && /^XL|=F$/.test(k))) p[k] = vivoGH.a[k];
+    v = { ts: vivo912.ts, fecha: vivo912.fecha, abierto: vivo912.abierto, p, a, fuente: "data912" };
+  }
   if (!v || !v.p || !v.fecha) return false;
   const antes = VIVO ? JSON.stringify(VIVO.p) : "";
   VIVO = v; window.__vivo = v;

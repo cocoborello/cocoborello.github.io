@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612021104";
+import { PUSH_KEY } from "./firebase-config.js?v=202612021109";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -310,6 +310,23 @@ function dividendos(d) {
     ${P.prox.length ? `<p class="sub">Próximo: <b>${esc(P.prox[0].t)}</b> el ${fd(P.prox[0].f)} (${window.money(P.prox[0].usd * 0.7)} neto)</p>` : ""}</section>`;
 }
 
+// recuadro de rendimiento de la Cartera Coco: en el año, contra el S&P 500 con las mismas fechas, y hoy
+function cocoRend(d) {
+  const A = d.coco; if (!A || !A.P || A.P.length < 2) return "";
+  const P = A.P, B = A.B, D = A.dates, L = P.length - 1, anio = String(D[L]).slice(0, 4);
+  let i0 = 0; for (let i = 0; i < D.length; i++) if (D[i] < anio + "-01-01") i0 = i; // último día del año anterior (o el inicio)
+  const r = P[L] / P[i0] - 1, b = B[L] / B[i0] - 1, dif = r - b, hoyR = P[L] / P[L - 1] - 1, hoyB = B[L] / B[L - 1] - 1;
+  const desde = i0 === 0 ? `desde que arrancó (${fd(D[0])})` : `en ${anio}`;
+  const ab = (A.ab || []).length, cagr = A.m && A.m.cagr != null ? A.m.cagr : null;
+  return `<section class="card cr"><div class="card-h"><h2>Cartera Coco</h2><button type="button" class="btn link" data-ir="coco">Ver la cartera ›</button></div>
+    <div class="cr-g">
+      <div class="cr-k"><span>Rendimiento ${esc(desde)}</span><b class="${cls(r)}">${pc(r)}</b></div>
+      <div class="cr-k"><span>S&amp;P 500, mismas fechas</span><b class="${cls(b)}">${pc(b)}</b></div>
+      <div class="cr-k cr-dif ${dif >= 0 ? "g" : "r"}"><span>${dif >= 0 ? "Le gana al S&amp;P 500" : "Le pierde al S&amp;P 500"}</span><b>${(dif >= 0 ? "+" : "−") + nf(Math.abs(dif * 100), 2)} pts</b></div>
+    </div>
+    <p class="sub cr-p">Último día: <b class="${cls(hoyR)}">${pc(hoyR)}</b> (S&amp;P ${pc(hoyB)}) · ${ab} ${ab === 1 ? "posición abierta" : "posiciones abiertas"}${cagr != null ? ` · ${pc(cagr)} anual compuesto` : ""}.</p></section>`;
+}
+
 function coco(d) {
   const M = (d.cocoMov || []).flatMap((e) => [{ f: e.f, t: e.t, txt: "compró", px: e.px }].concat(e.fv ? [{ f: e.fv, t: e.t, txt: "vendió", px: e.pv }] : [])).sort((a, b) => (a.f < b.f ? 1 : -1)).slice(0, 3);
   const ini = d.cocoInicio || "2026-11-30";
@@ -464,7 +481,7 @@ function render() {
   $("iniTop").innerHTML = d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada();
   cablear($("iniTop")); $("iniTop")._cab = true;
   armarVivo();
-  box.innerHTML = `<div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${movidas(d)}${seguimiento(d)}</div>
+  box.innerHTML = `<div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${cocoRend(d)}${movidas(d)}${seguimiento(d)}</div>
     <div class="ini-col">${accesos(d)}${pasos(d)}${avisos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
   cablear(box);
   cablearAvisos(d);

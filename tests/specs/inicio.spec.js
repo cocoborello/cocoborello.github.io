@@ -31,6 +31,22 @@ test("pulso del mercado: índices, termómetro, sectores y los que más se mueve
   expect(errores).toEqual([]);
 });
 
+test("con Wall Street cerrado se ven los últimos valores de índices y sectores, y el recuadro de la Cartera Coco", async ({ page }) => {
+  const json = (o) => (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(o) });
+  const errores = await abrir(page, { rutas: async (p) => {
+    // antes de la apertura: data912 sin índices y el motor con el último cierre (p con su cierre anterior en a)
+    await p.route("https://data912.com/live/usa_stocks", json([{ symbol: "AAPL", c: 280, pct_change: 1 }]));
+    await p.route("https://raw.githubusercontent.com/**/datos/vivo.json*", json({ ts: new Date().toISOString(), fecha: "2026-12-01", abierto: false,
+      p: { "^GSPC": 7405.35, "^IXIC": 25200, "^DJI": 47100, "^VIX": 16.1, XLK: 300, XLF: 52, XLE: 90 }, a: { "^GSPC": 7350, "^IXIC": 25000, "^DJI": 47000, "^VIX": 16.5, XLK: 297, XLF: 52.5, XLE: 89 } }));
+  } });
+  await expect(page.locator('#pmIdx [data-pk="^GSPC"] .pm-v')).toContainText("7.405", { timeout: 15_000 });
+  await expect(page.locator('#pmIdx [data-pk="^GSPC"] .pm-c')).toContainText("+0,75%");
+  await expect(page.locator("#pmSect .pm-sb")).toHaveCount(3);
+  await expect(page.locator(".cr")).toContainText("Cartera Coco");
+  await expect(page.locator(".cr")).toContainText("S&P 500");
+  expect(errores).toEqual([]);
+});
+
 test("con sesión y cartera: saldo, activos del día, accesos rápidos", async ({ page }) => {
   await abrir(page); await sesion(page);
   await page.evaluate(() => { window.__setMia([{ id: "a", data: { t: "NVDA", f: "2025-06-02", px: 120, q: 3 } }, { id: "b", data: { t: "MELI", f: "2025-06-02", px: 1900, q: 1 } }]); window.__show("inicio"); });
