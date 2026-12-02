@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021626";
+import { renderPro, alertasPropias } from "./pro.js?v=202612021703";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -882,8 +882,11 @@ function cargarExtra(ts) {
 //   dólar CCL → 1 · dólar MEP → CCL/MEP (lo que hace el broker: pesos ÷ MEP) · pesos → CCL
 let MEPH = null, CCLH = null;
 const atH = (H, d) => { if (!H || !H.length || H[0][0] > d) return H && H.length ? H[0][1] : null; let lo = 0, hi = H.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (H[m][0] <= d) lo = m; else hi = m - 1; } return H[lo][1]; };
+// dólar MEP y CCL de hoy en vivo (DolarApi), para que el saldo de hoy use el dólar de hoy y no el del cierre anterior
+const dolarVivo = (casa) => { const L = window.__dolaresVivo, x = Array.isArray(L) ? L.find((y) => y.casa === casa) : null; return x && x.venta > 0 ? +x.venta : null; };
 function Kd(d) {
-  const v = PREF.mon3 ? PREF.mon3() : "ccl", c = atH(CCLH, d), m = atH(MEPH, d);
+  const v = PREF.mon3 ? PREF.mon3() : "ccl", hoyD = d >= today();
+  const c = (hoyD && dolarVivo("contadoconliqui")) || atH(CCLH, d), m = (hoyD && dolarVivo("bolsa")) || atH(MEPH, d);
   if (v === "ccl") return 1;
   if (v === "mep") return c && m ? c / m : 1;
   return c || (m ? m * 1.035 : PREF.tc() || 1);
@@ -961,10 +964,12 @@ function conVivo(s) {
 function ruedaNY() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
   const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day)), min = (+p.hour % 24) * 60 + +p.minute, dow = d.getUTCDay();
-  const abierto = dow >= 1 && dow <= 5 && min >= 570 && min < 960;
-  if (dow === 0 || dow === 6 || min < 570) { do d.setUTCDate(d.getUTCDate() - 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6); }
+  const fer = window.__feriadosNY, esFer = (x) => !!(fer && fer.has(x.toISOString().slice(0, 10)));
+  const abierto = dow >= 1 && dow <= 5 && !esFer(d) && min >= 570 && min < 960;
+  if (dow === 0 || dow === 6 || esFer(d) || min < 570) { do d.setUTCDate(d.getUTCDate() - 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || esFer(d)); }
   return { fecha: d.toISOString().slice(0, 10), abierto };
 }
+window.__ruedaNY = ruedaNY;
 let vivoGH = null, vivo912 = null;
 // Dos fuentes: data912 (desde el navegador, cada minuto: acciones de EE. UU.) y vivo.json del Action
 // (índices, commodities y lo que data912 no tenga). Gana el precio más nuevo.
@@ -1026,7 +1031,14 @@ setInterval(async () => {
   if (!rueda && vivoTick++ % 10) return;
   if (await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); }
 }, 60e3);
-document.addEventListener("visibilitychange", async () => { if (!document.hidden && PR && await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); } });
+let ultCarga = Date.now();
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !PR) return;
+  // si la app quedó abierta (o en segundo plano) más de media hora, se vuelve a bajar todo: cierres del día, dólar, cartera de Coco
+  if (Date.now() - ultCarga > 30 * 60e3) { ultCarga = Date.now(); await load(); await cargarVivo(); LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); return; }
+  if (await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); }
+});
+setInterval(() => { if (!document.hidden && PR && Date.now() - ultCarga > 30 * 60e3) { ultCarga = Date.now(); load(); } }, 5 * 60e3);
 function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || (AMP && AMP.nombres && AMP.nombres[t]) || ""; }
 
 // ---------- Cartera Coco ----------
@@ -1515,7 +1527,7 @@ window.__datos = () => {
   if (!LAST.coco && D && PR) LAST.coco = analyze(D.entradas || [], allSeries(), hoyMia());
   return { logged: !!(window.__auth && window.__auth.uid), listo: !!PR, mia: LAST.mia, coco: LAST.coco, mepH: MEPH, cclH: CCLH, series: allSeries(), cocoInicio: D && D.inicio, hoy: hoyMia(), cal: CAL, today: today(),
     pr: LAST.mia ? plataReal(LAST.mia) : null, divProy: LAST.mia ? proyDiv(LAST.mia) : null, mov: MIA, cocoMov: D ? D.entradas || [] : [], uid: window.__auth && window.__auth.uid, res: RES, news: NEWS, sect: SECT, divon: DIVON,
-    grupos: (A) => (A ? groupLots(A.ab, false).sort((a, b) => b.w - a.w) : []), alertas: (A) => (A ? priceAlerts(A, allSeries()) : []), plata, newsFor, nombre, serie: (t) => allSeries()[t] || null, nOps: MIA.length };
+    grupos: (A) => (A ? groupLots(A.ab, false).sort((a, b) => b.w - a.w) : []), alertas: (A) => (A ? priceAlerts(A, allSeries()) : []), plata, plataReal, kd: Kd, newsFor, nombre, serie: (t) => allSeries()[t] || null, nOps: MIA.length };
 };
 // el logo lleva al inicio (Cartera Coco)
 $("brandHome").addEventListener("click", (e) => { e.preventDefault(); const d = document.querySelector("dialog[open]"); if (d) d.close(); show("inicio"); if (location.hash) history.replaceState(null, "", location.pathname); });

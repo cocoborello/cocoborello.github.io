@@ -92,8 +92,8 @@ const FIELDS = [
   ["tipo", "Tipo de operación", false, [[/tipo.*op/, 5], [/^operaci[oó]n$|^tipo$|^side$/, 4], [/operaci|movimiento|transac/, 3], [/descrip|concepto|detalle/, 2]]],
   // IOL trae "Cantidad" (pedida) y "Cantidad Operada" (la que se ejecutó): manda la operada
   ["cant", "Cantidad", true, [[/cant.*(operad|ejecutad)/, 6], [/^cantidad$|^cant\.?$|^qty$|^quantity$/, 5], [/cantidad|nominal|t[ií]tulos|quantity/, 3]]],
-  ["precio", "Precio", false, [[/precio.*(operad|ejecutad)/, 6], [/^precio$|^price$/, 5], [/precio|price|cotiz/, 3]]],
-  ["moneda", "Moneda", false, [[/moneda|currency|divisa/, 5]]],
+  ["precio", "Precio", false, [[/precio.*(operad|ejecutad)/, 6], [/^precio$|^price$/, 5], [/precio|price|cotiz/, 3], [/^px\.?$|^p\.?\s?u\.?$|valor unit|unit(ario)? price|^unitario$/, 3]]],
+  ["moneda", "Moneda", false, [[/moneda|currency|divisa/, 5], [/^mon\.?$|^ccy$|^cur\.?$/, 4]]],
   ["importe", "Importe / monto", false, [[/importe|monto|^total$|neto|amount/, 3]]],
 ];
 const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
@@ -156,7 +156,7 @@ function pickTicker(raw, S) {
     if (!S[tk] && !ALIAS[tk] && tk.length >= 4) { const n = nombreA(S)[tk]; if (n) return { t: n, usd: false, ratio: null, raw: tk }; }
     let usd = false, t = tk, ratio = null;
     if (ALIAS[t]) [t, ratio] = ALIAS[t];
-    else if (!S[t] && /[DC]$/.test(t) && t.length > 2) {
+    else if (!S[t] && /[DC]$/.test(t) && t.length >= 2) { // VD = Visa en dólares MEP
       const b = t.slice(0, -1), tipo = t.endsWith("C") ? "C" : "D"; // D = dólar MEP · C = dólar cable
       if (ALIAS[b]) { [t, ratio] = ALIAS[b]; usd = tipo; } else if (S[b]) { t = b; usd = tipo; }
     }
@@ -435,9 +435,12 @@ async function run() {
 
   // 3) ratio y precio en US$ por acción de EE. UU.
   //    El ratio se calcula una vez por activo (mediana de todas sus operaciones) para que compras y ventas sean coherentes.
+  // cuántas "unidades de la moneda del boleto" vale 1 dólar de afuera ese día: pesos → CCL; dólar MEP → CCL/MEP
+  // (un CEDEAR en MEP cuesta precio_EEUU × CCL ÷ ratio ÷ MEP); dólar cable → 1
+  const mult = (o) => o.cur === "USC" ? 1 : o.cur === "USD" ? (ccl(o.f) && mep(o.f) ? ccl(o.f) / mep(o.f) : CCL_MEP) : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null);
   const nice = (r) => { if (!(r > 0)) return null; const sn = snap(r); if (sn) return sn; const p = Math.pow(10, Math.floor(Math.log10(r)) - 1); return Math.round(r / p) * p; };
   const rT = {};
-  ops.forEach((o) => { if (o.ratio != null) return; const u = at(o.t, o.f); if (!u) return; const m = o.cur === "USD" || o.cur === "USC" ? 1 : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null); if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
+  ops.forEach((o) => { if (o.ratio != null) return; const u = at(o.t, o.f); if (!u) return; const m = mult(o); if (!m) return; (rT[o.t] = rT[o.t] || []).push((u * m) / o.price); });
   const ratioT = {};
   for (const t in rT) {
     const a = rT[t].sort((x, y) => x - y), med = a[a.length >> 1];
@@ -454,7 +457,7 @@ async function run() {
     if (o.ratio != null || !ratioT[o.t]) return;
     o.ratio = ratioT[o.t];
     // si esta operación da un ratio el doble (o la mitad) que el resto, hubo un cambio de ratio: se usa el suyo
-    const u = at(o.t, o.f), m = o.cur === "USD" || o.cur === "USC" ? 1 : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null);
+    const u = at(o.t, o.f), m = mult(o);
     if (u && m) { const e = (u * m) / o.price, sn = snap(e); if (sn && Math.abs(Math.log(e / o.ratio)) > Math.log(1.6)) o.ratio = sn; }
   });
   const RINFO = (RINFO_G = {}); // para mostrar y corregir en la vista previa
@@ -464,7 +467,7 @@ async function run() {
     const u = at(o.t, o.f);
     o.us = u;
     if (o.ratio == null && u) {
-      if (o.cur === "USD" || o.cur === "USC") { const r0 = u / o.price; o.ratio = r0 > 0.8 && r0 < 1.25 ? 1 : snap(r0); }
+      if (o.cur === "USD" || o.cur === "USC") { const r0 = (u * mult(o)) / o.price; o.ratio = r0 > 0.8 && r0 < 1.25 ? 1 : snap(r0); }
       else { const m = mep(o.f); o.ratio = m ? snap((u * m) / o.price) : null; }
     }
     const pagado = o.imp && o.q ? o.imp / o.q : o.price; // por CEDEAR, con comisiones (venta: lo que cobraste neto)
@@ -505,6 +508,10 @@ async function run() {
   if (dist.length && M().list().length) txt += `<div class="imp-pend"><b>Ojo:</b> en ${dist.length === 1 ? "una operación" : dist.length + " operaciones"} (${esc(dist.slice(0, 4).join(", "))}${dist.length > 4 ? "…" : ""}) tu cartera ya tiene una compra o venta del mismo activo y día con otra cantidad, y "Agregar" toma la del archivo. <b>Si son de dos brokers distintos</b>, importá cada uno en su propia cartera (arriba de Mi cartera, en el selector de carteras) y vas a ver el total en "Todas".</div>`;
   if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior, importá primero ese y después este con "Agregar".`;
   if (PEND.length) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa (ni en EE. UU. ni en BYMA). Revisá que el código esté bien escrito; si es un activo nuevo, lo anotamos para sumarlo y podés volver a importar el archivo más adelante con <b>"Agregar"</b> (no se duplica nada).</div>`;
+  // control de importes: una compra que quedó lejos del precio de mercado de ese día suele ser un error del archivo
+  // (precio por 100 nominales, moneda equivocada, ratio que cambió). No se toca: se avisa para revisarla.
+  const raros = mode === "mep" ? ops.filter((o) => o.side === "C" && o.us > 0 && o.usd > 0 && Math.abs(Math.log(o.usd / o.us)) > Math.log(1.35)) : [];
+  if (raros.length) txt += `<div class="imp-pend"><b>Revisá ${raros.length === 1 ? "esta compra" : "estas compras"}:</b> el costo quedó muy distinto del precio de ese día. ${raros.slice(0, 5).map((o) => `${esc(o.t)} el ${fd(o.f)}: te quedó a US$ ${o.usd.toLocaleString("es-AR", { maximumFractionDigits: 2 })} por acción y ese día cotizaba US$ ${o.us.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`).join("; ")}${raros.length > 5 ? "…" : ""}. Si el ratio del CEDEAR no es el correcto, corregilo en la tabla de abajo.</div>`;
   txt += bonosTxt;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
   show(RESULT, txt + skipText(skip, start));

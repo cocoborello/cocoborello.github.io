@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612021626";
+import { PUSH_KEY } from "./firebase-config.js?v=202612021703";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -51,6 +51,7 @@ function pedir(ts, S) {
 // ---------- horario de Wall Street: abierto/cerrado, feriados, cierres temprano y cuánto falta ----------
 const FERIADOS_NY = new Set(["2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
   "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]);
+window.__feriadosNY = FERIADOS_NY; // también los usa app.js para saber si hoy hay rueda
 const CIERRE_TEMPRANO = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]); // cierra a las 13 h de Nueva York
 const partesNY = (t) => { const o = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date(t)).forEach((x) => (o[x.type] = x.value)); return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, mi: +o.minute, s: +o.second }; };
 // hora de Nueva York (día y hora del reloj de allá) → instante exacto, con el horario de verano que corresponda

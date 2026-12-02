@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612021626";
-import { puntaje } from "./fundamental.js?v=202612021626";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021626";
+import { mapaCalor } from "./mapacalor.js?v=202612021703";
+import { puntaje } from "./fundamental.js?v=202612021703";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021703";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -480,9 +480,10 @@ function misBonosArmar() {
 }
 // ---------- bonos de mercado (en pesos, letras, CER, ON en pesos…) ----------
 // Precio en vivo de todo lo que cotiza en BYMA (data912), una vez por visita.
-let VIVOB = null;
-const vivoBonos = () => VIVOB || (VIVOB = Promise.all(["arg_bonds", "arg_notes", "arg_corp"].map((k) => fetch("https://data912.com/live/" + k).then((r) => (r.ok ? r.json() : [])).catch(() => [])))
-  .then((Ls) => { const o = {}; Ls.forEach((L) => (Array.isArray(L) ? L : []).forEach((x) => { if (x && x.symbol && x.c > 0) o[x.symbol] = { p: x.c, ch: x.pct_change }; })); return o; }));
+let VIVOB = null, VIVOB_T = 0;
+// se vuelve a pedir cada 3 minutos, así Mi cartera sigue al mercado mientras está abierto
+const vivoBonos = () => (VIVOB && Date.now() - VIVOB_T < 3 * 60e3 ? VIVOB : ((VIVOB_T = Date.now()), (VIVOB = Promise.all(["arg_bonds", "arg_notes", "arg_corp"].map((k) => fetch("https://data912.com/live/" + k).then((r) => (r.ok ? r.json() : [])).catch(() => [])))
+  .then((Ls) => { const o = {}; Ls.forEach((L) => (Array.isArray(L) ? L : []).forEach((x) => { if (x && x.symbol && x.c > 0) o[x.symbol] = { p: x.c, ch: x.pct_change }; })); return o; }))));
 const mepHoy = () => { const d = (A.dolares || []).find((x) => x.casa === "bolsa"); return d && d.v > 0 ? d.v : null; };
 // lo que sabemos de cada uno: letras y CER de la solapa (vencimiento, tasa), o el tipo por el código
 function infoMercado(t) {
