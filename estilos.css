@@ -1414,3 +1414,11 @@ button.pm-i { cursor: pointer; } button.pm-i:hover { border-color: var(--accent-
 .ag-sec-h b.n { text-align: right; font-variant-numeric: tabular-nums; }
 .ag-sec-s { margin-top: 4px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .ag-adrt td { vertical-align: middle; }
+/* asistente: arriba de la barra de abajo en el celular, sugerencias de bienvenida */
+@media (max-width: 560px) { .as-panel { z-index: 60; height: min(92dvh, 760px); } }
+.as-sug { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.as-sug button { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.as-sug button:hover, .as-sug button:focus-visible { border-color: var(--accent-line); background: var(--accent-soft); }
+.as-sug-i { font-size: 20px; line-height: 1; margin-bottom: 4px; }
+.as-sug b { font-size: 14px; color: var(--ink); } .as-sug small { font-size: 12px; color: var(--mut); }
+.as-m.ia:has(.as-sug) { max-width: 100%; }

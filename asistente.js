@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612020122";
-import { puntaje } from "./fundamental.js?v=202612020122";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612020127";
+import { puntaje } from "./fundamental.js?v=202612020127";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -489,7 +489,9 @@ async function preguntar(texto, k) {
     const fu = (ULTIMO && SIGUE[ULTIMO]) || [];
     w.innerHTML = r + (fu.length ? `<div class="as-fu">${fu.map(([kk, t]) => `<button type="button" data-fu="${kk}">${esc(t)}</button>`).join("")}</div>` : "") + (window.speechSynthesis ? `<button type="button" class="as-oir" data-oir aria-label="Escuchar la respuesta">🔊 Escuchar</button>` : "");
   } catch (e) { w.innerHTML = "<p>Hubo un problema al armar la respuesta. Probá de nuevo.</p>"; }
-  $("asLog").scrollTop = $("asLog").scrollHeight;
+  // si la respuesta es larga, se muestra desde el principio (no desde el final)
+  const log = $("asLog"), arriba = w.offsetTop - log.offsetTop - 8;
+  log.scrollTop = w.offsetHeight > log.clientHeight - 40 ? arriba : log.scrollHeight;
   if (window.__track) window.__track("asistente-" + (k || "libre"));
 }
 function abrir(on) {
@@ -498,7 +500,9 @@ function abrir(on) {
   document.body.classList.toggle("as-open", on);
   if (on) {
     if (!$("asLog").childElementCount) {
-      msg(`<p>¡Hola! Soy el asistente de la app. Preguntame por tu cartera, la Cartera Coco, el mercado o cualquier acción. También podés hablarme con el micrófono.</p>`, "ia");
+      msg(`<p>¡Hola! Soy el asistente de la app. Preguntame por tu cartera, la Cartera Coco, el mercado o cualquier acción, por ejemplo <b>"¿compro NVDA?"</b>. También podés hablarme con el micrófono.</p>
+        <div class="as-sug">${[["oport", "🔎", "Qué conviene mirar hoy", "las mejores a buen precio"], ["chequeo", "🩺", "Chequeo de mi cartera", "nota y qué revisar"], ["vivo", "📈", "El mercado ahora", "índices y sectores"], ["dolar", "💵", "El dólar", "MEP, CCL y brecha"]]
+          .map(([k, ic, t, d]) => `<button type="button" data-fu="${k}" data-q="${esc(t)}"><span class="as-sug-i" aria-hidden="true">${ic}</span><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join("")}</div>`, "ia");
       const d = window.__datos ? window.__datos() : null, nv = d ? novedades(d) : null;
       if (nv) { const w = msg(nv, "ia"); w.innerHTML += `<div class="as-fu"><button type="button" data-fu="resumen">Ver el resumen completo</button><button type="button" data-fu="porque">¿Por qué?</button></div>`; }
     }
@@ -529,7 +533,7 @@ function iniciar() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("asPanel").hidden) abrir(false); });
   // botones dentro de las respuestas
   $("asLog").addEventListener("click", (e) => {
-    const f = e.target.closest("[data-fu]"); if (f) { preguntar(f.textContent, f.dataset.fu); return; }
+    const f = e.target.closest("[data-fu]"); if (f) { preguntar(f.dataset.q || f.textContent, f.dataset.fu); return; }
     const o = e.target.closest("[data-oir]");
     if (o) { const t = o.closest(".as-m").cloneNode(true); t.querySelectorAll(".as-fu,.as-oir,.as-n").forEach((x) => x.remove()); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t.textContent.replace(/\s+/g, " ")); u.lang = "es-AR"; const v = speechSynthesis.getVoices().find((x) => /^es/.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); return; }
     const b = e.target.closest("[data-fund],[data-graf],[data-ir]"); if (!b) return;
