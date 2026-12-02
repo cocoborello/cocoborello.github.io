@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612020140";
+import { PUSH_KEY } from "./firebase-config.js?v=202612020145";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -451,10 +451,18 @@ let armado = false;
 function render() {
   const box = $("ini"); if (!box || $("p-inicio").hidden) return;
   const d = window.__datos ? window.__datos() : null;
-  if (!d || !d.listo) { box.innerHTML = `<p class="sub">Cargando el mercado…</p>`; armarVivo(); return; }
+  if (!d || !d.listo) {
+    // mientras bajan los precios: la portada (o el saludo) ya se ve, y se reserva el lugar para que nada salte
+    const conCuenta = (d && d.logged) || (() => { try { return Object.keys(localStorage).some((k) => k.startsWith("firebase:authUser:")); } catch (e) { return false; } })();
+    const top = $("iniTop");
+    if (conCuenta && !top.querySelector(".ini-top")) top.innerHTML = `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">Cargando tu cartera…</p></div>`;
+    else if (!conCuenta && !top.querySelector(".portada")) top.innerHTML = portada();
+    if (!top._cab) { cablear(top); top._cab = true; }
+    box.innerHTML = `<div class="ini-sk" aria-hidden="true"><i></i><i></i><i></i></div><p class="sub">Cargando el mercado…</p>`; armarVivo(); return;
+  }
   const fecha = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
   $("iniTop").innerHTML = d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada();
-  cablear($("iniTop"));
+  cablear($("iniTop")); $("iniTop")._cab = true;
   armarVivo();
   box.innerHTML = `<div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${movidas(d)}${seguimiento(d)}</div>
     <div class="ini-col">${accesos(d)}${pasos(d)}${avisos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;

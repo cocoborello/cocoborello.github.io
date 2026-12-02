@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612020140";
+import { renderPro, alertasPropias } from "./pro.js?v=202612020145";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -946,8 +946,13 @@ async function noticias() {
   const ok = [a, b].filter((x) => x && x.actualizado && x.mercado);
   return ok.sort((x, y) => (x.actualizado < y.actualizado ? 1 : -1))[0] || null;
 }
+let vivoTick = 0;
 setInterval(async () => {
   if (document.hidden || !PR) return;
+  // con Wall Street y BYMA cerrados los precios no cambian: se consulta cada 10 minutos en vez de cada minuto
+  const et = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", hour12: false }).format(new Date())) % 24;
+  const habil = ![0, 6].includes(new Date().getUTCDay()), rueda = habil && et >= 8 && et < 17;
+  if (!rueda && vivoTick++ % 10) return;
   if (await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); }
 }, 60e3);
 document.addEventListener("visibilitychange", async () => { if (!document.hidden && PR && await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); } });
@@ -1416,7 +1421,8 @@ document.querySelector(".tabs").addEventListener("keydown", (e) => {
 });
 
 // ---------- carga ----------
-const getJSON = (f) => fetch(f + "?v=" + Date.now(), { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+// "no-cache": el navegador pregunta si el archivo cambió y, si no, usa su copia (no vuelve a bajar todo en cada visita)
+const getJSON = (f) => fetch(f, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
 // El dólar MEP y CCL ya los bajó prefs.js al abrir: se reusan (solo se vuelven a pedir al tocar Actualizar).
 const serieDolar = (k, btn) => (!btn && window.PREF && PREF.serieP && PREF.serieP[k]) || getJSON(`data/${k}.json`);
 function load(btn) {
