@@ -107,7 +107,7 @@ const FIELDS = [
   ["cant", "Cantidad", true, [[/cant.*(operad|ejecutad)/, 6], [/^cantidad$|^cant\.?$|^qty$|^quantity$/, 5], [/cantidad|nominal|t[ií]tulos|quantity/, 3]]],
   ["precio", "Precio", false, [[/precio.*(operad|ejecutad)/, 6], [/^precio$|^price$/, 5], [/precio|price|cotiz/, 3], [/^px\.?$|^p\.?\s?u\.?$|valor unit|unit(ario)? price|^unitario$/, 3]]],
   ["moneda", "Moneda", false, [[/moneda|currency|divisa/, 5], [/^mon\.?$|^ccy$|^cur\.?$/, 4]]],
-  ["importe", "Importe / monto", false, [[/importe|monto|^total$|neto|amount/, 3]]],
+  ["importe", "Importe / monto", false, [[/(monto|importe|total).*(operad|ejecutad)/, 6], [/importe|monto|^total$|neto|amount/, 3]]],
 ];
 const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
@@ -549,7 +549,9 @@ async function run() {
       if (o.cur === "USD" || o.cur === "USC") { const r0 = (u * mult(o)) / o.price; o.ratio = r0 > 0.8 && r0 < 1.25 ? 1 : snap(r0); }
       else { const m = mep(o.f); o.ratio = m ? snap((u * m) / o.price) : null; }
     }
-    const pagado = o.imp && o.q ? o.imp / o.q : o.price; // por CEDEAR, con comisiones (venta: lo que cobraste neto)
+    // por CEDEAR, con comisiones (venta: lo que cobraste neto). Si el importe no se parece al precio (más de 25 %),
+    // es de otra cosa (lo pedido y no lo operado, un total de varias filas…): se usa el precio
+    const pagado = o.imp && o.q && Math.abs(Math.log(o.imp / o.q / o.price)) < Math.log(1.25) ? o.imp / o.q : o.price;
     const cc = ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null);
     // dólar MEP: se lleva a dólar CCL (lo que vale afuera) · dólar cable: ya está afuera · pesos: al CCL del día
     const convDe = (r) => (!r ? null : o.cur === "USC" ? pagado * r : o.cur === "USD" ? (mep(o.f) && cc ? (pagado * r * mep(o.f)) / cc : pagado * r) : cc ? (pagado * r) / cc : null);

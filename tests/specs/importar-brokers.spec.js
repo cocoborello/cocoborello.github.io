@@ -221,6 +221,9 @@ test.describe("Importar: fallas encontradas y corregidas", () => {
     await preparar(page);
     await importar(page, B("iol-operaciones-canceladas.csv"));
     expect(await resumen(page)).toEqual({ KO: { abierta: 10, vendida: 0 }, MSFT: { abierta: 1, vendida: 0 } });
+    // y el costo es el de lo operado (no el monto de lo pedido): cerca del precio de MSFT ese día
+    const m = (await posiciones(page)).find((e) => e.t === "MSFT"), us = await page.evaluate(() => window.__mia.series().MSFT.find((x) => x[0] >= "2026-10-07")[1]);
+    cerca(m.px, us, 0.03);
   });
 
   // Corregido (antes fallaba): con punto decimal y precios de 3 o 4 decimales (16.6137), numStyle no cuenta ningún número "us"
