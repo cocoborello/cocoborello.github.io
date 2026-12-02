@@ -111,7 +111,8 @@ def main():
     out = sys.argv[1]
     n_fund = int(sys.argv[2]) if len(sys.argv) > 2 else 200
     nombres = {}
-    nombres.update(wiki("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "Symbol", "Security"))
+    sp500 = wiki("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "Symbol", "Security")
+    nombres.update(sp500)
     nombres.update(wiki("https://en.wikipedia.org/wiki/List_of_S%26P_400_companies", "Symbol", "Security"))
     nombres.update(wiki("https://en.wikipedia.org/wiki/Nasdaq-100", "Ticker", "Company"))
     base = json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", "precios.json"), encoding="utf-8"))
@@ -164,6 +165,8 @@ def main():
             f = leer(os.path.join(out, "fund", t + ".json"), {})
             nombres[t] = f.get("nombre", "")
     escribir(os.path.join(out, "universo.json"), {"actualizado": time.strftime("%Y-%m-%d"), "t": ok, "p": [t for t in ok if t in principales],
+                                                   # las ~500 empresas del S&P 500 (para "los que más se mueven" del Inicio)
+                                                   "sp500": sorted(sp500),
                                                    "nombres": {t: nombres.get(t, "") for t in ok}})
 
     # ---------- fundamentales: los más viejos primero ----------

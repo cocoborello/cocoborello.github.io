@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612021953";
+import { renderPro, alertasPropias } from "./pro.js?v=202612022004";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -837,6 +837,7 @@ const RATIOS_COMUNES = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 
 // precio de hoy en EE. UU. de las ~3.000 acciones que trae data912 (una sola vez por visita)
 let USAP = null;
 const usaHoy = () => USAP || (USAP = fetch("https://data912.com/live/usa_stocks").then((r) => (r.ok ? r.json() : [])).then((L) => Object.fromEntries((Array.isArray(L) ? L : []).filter((x) => x && x.symbol && x.c > 0).map((x) => [x.symbol, x.c]))).catch(() => ({})));
+window.__universo = () => universoAmplio(); // para el Inicio: lista del S&P 500
 function cargarExtra(ts) {
   const falt = [...new Set(ts)].filter((t) => t && !(PRS && PRS[t]) && !EXTRA[t]);
   if (!falt.length) return Promise.resolve(false);

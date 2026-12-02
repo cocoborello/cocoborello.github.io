@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612021953";
+import { PUSH_KEY } from "./firebase-config.js?v=202612022004";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -109,7 +109,7 @@ function armarVivo() {
       <div class="pm-grid">
         <div class="pm-card" id="pmTermo"><h3>Termómetro del mercado</h3><div class="pm-cont"><p class="sub">Esperando cotizaciones…</p></div></div>
         <div class="pm-card" id="pmSect"><h3>Sectores hoy</h3><div class="pm-cont"></div></div>
-        <div class="pm-card pm-mov" id="pmMov"><h3>Los que más se mueven <span class="sub">CEDEARs populares</span></h3><div class="pm-cont"></div></div>
+        <div class="pm-card pm-mov" id="pmMov"><h3>Los que más se mueven <span class="sub">del S&amp;P 500, hoy</span></h3><div class="pm-cont"></div></div>
       </div>
       <div class="pm-fx">
         ${[["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["BTC", "Bitcoin", "btc"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}<i class="mk-live" aria-hidden="true"></i></span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
@@ -153,10 +153,19 @@ function pintarPulso() {
   const S = SECT.map(([k, nom]) => [k, nom, ch(k)]).filter((x) => x[2] != null).sort((a, b) => b[2] - a[2]);
   if (S.length) { const mx = Math.max(...S.map((x) => Math.abs(x[2]))) || 1;
     $("pmSect").querySelector(".pm-cont").innerHTML = `<ul class="pm-sl">${S.map(([k, nom, c]) => `<li><button type="button" data-graf="${k}" class="pm-sb"><span>${esc(nom)}</span><span class="pm-st"><i class="${c >= 0 ? "up" : "dn"}" style="width:${((Math.abs(c) / mx) * 50).toFixed(1)}%"></i></span><b class="${cls(c)}">${pc(c)}</b></button></li>`).join("")}</ul>`; }
-  // los que más se mueven entre los CEDEARs que sigue la app
-  const U = Object.keys((d.series) || {}).filter((k) => !NO_ACC.has(k) && ch(k) != null).map((k) => [k, ch(k)]).sort((a, b) => b[1] - a[1]);
-  if (U.length >= 6) {
-    const fila = ([k, c]) => `<li><button type="button" data-graf="${esc(k)}" class="pm-mb"><b>${esc(k)}</b><span class="sub">${esc((d.nombre ? d.nombre(k) : "") || "")}</span><b class="${cls(c)}">${c > 0 ? "▲" : "▼"} ${pc(c)}</b></button></li>`;
+  // los que más se mueven del S&P 500 (las 500 empresas, con la variación real de hoy); mientras no está la lista,
+  // las grandes de Wall Street de la base (S&P 500, S&P 400 y Nasdaq 100), sin ETF ni lo que buscó cada usuario
+  moversSP(P, ch, d);
+}
+let SP500 = null;
+async function moversSP(P, ch, d) {
+  if (!SP500 && window.__universo) { try { const U0 = await window.__universo(); SP500 = U0 && U0.sp500 && U0.sp500.length > 400 ? { t: U0.sp500, sp: true, nom: U0.nombres || {} } : U0 && U0.p ? { t: U0.p.filter((k) => !k.endsWith(".BA") && !NO_ACC.has(k)), sp: false, nom: U0.nombres || {} } : null; } catch (e) { SP500 = null; } }
+  if (!SP500) return;
+  const U = SP500.t.filter((k) => !NO_ACC.has(k) && P[k] > 0 && ch(k) != null).map((k) => [k, ch(k)]).sort((a, b) => b[1] - a[1]);
+  const tit = $("pmMov") && $("pmMov").querySelector("h3 .sub"); if (tit) tit.textContent = SP500.sp ? "del S&P 500, hoy" : "grandes de Wall Street, hoy";
+  const nombre = (k) => (d.nombre && d.nombre(k)) || SP500.nom[k] || "";
+  if (U.length >= 20) {
+    const fila = ([k, c]) => `<li><button type="button" data-graf="${esc(k)}" class="pm-mb"><b>${esc(k)}</b><span class="sub">${esc(nombre(k))}</span><b class="${cls(c)}">${c > 0 ? "▲" : "▼"} ${pc(c)}</b></button></li>`;
     $("pmMov").querySelector(".pm-cont").innerHTML = `<div class="pm-m2"><div><span class="lbl pos">Suben</span><ul>${U.slice(0, 5).filter((x) => x[1] > 0).map(fila).join("") || '<li class="sub">Ninguna sube</li>'}</ul></div><div><span class="lbl neg">Bajan</span><ul>${U.slice(-5).reverse().filter((x) => x[1] < 0).map(fila).join("") || '<li class="sub">Ninguna baja</li>'}</ul></div></div>`;
   }
 }
