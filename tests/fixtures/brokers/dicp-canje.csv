@@ -1,0 +1,5 @@
+Concertación;Liquidación;Descripción;Tipo Instrumento;Ticker;Cantidad;Precio;Importe;Moneda
+05/01/2026;05/01/2026;Ingreso por canje / DICP;Bonos;DICP;5000;;;Pesos
+12/03/2026;13/03/2026;Boleto / 7002001 / COMPRA / 1000 / DICP / $ / 45.000,00;Bonos;DICP;1000;45.000,00;-450.000,00;Pesos
+13/03/2026;13/03/2026;Ingreso de títulos / DICP;Bonos;DICP;1000;;;Pesos
+15/06/2026;15/06/2026;Renta y Amortización / DICP;Bonos;DICP;;;12.345,67;Pesos

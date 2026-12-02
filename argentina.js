@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612021919";
-import { puntaje } from "./fundamental.js?v=202612021919";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021919";
+import { mapaCalor } from "./mapacalor.js?v=202612021945";
+import { puntaje } from "./fundamental.js?v=202612021945";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra } from "./bonos.js?v=202612021945";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -462,6 +462,11 @@ function misBonosHTML() {
   return `<section class="card" id="ag-mis"><div class="card-h"><div><h2>Tus bonos y ON</h2><span class="sub">cargá los nominales que tenés y mirá cuánto valen hoy y cuándo cobrás</span></div></div>
     <div id="agMisF" class="rf-filas"></div><div class="row-btns"><button type="button" class="btn ghost sm" id="agMisMas">+ Agregar bono u ON</button></div>
     <div id="agMisR"></div><div id="agMisM"></div>
+    <details class="fold" id="agMisPes"><summary><span>Agregar un bono, letra u ON en pesos (DICP, TX28, S29E7…)</span></summary>
+      <p class="sub">Escribí el código como figura en tu broker. Se valúa con su precio de hoy en BYMA.</p>
+      <div class="rf-fila rf-fila3"><input id="agPesT" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código (ej. DICP)" aria-label="Código del bono"><input id="agPesV" inputmode="decimal" placeholder="Nominales" aria-label="Nominales"><input id="agPesP" inputmode="decimal" placeholder="Compra $ c/100 (opcional)" aria-label="Precio de compra cada 100 nominales, opcional"><button type="button" class="btn ghost sm" id="agPesGo">Agregar</button></div>
+      <div class="msg" id="agPesMsg" aria-live="polite"></div>
+    </details>
     <p class="note">Se guardan en este dispositivo. Con los avisos activados (Inicio → Avisos) te avisamos el día antes de cada cobro.</p></section>`;
 }
 function misBonosArmar() {
@@ -503,7 +508,27 @@ function filaMercado(x) {
   const r = x.costo && x.monto ? x.monto / x.costo - 1 : null;
   return `<li class="mb-fila"><div class="mb-n"><b translate="no">${esc(x.t)}</b><span>${esc(x.info.tipo)}${x.info.venc ? ` · vence ${fd(x.info.venc)}` : ""}${x.info.tea ? ` · TEA ${pc1(x.info.tea)}` : ""}</span></div><div class="mb-q"><span>${nf(x.vn, 0)} nominales a ${x.p ? enMon(x.p, x.mon, 2) : "sin precio hoy"}</span>${x.pc ? `<span>compra ${enMon(x.pc, x.mon, 2)}</span>` : ""}</div><div class="mb-v"><b>${enMon(x.monto, x.mon)}</b>${x.mon === "ARS" && x.usdV ? `<span class="sub">≈ ${usd(x.usdV)} MEP</span>` : ""}${r != null ? `<span class="${cls(r)}">${r > 0 ? "+" : ""}${pc1(r)}${x.mon === "ARS" ? " en pesos" : ""}</span>` : ""}</div></li>`;
 }
+function pesosArmar() {
+  const b = $("agPesGo"); if (!b || b._ok) return; b._ok = true;
+  const num = (v) => parseFloat(String(v || "").replace(/\./g, "").replace(",", "."));
+  b.onclick = async () => {
+    const t = String($("agPesT").value || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), vn = num($("agPesV").value), pc = num($("agPesP").value);
+    const msg = (x, c) => { $("agPesMsg").className = "msg " + (c || ""); $("agPesMsg").textContent = x; };
+    if (!t) return msg("Escribí el código del bono.", "err");
+    if (!(vn > 0)) return msg("Escribí cuántos nominales tenés.", "err");
+    msg("Buscando " + t + " en BYMA…");
+    const V = await vivoBonos(), v = V[t];
+    if (!v) return msg(`No encontré ${t} cotizando hoy en BYMA. Revisá el código (si es un bono en dólares, elegilo en la lista de arriba).`, "err");
+    const mon = v.p > 1000 ? "ARS" : /[DC]$/.test(t) ? "USD" : "ARS";
+    const L = misBonos().filter((x) => x.t !== t).concat([{ t, vn, ...(pc > 0 ? { pc } : {}), g: 1, mon }]);
+    LS.set("cc.bonos." + uidB(), JSON.stringify(L));
+    ["agPesT", "agPesV", "agPesP"].forEach((id) => ($(id).value = ""));
+    msg(`Listo: ${t} agregado (${nf(vn, 0)} nominales). También aparece en Mi cartera.`, "ok");
+    mercadoCalc();
+  };
+}
 async function mercadoCalc() {
+  pesosArmar();
   const box = $("agMisM"); if (!box) return;
   const P = await posMercado();
   if (!P.length) { box.innerHTML = ""; return; }

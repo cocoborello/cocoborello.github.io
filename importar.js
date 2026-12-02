@@ -403,8 +403,15 @@ async function run() {
       const qn = toNum(r[mp.cant], style); // "Operación de mercado" con cantidad 40 o −20: el signo dice si es compra o venta
       if (qn && isFinite(qn)) side = qn < 0 ? "V" : "C";
     }
+    // BONOS: un ingreso por canje (el de deuda de 2020, de donde viene el DICP de mucha gente), una licitación o una
+    // transferencia es una tenencia real aunque no sea una compra: entra con sus nominales (sin precio de compra)
+    let bonoMov = false;
+    if (!side && mp.cant != null && r[mp.ticker] && /canje|licitaci|suscrip|colocaci|ingreso|egreso|alta|baja|recepci|transfer|entrega/.test(tipoTxt) && !/fondos|dinero|efectivo|cbu|cuenta bancaria|ratio|split/.test(tipoTxt)) {
+      const t0 = pickTicker(r[mp.ticker], S), raw = t0 && (t0.raw || t0.t);
+      if (raw && !S[t0.t] && (bonoDe(raw) || bonoMercado(raw))) { const qn = toNum(r[mp.cant], style); if (qn && isFinite(qn)) { side = qn < 0 || /egreso|baja|salida|entrega|a otro/.test(tipoTxt) ? "V" : "C"; bonoMov = true; } }
+    }
     if (!side) { skip.otros++; continue; }
-    if (!transf && /caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
+    if (!transf && !bonoMov && /caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
     let tk = pickTicker(r[mp.ticker], S);
     if (!tk) { skip.datos++; continue; }
     if (!S[tk.t]) { const lo = localDe(tk, S); if (lo) tk = lo; }
@@ -417,7 +424,7 @@ async function run() {
         if (!(price > 0) && mp.importe != null && q > 0) price = Math.abs(toNum(r[mp.importe], style)) / q;
         const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
         const cur = curSel === "ARS" ? "ARS" : curSel === "USD" || curSel === "USC" ? "USD" : /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS" : /dolar|usd|u\$s|us\$|mep|cable|^[dc]$/.test(monTxt) ? "USD" : /[DC]$/.test(tk.raw || "") ? "USD" : null;
-        if (q > 0 && f) { bops.push({ t: bt || bg.t, gen: bg, side, q, price: price > 0 ? price : null, cur, f }); continue; }
+        if (q > 0 && f) { bops.push({ t: bt || bg.t, gen: bg, side, q, price: price > 0 ? price : null, cur, f, mov: bonoMov || transf }); continue; }
       }
       if (pareceRentaFija(tk.raw || tk.t, filaTxt)) { skip.rentaPesos.add(tk.raw || tk.t); continue; }
     }
@@ -452,6 +459,11 @@ async function run() {
     const porDia = {}; cerca.forEach((o) => { porDia[o.f] = (porDia[o.f] || 0) + o.q; }); // boletos partidos del mismo día
     if (cerca.some((o) => igual(o.q)) || Object.values(porDia).some(igual)) { reflejos++; skip.otros++; continue; }
     ops.push(x);
+  }
+  // bonos: el ingreso/egreso de títulos que acompaña a un boleto del mismo bono es su reflejo, no otra operación
+  for (let i = bops.length - 1; i >= 0; i--) {
+    const x = bops[i]; if (!x.mov) continue;
+    if (bops.some((o) => !o.mov && o.t === x.t && o.side === x.side && Math.abs(o.q - x.q) <= Math.max(1e-6, x.q * 0.001) && dias(o.f, x.f) <= 7)) { bops.splice(i, 1); skip.otros++; }
   }
   BONOSIMP = [];
   // bonos que ya no cotizan (TX26 venció): se avisa la fecha en vez de "no lo sigue"

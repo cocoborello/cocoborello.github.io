@@ -424,3 +424,43 @@ test("si un activo quedó guardado con el ratio mal (VIST 1:1), Mi cartera lo av
   expect(v.px).toBeCloseTo(15.49 * 3, 2);
   await expect(page.locator("#mRat")).toBeHidden();
 });
+
+test("DICP (bono CER): suma lo comprado y lo recibido por canje, sin contar dos veces el ingreso de títulos del boleto", async ({ page }) => {
+  const ok = (json) => (r) => r.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
+  const errores = await abrir(page, { rutas: async (p) => {
+    await p.route(/data912\.com\/live\/arg_bonds/, ok([{ symbol: "DICP", c: 48645, pct_change: -0.2 }]));
+    await p.route(/data912\.com\/live\/arg_(notes|corp)/, ok([]));
+  } });
+  await sesion(page);
+  await importar(page, B("dicp-canje.csv"));
+  await expect(page.locator("#impSum")).toContainText("DICP");
+  const bonos = await page.evaluate(() => JSON.parse(localStorage.getItem("cc.bonos.prueba") || "[]"));
+  const d = bonos.find((b) => b.t === "DICP");
+  expect(d).toMatchObject({ vn: 6000, g: 1, mon: "ARS" }); // 5.000 del canje + 1.000 comprados (el ingreso de títulos es el mismo boleto)
+  // y aparece en Mi cartera
+  await page.click('#dMia [data-st="pos"]').catch(() => {});
+  await expect(page.locator("#miaBonos")).toContainText("DICP", { timeout: 15_000 });
+  await expect(page.locator("#miaBonos")).toContainText("Bono CER");
+  expect(errores).toEqual([]);
+});
+
+test("en Argentina → Mi renta se puede agregar a mano un bono en pesos (DICP) y aparece en Mi cartera", async ({ page }) => {
+  const ok = (json) => (r) => r.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
+  const errores = await abrir(page, { ls: { "ag.sub": "mia" }, rutas: async (p) => {
+    await p.route(/data912\.com\/live\/arg_bonds/, ok([{ symbol: "DICP", c: 48645, pct_change: -0.2 }]));
+    await p.route(/data912\.com\/live\/arg_(notes|corp)/, ok([]));
+  } });
+  await sesion(page);
+  await solapa(page, "arg");
+  await page.click("#agMisPes > summary");
+  await page.fill("#agPesT", "dicp"); await page.fill("#agPesV", "2.500");
+  await page.click("#agPesGo");
+  await expect(page.locator("#agPesMsg")).toContainText("Listo");
+  await expect(page.locator("#agMisM")).toContainText("DICP");
+  const d = await page.evaluate(() => JSON.parse(localStorage.getItem("cc.bonos.prueba") || "[]").find((b) => b.t === "DICP"));
+  expect(d).toMatchObject({ vn: 2500, g: 1, mon: "ARS" });
+  // un código que no cotiza avisa
+  await page.fill("#agPesT", "XXXX9"); await page.fill("#agPesV", "10"); await page.click("#agPesGo");
+  await expect(page.locator("#agPesMsg")).toContainText("No encontré");
+  expect(errores).toEqual([]);
+});
