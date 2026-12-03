@@ -74,7 +74,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (er) { d = { body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "Nasper Capital", {
-    body: d.body || "", tag: d.tag || "cc", renotify: true, icon: "icon-192.png", badge: "icon-96.webp",
+    body: d.body || "", tag: d.tag || "cc", renotify: true, icon: "icon-n-192.png", badge: "icon-n-96.png",
     vibrate: [30, 70, 30, 70, 70], data: { url: d.url || "./" }, lang: "es-AR",
   }));
 });
