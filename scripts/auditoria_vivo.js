@@ -1,7 +1,7 @@
 // Auditoría de la app publicada, desde afuera (la corre .github/workflows/diagnostico-dominio.yml).
 // Abre el sitio real en compu y celular, recorre las solapas, junta errores de consola, pedidos fallidos y
 // violaciones de la política de seguridad, y prueba que el botón de Google abra la ventana de ingreso sin error.
-const { chromium, devices } = require("playwright");
+const { chromium, devices } = require("@playwright/test");
 const URL0 = process.env.SITIO || "https://naspercapital.ar/";
 (async () => {
   const b = await chromium.launch();
