@@ -1,6 +1,6 @@
 # Nasper Capital
 
-App: https://cocoborello.github.io/
+App: https://naspercapital.ar/
 
 - `index.html`, `auth.js`, `importar.js`: la app (Cartera Nasper, Mi cartera con inicio de sesión de Firebase, Noticias).
 - `data/precios.json` y `data/mep.json`: los actualiza solo el GitHub Action "Actualizar precios" (lunes a viernes, 18:40 hora argentina).

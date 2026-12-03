@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612031707";
+import { renderPro, alertasPropias } from "./pro.js?v=202612031711";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -811,7 +811,7 @@ async function shareImage(label, A) {
   g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText(location.host, 68, 1290);
   const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
   const file = new File([blob], "cartera-coco.png", { type: "image/png" });
-  const text = `${label}: ${pc(M.total)} (${pts(ex)} vs S&P 500). Mirala en https://cocoborello.github.io/`;
+  const text = `${label}: ${pc(M.total)} (${pts(ex)} vs S&P 500). Mirala en https://naspercapital.ar/`;
   track("compartir");
   try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cartera-coco.png"; document.body.appendChild(a); a.click(); a.remove();

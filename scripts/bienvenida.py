@@ -19,7 +19,7 @@ import requests
 
 API_KEY = "AIzaSyCqAOEGAAnDZZcT-ACyXNYUrJZHWbK4BdI"  # clave web pública de Firebase (no es secreta) · secret-scanner: ok
 BASE = "https://firestore.googleapis.com/v1/projects/cartera-coco/databases/(default)/documents"
-APP = "https://cocoborello.github.io/"
+APP = "https://naspercapital.ar/"
 MAX = 100
 VIA = {"google": "con tu cuenta de Google", "apple": "con tu cuenta de Apple", "x": "con tu cuenta de X", "email": "con tu email y tu contraseña"}
 FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"

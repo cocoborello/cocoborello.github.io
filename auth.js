@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612031707";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612031711";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -103,6 +103,7 @@ async function start() {
     } catch (e) { say(e); }
   };
   $("gIn").onclick = social("Google", () => { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); return p; });
+  { const mz = $("mudanza"); if (mz && new Date() > new Date("2027-03-01")) mz.hidden = true; } // aviso de la mudanza de dominio, hasta marzo
   if (LOGIN && LOGIN.x) { $("xIn").hidden = false; $("xIn").onclick = social("X", () => new A.TwitterAuthProvider()); }
   if (LOGIN && LOGIN.apple) { $("aIn").hidden = false; $("aIn").onclick = social("Apple", () => { const p = new A.OAuthProvider("apple.com"); p.addScope("email"); p.addScope("name"); p.setCustomParameters({ locale: "es_ES" }); return p; }); }
   A.getRedirectResult(auth).catch(say);
