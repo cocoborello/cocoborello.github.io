@@ -9,6 +9,7 @@ on:
     paths:
       - .github/workflows/diagnostico-dominio.yml
       - CNAME
+      - scripts/auditoria_vivo.js
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ permissions:
 jobs:
   revisar:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: DNS, certificado y respuesta
         run: |
@@ -32,3 +33,17 @@ jobs:
             echo "-- http:"; curl -sS -o /dev/null -w "%{http_code} %{redirect_url}\n" -m 15 http://$h/ 2>&1 | head -2
           done
           echo "===== github.io"; curl -sS -o /dev/null -w "%{http_code} %{redirect_url}\n" -m 15 https://cocoborello.github.io/
+      - name: Firebase (dominios autorizados y clave del sitio)
+        run: |
+          K=AIzaSyCqAOEGAAnDZZcT-ACyXNYUrJZHWbK4BdI
+          echo "-- dominios autorizados:"; curl -sS -m 15 -H "Referer: https://naspercapital.ar/" "https://www.googleapis.com/identitytoolkit/v3/relyingparty/getProjectConfig?key=$K" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('authorizedDomains', d))"
+          for r in https://naspercapital.ar/ https://cocoborello.github.io/; do
+            echo "-- clave con Referer $r:"; curl -sS -m 15 -H "Referer: $r" -X POST -H "Content-Type: application/json" -d '{"returnSecureToken":true}' "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$K" | head -c 300; echo
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Recorrer la app publicada (compu y celular) y probar el ingreso con Google
+        run: |
+          cd tests && npm ci --silent && npx playwright install --with-deps chromium > /dev/null
+          node ../scripts/auditoria_vivo.js
