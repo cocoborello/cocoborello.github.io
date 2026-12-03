@@ -5,8 +5,9 @@ Este motor corre hasta ~5 h 40 min y, antes del límite de GitHub, se relanza so
   · precios en vivo (scripts/vivo.py) cada 2 minutos con Wall Street abierto, cada 30 minutos si está cerrado;
   · noticias (scripts/noticias.py) cada 10 minutos de 7 a 23 (hora argentina), cada 30 minutos de noche;
     precios y noticias se publican en la rama "datos" (no disparan una publicación de la página);
-  · dispara a su hora los otros flujos: Argentina (12:10, 14:40, 17:25), precios del cierre (18:40),
-    avisos (19:15), base ampliada (19:30), email (20:20) y fundamentales de las principales (18:55).
+  · dispara a su hora los otros flujos: Argentina (12:10, 14:40, 17:25), precios del cierre (16:05 de Nueva York,
+    apenas cierra Wall Street, y otra vez 18:40 por si el cierre oficial se corrigió), email (16:12 de Nueva York:
+    espera los precios del día y sale enseguida), avisos (19:15), base ampliada (19:30) y fundamentales (18:55).
 El estado (qué se disparó hoy) queda en motor.json de la rama datos, así un relevo no repite nada.
 
 Uso (lo corre .github/workflows/tiempo-real.yml): python scripts/motor.py <carpeta_rama_datos>
@@ -28,10 +29,12 @@ RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 REPO, TOKEN = os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"]
 AR, NY = ZoneInfo("America/Argentina/Buenos_Aires"), ZoneInfo("America/New_York")
 INICIO, LIMITE = time.time(), float(os.environ.get("MOTOR_MINUTOS", "340")) * 60
-# (flujo, días de la semana (0 = lunes), hora argentina "HH:MM")
+# (flujo, días de la semana (0 = lunes), hora "HH:MM": argentina, o de Nueva York si empieza con "NY ")
+# Lo atado al cierre de Wall Street va en hora de Nueva York: así sigue igual cuando EE. UU. cambia al horario de verano.
 TAREAS = [("argentina.yml", range(5), "12:10"), ("argentina.yml", range(5), "14:40"), ("argentina.yml", range(5), "17:25"),
+          ("precios.yml", range(5), "NY 16:05"), ("emails.yml", range(5), "NY 16:12"),
           ("precios.yml", range(5), "18:40"), ("avisos.yml", range(5), "19:15"), ("base-amplia.yml", range(5), "19:30"),
-          ("emails.yml", range(5), "20:20"), ("fundamentales.yml", range(5), "18:55")]
+          ("fundamentales.yml", range(5), "18:55")]
 
 
 def log(*a):
@@ -110,12 +113,13 @@ def main():
                 shutil.copy(os.path.join(RAIZ, "data", "noticias.json"), os.path.join(SAL, "noticias.json"))
                 publicar(["noticias.json"], f"Noticias {ahora_ar:%H:%M}")
         # flujos a horario (una vez por día cada uno, aunque haya relevos)
-        hoy, hhmm = ahora_ar.date().isoformat(), ahora_ar.strftime("%H:%M")
-        for flujo, dias, hora in TAREAS:
-            clave = f"{flujo}@{hora}"
+        for flujo, dias, hora_t in TAREAS:
+            clave = f"{flujo}@{hora_t}"
+            ahora = ahora_ny if hora_t.startswith("NY ") else ahora_ar
+            hora, hoy, hhmm = hora_t.removeprefix("NY "), ahora.date().isoformat(), ahora.strftime("%H:%M")
             # se dispara desde su hora y hasta 3 horas después (si el motor estuvo caído, no lo dispara de madrugada)
-            fin = (dt.datetime.combine(ahora_ar.date(), dt.time.fromisoformat(hora)) + dt.timedelta(hours=3)).strftime("%H:%M")
-            if ahora_ar.weekday() in dias and hora <= hhmm < fin and st.get(clave) != hoy:
+            fin = min("23:59", (dt.datetime.combine(ahora.date(), dt.time.fromisoformat(hora)) + dt.timedelta(hours=3)).strftime("%H:%M"))
+            if ahora.weekday() in dias and hora <= hhmm < fin and st.get(clave) != hoy:
                 if disparar(flujo):
                     st[clave] = hoy
                     with open(os.path.join(SAL, "motor.json"), "w", encoding="utf-8") as f:

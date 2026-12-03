@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612022340";
+import { renderPro, alertasPropias } from "./pro.js?v=202612030550";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1535,7 +1535,7 @@ async function saveSub(msg) {
   const o = { email: window.__userEmail, on, mia, tickers: mia ? miaTickers().slice(0, 60) : [], ts: today() };
   try {
     await Au.saveSub(o); SUB = o;
-    if (msg !== "") { $("mailMsg").textContent = msg || (on ? "Listo: te mandamos el resumen cada día hábil a la noche." : "Listo: ya no te vamos a mandar el resumen."); $("mailMsg").className = "msg ok"; }
+    if (msg !== "") { $("mailMsg").textContent = msg || (on ? "Listo: te mandamos el resumen cada día hábil, apenas cierra Wall Street." : "Listo: ya no te vamos a mandar el resumen."); $("mailMsg").className = "msg ok"; }
     track(on ? "email-alta" : "email-baja");
     return true;
   } catch (e) { $("mailMsg").textContent = "No se pudo guardar: " + (e.code || e.message) + ". Avisale a Coco desde Ayuda."; $("mailMsg").className = "msg err"; return false; }
@@ -1555,7 +1555,7 @@ window.__setSub = (d) => {
 function showSubNotice() {
   const n = $("subNotice"); if (!n) return;
   n.hidden = false;
-  n.innerHTML = `<span>📩 Te suscribimos al <b>resumen diario por email</b> (${esc(window.__userEmail || "")}): lo que pasó en el mercado y las noticias de tu cartera, cada día hábil a la noche.</span><span class="row-links"><button class="btn link" type="button" id="subNo">Darme de baja</button><button class="btn link" type="button" id="subOk">Entendido</button></span>`;
+  n.innerHTML = `<span>📩 Te suscribimos al <b>resumen diario por email</b> (${esc(window.__userEmail || "")}): lo que pasó en el mercado y las noticias de tu cartera, cada día hábil, apenas cierra Wall Street.</span><span class="row-links"><button class="btn link" type="button" id="subNo">Darme de baja</button><button class="btn link" type="button" id="subOk">Entendido</button></span>`;
   $("subOk").onclick = () => { n.hidden = true; };
   $("subNo").onclick = async () => { $("mailSw").checked = false; await saveSub(""); renderMail(); n.innerHTML = "<span>Listo, no te vamos a mandar el resumen. Si cambiás de idea, activalo en Noticias.</span>"; setTimeout(() => (n.hidden = true), 5000); };
 }

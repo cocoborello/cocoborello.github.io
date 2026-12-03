@@ -1,6 +1,7 @@
 # Manda el resumen diario por email a los suscriptos.
-# Corre cuando la tarea de las 19 h sube data/resumen.json, y como respaldo a las 20:20 (hora argentina).
-# Nunca manda dos veces el mismo día (data/email-enviado.json).
+# Sale apenas cierra Wall Street: el motor "Tiempo real" lo dispara a las 16:12 de Nueva York (18:12 en Argentina
+# con el horario de invierno de EE. UU., 17:12 con el de verano), espera los precios del cierre de hoy y manda.
+# Respaldo por si el motor se cayó: 23:20 UTC. Nunca manda dos veces el mismo día (data/email-enviado.json).
 name: Resumen diario por email
 
 on:
@@ -40,6 +41,13 @@ jobs:
           curl -sf -m 30 "https://raw.githubusercontent.com/${{ github.repository }}/datos/noticias.json" -o /tmp/n.json \
             && python -c "import json,sys;a=json.load(open('/tmp/n.json'));b=json.load(open('data/noticias.json'));sys.exit(0 if a.get('actualizado','')>b.get('actualizado','') and a.get('mercado') else 1)" \
             && cp /tmp/n.json data/noticias.json || echo "Se usan las noticias de main"
+      - name: Esperar los precios del cierre de hoy (hasta 20 minutos)
+        run: |
+          for i in $(seq 1 20); do
+            git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- data/precios.json data/mep.json data/ccl.json 2>/dev/null || git checkout -q FETCH_HEAD -- data/precios.json data/mep.json || true
+            if python -c "import json,sys,datetime as d;from zoneinfo import ZoneInfo as Z;f=(json.load(open('data/precios.json')).get('fechas') or [''])[-1][:10];sys.exit(0 if f==d.datetime.now(Z('America/New_York')).date().isoformat() else 1)"; then echo "Precios de hoy listos"; break; fi
+            echo "Todavía no están los precios de hoy (intento $i): espero un minuto"; sleep 60
+          done
       - name: Mandar emails
         env:
           BOT_EMAIL: ${{ secrets.BOT_EMAIL }}

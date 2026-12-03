@@ -417,10 +417,16 @@ def main():
     precios, mep = leer("precios.json", {}), leer("mep.json", [])
     solo, forzar = os.environ.get("SOLO", "").strip().lower(), os.environ.get("FORZAR") == "1"
     solo_hash = os.environ.get("SOLO_HASH", "").strip().lower()
-    # el cron de respaldo de GitHub a veces corre a la mañana siguiente: no se manda de mañana el resumen de la noche anterior
-    hora_ar = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=3)).hour
-    if hora_ar < 19 and not (solo or solo_hash or forzar):
-        print(f"Son las {hora_ar} h en Argentina: el resumen diario se manda a la noche (después de las 19 h).")
+    # sale apenas cierra Wall Street (16 h de Nueva York). El cron de respaldo de GitHub a veces corre horas tarde:
+    # antes del cierre (o al día siguiente a la mañana) no se manda nada.
+    from zoneinfo import ZoneInfo
+    ny = dt.datetime.now(ZoneInfo("America/New_York"))
+    if (ny.hour < 16 or ny.weekday() >= 5) and not (solo or solo_hash or forzar):
+        print(f"Son las {ny:%H:%M} en Nueva York: el resumen se manda después del cierre de Wall Street (16 h).")
+        return
+    ult = (precios.get("fechas") or [""])[-1][:10]
+    if ult != ny.date().isoformat() and not (solo or solo_hash or forzar):
+        print(f"Los últimos precios son del {ult or '—'}: hoy no hubo rueda en Wall Street (feriado) o los precios no se actualizaron. No se manda.")
         return
     if solo_hash:
         # prueba a un suscripto identificado por el hash (sha256) de su email: la dirección no queda escrita en el repo
@@ -435,7 +441,7 @@ def main():
         res = {"fecha": precios.get("actualizado", hoy_ar()), "titulo": "PRUEBA · Así se va a ver tu resumen diario",
                "resumen": ["Este es un email de prueba para revisar el diseño y que el envío funcione. Desde el próximo día hábil, acá vas a leer lo que pasó en el mercado en pocas líneas.",
                            "Los precios del panel de abajo son reales: son los del último cierre de Wall Street."],
-               "claves": ["Email de prueba", "Precios reales del último cierre", "El resumen llega cada día hábil a la noche"]}
+               "claves": ["Email de prueba", "Precios reales del último cierre", "El resumen llega cada día hábil apenas cierra Wall Street"]}
     if not res.get("resumen") or (res.get("fecha") != hoy_ar() and not forzar):
         # la tarea de Claude no escribió el resumen de hoy: se arma uno automático con precios y titulares
         print("Sin resumen de la IA para hoy: se arma uno automático con los precios y las noticias.")

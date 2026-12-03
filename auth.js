@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612022340";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612030550";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -155,6 +155,65 @@ async function start() {
   };
   $("outBtn").onclick = () => { sessionStorageSafe.del("cc.unlocked"); salir(); };
 
+  // ---------- email de bienvenida ----------
+  // Cuenta nueva (creada hace menos de 3 días) con el email verificado: se deja una nota en "bienvenida/{uid}" y el robot
+  // (scripts/bienvenida.py, cada 30 minutos) manda el email y la borra. Con email y contraseña, se manda después de
+  // confirmar la dirección (así nadie puede usar la app para mandarle emails a otra persona).
+  const VIA = { "google.com": "google", password: "email", "apple.com": "apple", "twitter.com": "x" };
+  function bienvenida(u) {
+    try {
+      const k = "cc.bienv." + u.uid; if (localSafe.get(k) || !u.email || !u.emailVerified) return;
+      const creada = Date.parse(u.metadata && u.metadata.creationTime); if (!(creada > 0) || Date.now() - creada > 3 * 864e5) { localSafe.set(k, "1"); return; }
+      const via = VIA[(u.providerData[0] || {}).providerId] || "email";
+      F.setDoc(F.doc(db, "bienvenida", u.uid), { email: u.email, nombre: String(u.displayName || "").slice(0, 40), via, ts: new Date().toISOString().slice(0, 10) })
+        .then(() => localSafe.set(k, "1")).catch(() => localSafe.set(k, "1"));
+    } catch (e) { /* opcional */ }
+  }
+
+  // ---------- Mi cuenta ----------
+  const NOMBRE_PROV = { "google.com": "Google", password: "Email y contraseña", "apple.com": "Apple", "twitter.com": "X (Twitter)" };
+  const fechaL = (t) => { const d = new Date(t); return isNaN(d) ? "—" : d.toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" }); };
+  function cuentaPintar() {
+    const u = current, dlg = $("cuentaDlg"); if (!u || !dlg) return;
+    const provs = u.providerData.map((p) => p.providerId), tienePass = provs.includes("password"), tieneG = provs.includes("google.com");
+    const r = (x) => { $("cuMsg").className = "msg"; $("cuMsg").textContent = x || ""; };
+    $("cuIn").innerHTML = `<label class="fl">Nombre<span class="cu-f"><input id="cuNom" maxlength="40" autocomplete="nickname" value="${(u.displayName || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]))}"><button type="button" class="btn ghost sm" id="cuNomOk">Guardar</button></span></label>
+      <div class="cu-r"><span>Email</span><b>${(u.email || "—").replace(/[<>&]/g, "")}</b>${u.email ? (u.emailVerified ? `<span class="cu-ok">✓ verificado</span>` : `<span class="cu-no">sin verificar</span> <button type="button" class="btn link" id="cuVer">Reenviar el email de verificación</button>`) : ""}</div>
+      <div class="cu-r"><span>Formas de entrar</span><b>${provs.map((p) => NOMBRE_PROV[p] || p).join(" · ")}</b></div>
+      <div class="row-btns">${!tieneG ? `<button type="button" class="btn ghost sm" id="cuLinkG">Vincular Google</button>` : ""}${tienePass ? `<button type="button" class="btn ghost sm" id="cuPass">Cambiar mi contraseña</button>` : ""}</div>
+      ${!tienePass && u.email ? `<details class="fold"><summary><span>Agregar una contraseña (para entrar también con tu email)</span></summary><label class="fl">Contraseña nueva<span class="cu-f"><input id="cuNuevaP" type="password" autocomplete="new-password" minlength="6"><button type="button" class="btn ghost sm" id="cuNuevaOk">Agregar</button></span></label></details>` : ""}
+      <div class="cu-r"><span>Cuenta creada</span><b>${fechaL(u.metadata.creationTime)}</b></div><div class="cu-r"><span>Último ingreso</span><b>${fechaL(u.metadata.lastSignInTime)}</b></div>
+      <div class="row-btns"><button type="button" class="btn ghost sm" id="cuDesc">Descargar mis datos</button></div>
+      <details class="fold cu-borrar"><summary><span>Borrar mi cuenta</span></summary><p class="sub">Se borran tu cartera, tus operaciones, dividendos, bonos, la suscripción al email y los avisos, y después la cuenta. No se puede deshacer. Escribí <b>BORRAR</b> para confirmar.</p>
+        <span class="cu-f"><input id="cuBorrarT" autocomplete="off" aria-label="Escribí BORRAR para confirmar"><button type="button" class="btn danger sm" id="cuBorrarOk">Borrar mi cuenta</button></span></details>`;
+    $("cuNomOk").onclick = async () => { const n = $("cuNom").value.trim().slice(0, 40); if (!n) return r("Escribí un nombre."); try { await A.updateProfile(u, { displayName: n }); $("whoName").textContent = n; r("Listo, nombre guardado."); } catch (e) { r(ERR[e.code] || "No se pudo: " + e.code); } };
+    const ver = $("cuVer"); if (ver) ver.onclick = async () => { try { await A.sendEmailVerification(u); r("Te mandamos el email de verificación (mirá también en spam)."); } catch (e) { r(ERR[e.code] || "No se pudo: " + e.code); } };
+    const lg = $("cuLinkG"); if (lg) lg.onclick = async () => { try { await A.linkWithPopup(u, new A.GoogleAuthProvider()); r("Listo: ahora también podés entrar con Google."); cuentaPintar(); } catch (e) { r(e.code === "auth/credential-already-in-use" ? "Esa cuenta de Google ya está usada en otra cuenta de la app." : ERR[e.code] || "No se pudo: " + e.code); } };
+    const pc = $("cuPass"); if (pc) pc.onclick = async () => { try { await A.sendPasswordResetEmail(auth, u.email); r("Te mandamos un email para elegir una contraseña nueva."); } catch (e) { r(ERR[e.code] || "No se pudo: " + e.code); } };
+    const np = $("cuNuevaOk"); if (np) np.onclick = async () => { const pw = $("cuNuevaP").value; if (pw.length < 6) return r("La contraseña tiene que tener al menos 6 caracteres."); try { await A.linkWithCredential(u, A.EmailAuthProvider.credential(u.email, pw)); r("Listo: ya podés entrar también con tu email y esa contraseña."); cuentaPintar(); } catch (e) { r(e.code === "auth/requires-recent-login" ? "Por seguridad, salí y volvé a entrar, y probá de nuevo." : ERR[e.code] || "No se pudo: " + e.code); } };
+    $("cuDesc").onclick = () => {
+      const datos = { app: "Coco Borello Capital", fecha: new Date().toISOString(), cuenta: { nombre: u.displayName || "", email: u.email || "", creada: u.metadata.creationTime },
+        operaciones: window.__mia ? window.__mia.list().map(({ id, ...x }) => x) : [], bonos: window.__bonosLeer ? window.__bonosLeer() : [] };
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" })); a.download = "mis-datos-coco-borello-capital.json"; document.body.appendChild(a); a.click(); a.remove();
+      r("Listo: se descargó el archivo con tus datos.");
+    };
+    $("cuBorrarOk").onclick = async () => {
+      if ($("cuBorrarT").value.trim().toUpperCase() !== "BORRAR") return r("Escribí BORRAR para confirmar.");
+      $("cuBorrarOk").disabled = true; r("Borrando tus datos…");
+      try {
+        for (const sub of ["posiciones", "dividendos", "bonos"]) { const q = await F.getDocs(F.collection(db, "users", u.uid, sub)); for (const d of q.docs) await F.deleteDoc(d.ref).catch(() => {}); }
+        for (const c of ["suscripciones", "push", "bienvenida"]) await F.deleteDoc(F.doc(db, c, u.uid)).catch(() => {});
+        await A.deleteUser(u);
+        try { Object.keys(localStorage).filter((k) => k.includes(u.uid)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* nada */ }
+        $("cuentaDlg").close(); location.reload();
+      } catch (e) {
+        $("cuBorrarOk").disabled = false;
+        r(e.code === "auth/requires-recent-login" ? "Tus datos se borraron. Para borrar la cuenta, por seguridad, salí, volvé a entrar y tocá de nuevo «Borrar mi cuenta»." : "No se pudo terminar: " + (e.code || e.message));
+      }
+    };
+  }
+  $("cuentaBtn").onclick = () => { cuentaPintar(); const d = $("cuentaDlg"); $("cuMsg").textContent = ""; if (!d.open) d.showModal(); };
+
   // ---------- sesión ----------
   let unsub = null, unsubD = null, unsubS = null, unsubB = null, current = null;
   A.onAuthStateChanged(auth, (u) => {
@@ -171,11 +230,12 @@ async function start() {
       window.__setDiv && window.__setDiv([]);
       window.__userEmail = null;
       window.__setSub && window.__setSub(undefined);
-      hideLock();
+      { const lk = $("lock"); if (lk) lk.hidden = true; document.body.style.overflow = ""; } // sin sesión, sin candado
       return;
     }
     localSafe.set(CACHE_K, keep() ? "1" : "0");
     $("whoName").textContent = u.displayName || u.email || "vos";
+    bienvenida(u);
     const col = F.collection(db, "users", u.uid, "posiciones");
     const colD = F.collection(db, "users", u.uid, "dividendos");
     const colB = F.collection(db, "users", u.uid, "bonos");
@@ -269,6 +329,7 @@ function demo() {
     $("miaAuth").hidden = true; $("miaApp").hidden = false;
     const w = $("whoName"); if (w) w.textContent = "cartera de ejemplo";
     const out = $("outBtn"); if (out) out.onclick = () => { location.href = location.pathname; };
+    const cb = $("cuentaBtn"); if (cb) cb.hidden = true; // sin cuenta real, no hay "Mi cuenta"
     window.__setMia(lista);
     const b = document.createElement("div"); b.className = "demo-bar"; b.setAttribute("role", "status");
     b.innerHTML = 'Modo demo: cartera de ejemplo, no es real <a href="' + location.pathname + '">Salir</a>';

@@ -37,6 +37,19 @@ service cloud.firestore {
     }
     // Suscripción al resumen diario por email. La lee solo la cuenta bot que manda los emails
     // (verificada, con el email de Coco + "bot").
+    // email de bienvenida: la app deja una nota al crear la cuenta (solo con el email propio y verificado);
+    // el robot (scripts/bienvenida.py) la lee, manda el email y la borra
+    match /bienvenida/{uid} {
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'nombre', 'via', 'ts'])
+        && request.resource.data.email == request.auth.token.email && request.auth.token.email_verified == true
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40
+        && request.resource.data.via in ['google', 'email', 'apple', 'x']
+        && request.resource.data.ts is string && request.resource.data.ts.size() == 10;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow read, delete: if request.auth != null && request.auth.token.email == "damianborello90+bot@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
     match /suscripciones/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow read: if request.auth != null && request.auth.token.email == "damianborello90+bot@gmail.com"
