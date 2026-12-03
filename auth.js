@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612032013";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612032029";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -233,7 +233,7 @@ async function start() {
         <h3 class="met-h">Últimos 30 días</h3>
         <div class="met-c" role="img" aria-label="Usuarios activos y altas por día en los últimos 30 días">${barras}</div>
         <div class="met-l"><span><i class="a"></i>activos por día</span><span><i class="n"></i>cuentas nuevas</span><span>${dias[0].split("-").reverse().slice(0, 2).join("/")} → hoy</span></div>
-        <p class="note">Las visitas (cuánta gente entra, de dónde vienen, desde qué país y aparato, y los clics: cuentas nuevas, archivos cargados, demo, instalaciones) están en <a href="https://cocoborello.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>. "Cargaron el archivo" cuenta desde hoy: las cargas anteriores no quedaron registradas. Solo vos ves este panel.</p>`;
+        <p class="note">Las visitas (cuánta gente entra, de dónde vienen, desde qué país y aparato, y los clics: cuentas nuevas, archivos cargados, demo, instalaciones) están en <a href="https://naspercapital.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>. "Cargaron el archivo" cuenta desde hoy: las cargas anteriores no quedaron registradas. Solo vos ves este panel.</p>`;
     } catch (e) { box.innerHTML = `<p class="sub">No se pudo contar: ${e.code || e.message}. ¿Publicaste las reglas nuevas de Firestore?</p>`; }
   }
 
