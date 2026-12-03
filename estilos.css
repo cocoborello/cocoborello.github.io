@@ -567,6 +567,8 @@ body.noscroll { overflow: hidden; }
 .pref-sw input:checked + i { background: var(--accent); border-color: var(--accent); }
 .pref-sw input:checked + i::after { transform: translateX(18px); background: #fff; }
 .pref-sw input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pref-cu { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
+.pref-cu .btn { flex: 1; }
 .pref-n { margin: 0; font-size: 12px; color: var(--mut); line-height: 1.45; }
 .pref-help { width: 100%; }
 @media (max-width: 560px) { #helpOpen { display: none; } .pref-btn .pref-mon { display: none; } }
@@ -1354,7 +1356,7 @@ body.mc-bloq { overflow: hidden; }
 @media (max-width: 420px) { .vi-r { grid-template-columns: 78px minmax(0, 1fr) auto; gap: 8px; } .vi-r b { font-size: 19px; min-width: 76px; } }
 
 /* ---------- Inicio: pulso del mercado ---------- */
-.pm-idx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.pm-idx { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
 .pm-i { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--line-2); color: var(--ink); font: inherit; box-shadow: var(--shadow); }
 button.pm-i { cursor: pointer; } button.pm-i:hover { border-color: var(--accent-line); }
 .pm-i.up { border-top-color: var(--pos); } .pm-i.dn { border-top-color: var(--neg); }
@@ -1384,6 +1386,7 @@ button.pm-i { cursor: pointer; } button.pm-i:hover { border-color: var(--accent-
 @media (max-width: 1000px) { .pm-grid { grid-template-columns: 1fr 1fr; } .pm-mov { grid-column: 1 / -1; } }
 @media (max-width: 640px) {
   .pm-idx, .pm-fx { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pm-idx .pm-i:last-child:nth-child(odd) { grid-column: 1 / -1; } /* el quinto (Bitcoin) ocupa todo el ancho */
   .pm-grid { grid-template-columns: 1fr; } .pm-mov { grid-column: auto; }
   .pm-v { font-size: 23px; }
   .pm-m2 { grid-template-columns: 1fr; }

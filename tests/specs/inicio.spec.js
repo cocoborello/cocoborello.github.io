@@ -7,7 +7,8 @@ test("la app abre en Inicio con la portada y el mercado de hoy", async ({ page }
   await expect(page.locator("#p-inicio")).toBeVisible();
   await expect(page.locator(".portada h1")).toContainText("CEDEARs");
   await expect(page.locator("#iniLive")).toContainText("El mercado en vivo");
-  await expect(page.locator("#pmIdx .pm-i")).toHaveCount(4); // S&P 500, Nasdaq, Dow y VIX
+  await expect(page.locator("#pmIdx .pm-i")).toHaveCount(5); // S&P 500, Nasdaq, Dow, VIX y Bitcoin
+  await expect(page.locator("#pmIdx [data-pk=\"BTC-USD\"] .pm-n")).toHaveText("Bitcoin");
   await expect(page.locator("#mk-bolsa")).toContainText("Dólar MEP");
   await page.click('.portada .port-f [data-ir="graf"]');
   await expect(page.locator("#p-graf")).toBeVisible();

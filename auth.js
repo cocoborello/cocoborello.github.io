@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612030550";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612031559";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -155,6 +155,14 @@ async function start() {
   };
   $("outBtn").onclick = () => { sessionStorageSafe.del("cc.unlocked"); salir(); };
 
+  // "Mi cuenta" y "Cerrar sesión" también en el menú de ajustes (arriba a la derecha)
+  function ajustesCuenta(on) {
+    const box = $("prefCu"); if (!box) return; box.hidden = !on;
+    const cerrarMenu = () => { const p = $("prefPop"); if (p) p.hidden = true; const b = $("prefBtn"); if (b) b.setAttribute("aria-expanded", "false"); };
+    $("prefCuenta").onclick = () => { cerrarMenu(); $("cuentaBtn").click(); };
+    $("prefSalir").onclick = () => { cerrarMenu(); $("outBtn").click(); };
+  }
+
   // ---------- email de bienvenida ----------
   // Cuenta nueva (creada hace menos de 3 días) con el email verificado: se deja una nota en "bienvenida/{uid}" y el robot
   // (scripts/bienvenida.py, cada 30 minutos) manda el email y la borra. Con email y contraseña, se manda después de
@@ -231,10 +239,12 @@ async function start() {
       window.__userEmail = null;
       window.__setSub && window.__setSub(undefined);
       { const lk = $("lock"); if (lk) lk.hidden = true; document.body.style.overflow = ""; } // sin sesión, sin candado
+      ajustesCuenta(false);
       return;
     }
     localSafe.set(CACHE_K, keep() ? "1" : "0");
     $("whoName").textContent = u.displayName || u.email || "vos";
+    ajustesCuenta(true);
     bienvenida(u);
     const col = F.collection(db, "users", u.uid, "posiciones");
     const colD = F.collection(db, "users", u.uid, "dividendos");
@@ -330,6 +340,7 @@ function demo() {
     const w = $("whoName"); if (w) w.textContent = "cartera de ejemplo";
     const out = $("outBtn"); if (out) out.onclick = () => { location.href = location.pathname; };
     const cb = $("cuentaBtn"); if (cb) cb.hidden = true; // sin cuenta real, no hay "Mi cuenta"
+    const pc = $("prefCu"); if (pc) { pc.hidden = false; $("prefCuenta").hidden = true; $("prefSalir").textContent = "Salir del modo demo"; $("prefSalir").onclick = () => { location.href = location.pathname; }; }
     window.__setMia(lista);
     const b = document.createElement("div"); b.className = "demo-bar"; b.setAttribute("role", "status");
     b.innerHTML = 'Modo demo: cartera de ejemplo, no es real <a href="' + location.pathname + '">Salir</a>';

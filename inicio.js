@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612030550";
+import { PUSH_KEY } from "./firebase-config.js?v=202612031559";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
@@ -122,7 +122,7 @@ function armarVivo() {
 }
 
 // ---------- pulso del mercado: índices, termómetro (cuántas suben), sectores y los que más se mueven ----------
-const IDX = [["^GSPC", "S&P 500", "SPY"], ["^IXIC", "Nasdaq", "QQQ"], ["^DJI", "Dow Jones", "DIA"], ["^VIX", "VIX (miedo)", ""]];
+const IDX = [["^GSPC", "S&P 500", "SPY"], ["^IXIC", "Nasdaq", "QQQ"], ["^DJI", "Dow Jones", "DIA"], ["^VIX", "VIX (miedo)", ""], ["BTC-USD", "Bitcoin", "BTC"]];
 const SECT = [["XLK", "Tecnología"], ["XLC", "Comunicaciones"], ["XLY", "Consumo discrecional"], ["XLF", "Financieras"], ["XLV", "Salud"], ["XLI", "Industria"],
   ["XLE", "Energía"], ["XLB", "Materiales"], ["XLP", "Consumo básico"], ["XLU", "Servicios públicos"], ["XLRE", "Inmobiliario"]];
 const NO_ACC = new Set(["SPY", "QQQ", "DIA", "IWM", "EEM", "EWZ", "GLD", "SLV", "XLE", "XLF", "ARKK", "IBIT", "IVV", "VOO", "SPCX"]);
@@ -131,14 +131,7 @@ function pintarPulso() {
   const V = window.__vivo; if (!V || !V.p || !$("pmIdx")) return;
   const P = V.p, A = V.a || {}, ch = (k) => (P[k] > 0 && A[k] > 0 ? P[k] / A[k] - 1 : null), d = window.__datos ? window.__datos() : {};
   if (!(CR.BTC && CR.BTC.p) && P["BTC-USD"] > 0) pintarMk("btc", P["BTC-USD"], A["BTC-USD"] > 0 ? P["BTC-USD"] / A["BTC-USD"] - 1 : null, (x) => "US$ " + nf(x, 0)); // sin Binance
-  // índices
-  document.querySelectorAll("#pmIdx .pm-i").forEach((el) => {
-    const k = el.dataset.pk, v = P[k], c = ch(k); if (!(v > 0)) return;
-    el.querySelector(".pm-v").textContent = nf(v, v > 1000 ? 0 : 2);
-    const e = el.querySelector(".pm-c"); e.className = "pm-c " + (k === "^VIX" ? cls(c == null ? null : -c) : cls(c)); e.textContent = c == null ? "" : (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + pc(c);
-    el.classList.toggle("up", k === "^VIX" ? c < 0 : c > 0); el.classList.toggle("dn", k === "^VIX" ? c > 0 : c < 0);
-    if (k === "^VIX") { const h = humor(v); el.querySelector(".pm-s").textContent = h ? h[0] : ""; }
-  });
+  pintarIdx(".pm-i");
   // termómetro: de todas las acciones de Wall Street que cotizan hoy, cuántas suben y cuántas bajan
   const T = Object.keys(P).filter((k) => /^[A-Z][A-Z.]{0,5}$/.test(k) && !k.endsWith(".BA")), cs = T.map(ch).filter((x) => x != null);
   const sube = cs.filter((x) => x > 0.0005).length, baja = cs.filter((x) => x < -0.0005).length, n = cs.length;
@@ -156,6 +149,18 @@ function pintarPulso() {
   // los que más se mueven del S&P 500 (las 500 empresas, con la variación real de hoy); mientras no está la lista,
   // las grandes de Wall Street de la base (S&P 500, S&P 400 y Nasdaq 100), sin ETF ni lo que buscó cada usuario
   moversSP(P, ch, d);
+}
+// recuadros de índices (y Bitcoin, que se repinta solo con cada precio de Binance)
+function pintarIdx(sel) {
+  const V = window.__vivo || {}, P = V.p || {}, A = V.a || {}, ch = (k) => (P[k] > 0 && A[k] > 0 ? P[k] / A[k] - 1 : null);
+  document.querySelectorAll("#pmIdx " + sel).forEach((el) => {
+    const k = el.dataset.pk, enVivo = k === "BTC-USD" && CR.BTC && CR.BTC.p; // Bitcoin: al segundo (Binance) si está conectado
+    const v = enVivo ? CR.BTC.p : P[k], c = enVivo ? CR.BTC.ch : ch(k); if (!(v > 0)) return;
+    el.querySelector(".pm-v").textContent = (k === "BTC-USD" ? "US$ " : "") + nf(v, v > 1000 ? 0 : 2);
+    const e = el.querySelector(".pm-c"); e.className = "pm-c " + (k === "^VIX" ? cls(c == null ? null : -c) : cls(c)); e.textContent = c == null ? "" : (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + pc(c);
+    el.classList.toggle("up", k === "^VIX" ? c < 0 : c > 0); el.classList.toggle("dn", k === "^VIX" ? c > 0 : c < 0);
+    if (k === "^VIX") { const h = humor(v); el.querySelector(".pm-s").textContent = h ? h[0] : ""; }
+  });
 }
 let SP500 = null;
 async function moversSP(P, ch, d) {
@@ -228,7 +233,7 @@ function conectarBTC() {
   if (ws && ws.readyState <= 1) return;
   try {
     ws = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@miniTicker");
-    ws.onmessage = (e) => { if (Date.now() - wsT < 1000) return; wsT = Date.now(); try { const x = JSON.parse(e.data); const c = +x.c, o = +x.o; CR.BTC = { p: c, ch: o ? c / o - 1 : null }; pintarMk("btc", c, CR.BTC.ch, (v) => "US$ " + nf(v, 0)); } catch (er) { /* dato raro */ } };
+    ws.onmessage = (e) => { if (Date.now() - wsT < 1000) return; wsT = Date.now(); try { const x = JSON.parse(e.data); const c = +x.c, o = +x.o; CR.BTC = { p: c, ch: o ? c / o - 1 : null }; pintarMk("btc", c, CR.BTC.ch, (v) => "US$ " + nf(v, 0)); pintarIdx('[data-pk="BTC-USD"]'); } catch (er) { /* dato raro */ } };
     ws.onclose = () => { ws = null; if (!$("p-inicio").hidden && document.visibilityState === "visible") setTimeout(conectarBTC, 5000); };
   } catch (e) { ws = null; }
 }
