@@ -12,7 +12,7 @@ const URL0 = process.env.SITIO || "https://naspercapital.ar/";
     p.on("console", (m) => { if (m.type() === "error") errores.push(m.text().slice(0, 220)); });
     p.on("pageerror", (e) => errores.push("JS: " + e.message.slice(0, 220)));
     p.on("requestfailed", (r) => { const u = r.url(); if (!/goatcounter|binance|google-analytics|tradingview/.test(u)) fallidos.push(`${r.failure() && r.failure().errorText} ${u.slice(0, 120)}`); });
-    p.on("response", (r) => { if (r.status() >= 400 && r.url().startsWith(URL0)) fallidos.push(`${r.status()} ${r.url().slice(0, 120)}`); });
+    p.on("response", (r) => { if (r.status() >= 400) fallidos.push(`${r.status()} ${r.url().slice(0, 120)}`); });
     const r = await p.goto(URL0, { waitUntil: "load", timeout: 60000 });
     console.log(`\n### ${nombre}: ${r.status()} ${p.url()} · seguro: ${await p.evaluate(() => isSecureContext)}`);
     await p.waitForTimeout(3000); await p.mouse.click(10, 10).catch(() => {}); await p.waitForTimeout(1500);
