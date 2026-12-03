@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612031559";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612031629";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -163,6 +163,66 @@ async function start() {
     $("prefSalir").onclick = () => { cerrarMenu(); $("outBtn").click(); };
   }
 
+  // ---------- métricas de uso ----------
+  // Una vez por día y por dispositivo cada cuenta deja dos marcas, sin datos personales (ni email ni nombre):
+  //  · cuentas/{uid}: fecha de alta, cómo entra y el último día que usó la app;
+  //  · uso/{AAAA-MM-DD}/u/{uid}: que ese día la usó (y si fue en celular o compu, y si tiene la app instalada).
+  // Con eso el panel de Coco cuenta altas, activos por día, por semana y por mes. Las visitas sin cuenta las cuenta GoatCounter.
+  const fechaAR = (d = new Date()) => new Date(d.getTime() - 3 * 36e5).toISOString().slice(0, 10);
+  function registrarUso(u) {
+    try {
+      const hoy = fechaAR(), k = "cc.uso." + u.uid; if (localSafe.get(k) === hoy) return;
+      const creada = fechaAR(new Date(Date.parse(u.metadata.creationTime) || Date.now()));
+      const via = VIA[(u.providerData[0] || {}).providerId] || "email";
+      const disp = matchMedia("(pointer: coarse)").matches ? "cel" : "compu";
+      const inst = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      Promise.all([
+        F.setDoc(F.doc(db, "cuentas", u.uid), { creada, via, ultimo: hoy }, { merge: true }),
+        F.setDoc(F.doc(db, "uso", hoy, "u", u.uid), { d: disp, i: inst }),
+      ]).then(() => localSafe.set(k, hoy)).catch(() => {});
+    } catch (e) { /* opcional */ }
+  }
+  // Panel de métricas: solo para quien tenga un documento admins/{su uid} en Firestore (se crea a mano en la consola).
+  async function esAdmin(u) {
+    const mb = $("prefMetricas"); if (!mb) return;
+    try { const d = await F.getDoc(F.doc(db, "admins", u.uid)); mb.hidden = !d.exists(); } catch (e) { mb.hidden = true; }
+    mb.onclick = () => { const p = $("prefPop"); if (p) p.hidden = true; panelMetricas(); };
+  }
+  async function panelMetricas() {
+    const dlg = $("metDlg"), box = $("metIn"); if (!dlg.open) dlg.showModal();
+    box.innerHTML = '<p class="sub">Contando…</p>';
+    const hoy = fechaAR(), menos = (n) => fechaAR(new Date(Date.now() - n * 864e5)), cnt = (q) => F.getCountFromServer(q).then((r) => r.data().count).catch(() => null);
+    const C = F.collection(db, "cuentas"), W = (campo, op, v) => F.query(C, F.where(campo, op, v));
+    const dias = Array.from({ length: 30 }, (_, i) => menos(29 - i));
+    try {
+      const [total, n1, n7, n30, a7, a30, subs, cel, inst, ...porDia] = await Promise.all([
+        cnt(C), cnt(W("creada", "==", hoy)), cnt(W("creada", ">=", menos(6))), cnt(W("creada", ">=", menos(29))),
+        cnt(W("ultimo", ">=", menos(6))), cnt(W("ultimo", ">=", menos(29))),
+        cnt(F.query(F.collection(db, "suscripciones"), F.where("on", "==", true))),
+        cnt(F.query(F.collection(db, "uso", hoy, "u"), F.where("d", "==", "cel"))), cnt(F.query(F.collection(db, "uso", hoy, "u"), F.where("i", "==", true))),
+        ...dias.map((d) => cnt(F.collection(db, "uso", d, "u"))), ...dias.map((d) => cnt(W("creada", "==", d))),
+      ]);
+      const act = porDia.slice(0, 30), alt = porDia.slice(30), dau = act[29] || 0, nf0 = (x) => (x == null ? "—" : x.toLocaleString("es-AR"));
+      const prom7 = act.slice(-7).reduce((s, x) => s + (x || 0), 0) / 7;
+      const kpi = (n, t, s) => `<div class="met-k"><b>${nf0(n)}</b><span>${t}</span>${s ? `<small>${s}</small>` : ""}</div>`;
+      const mx = Math.max(1, ...act.map((x) => x || 0), ...alt.map((x) => x || 0));
+      const barras = dias.map((d, i) => `<div class="met-b" title="${d.split("-").reverse().join("/")}: ${act[i] || 0} activos, ${alt[i] || 0} altas"><i class="a" style="height:${((act[i] || 0) / mx) * 100}%"></i><i class="n" style="height:${((alt[i] || 0) / mx) * 100}%"></i></div>`).join("");
+      box.innerHTML = `<div class="met-g">
+          ${kpi(total, "cuentas registradas", "las que abrieron la app desde que existe el panel")}
+          ${kpi(n1, "altas hoy", `${nf0(n7)} en 7 días · ${nf0(n30)} en 30 días`)}
+          ${kpi(dau, "usaron la app hoy", `promedio de 7 días: ${prom7.toFixed(1).replace(".", ",")}`)}
+          ${kpi(a7, "activos en 7 días", "usaron la app al menos una vez")}
+          ${kpi(a30, "activos en 30 días", total ? `${Math.round((a30 / total) * 100)}% de las cuentas` : "")}
+          ${kpi(subs, "suscriptos al email", "")}
+        </div>
+        <p class="sub">Hoy: ${dau ? `${Math.round(((cel || 0) / dau) * 100)}% desde el celular · ${Math.round(((inst || 0) / dau) * 100)}% con la app instalada` : "todavía nadie"}${a30 ? ` · los que vuelven: ${Math.round((prom7 / a30) * 100)}% de los activos del mes la usan cada día` : ""}.</p>
+        <h3 class="met-h">Últimos 30 días</h3>
+        <div class="met-c" role="img" aria-label="Usuarios activos y altas por día en los últimos 30 días">${barras}</div>
+        <div class="met-l"><span><i class="a"></i>activos por día</span><span><i class="n"></i>cuentas nuevas</span><span>${dias[0].split("-").reverse().slice(0, 2).join("/")} → hoy</span></div>
+        <p class="note">Las visitas sin cuenta (cuánta gente entra a mirar) están en <a href="https://cocoborello.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>. Solo vos ves este panel.</p>`;
+    } catch (e) { box.innerHTML = `<p class="sub">No se pudo contar: ${e.code || e.message}. ¿Publicaste las reglas nuevas de Firestore?</p>`; }
+  }
+
   // ---------- email de bienvenida ----------
   // Cuenta nueva (creada hace menos de 3 días) con el email verificado: se deja una nota en "bienvenida/{uid}" y el robot
   // (scripts/bienvenida.py, cada 30 minutos) manda el email y la borra. Con email y contraseña, se manda después de
@@ -210,7 +270,7 @@ async function start() {
       $("cuBorrarOk").disabled = true; r("Borrando tus datos…");
       try {
         for (const sub of ["posiciones", "dividendos", "bonos"]) { const q = await F.getDocs(F.collection(db, "users", u.uid, sub)); for (const d of q.docs) await F.deleteDoc(d.ref).catch(() => {}); }
-        for (const c of ["suscripciones", "push", "bienvenida"]) await F.deleteDoc(F.doc(db, c, u.uid)).catch(() => {});
+        for (const c of ["suscripciones", "push", "bienvenida", "cuentas"]) await F.deleteDoc(F.doc(db, c, u.uid)).catch(() => {});
         await A.deleteUser(u);
         try { Object.keys(localStorage).filter((k) => k.includes(u.uid)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* nada */ }
         $("cuentaDlg").close(); location.reload();
@@ -240,12 +300,15 @@ async function start() {
       window.__setSub && window.__setSub(undefined);
       { const lk = $("lock"); if (lk) lk.hidden = true; document.body.style.overflow = ""; } // sin sesión, sin candado
       ajustesCuenta(false);
+      { const mb = $("prefMetricas"); if (mb) mb.hidden = true; }
       return;
     }
     localSafe.set(CACHE_K, keep() ? "1" : "0");
     $("whoName").textContent = u.displayName || u.email || "vos";
     ajustesCuenta(true);
     bienvenida(u);
+    registrarUso(u);
+    esAdmin(u);
     const col = F.collection(db, "users", u.uid, "posiciones");
     const colD = F.collection(db, "users", u.uid, "dividendos");
     const colB = F.collection(db, "users", u.uid, "bonos");

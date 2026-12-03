@@ -39,6 +39,32 @@ service cloud.firestore {
     // (verificada, con el email de Coco + "bot").
     // email de bienvenida: la app deja una nota al crear la cuenta (solo con el email propio y verificado);
     // el robot (scripts/bienvenida.py) la lee, manda el email y la borra
+    // métricas de uso, sin datos personales (auth.js: registrarUso). Las lee solo quien tenga un documento admins/{uid}
+    // (se crea a mano en la consola de Firebase). "plan" lo va a poner el sistema de pagos: el usuario no lo puede tocar.
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
+    match /cuentas/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['creada', 'via', 'ultimo'])
+        && request.resource.data.creada is string && request.resource.data.creada.size() == 10
+        && request.resource.data.ultimo is string && request.resource.data.ultimo.size() == 10
+        && request.resource.data.via in ['google', 'email', 'apple', 'x'];
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimo', 'via'])
+        && request.resource.data.ultimo is string && request.resource.data.ultimo.size() == 10
+        && request.resource.data.via in ['google', 'email', 'apple', 'x'];
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /uso/{dia}/u/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid && dia.size() == 10
+        && request.resource.data.keys().hasOnly(['d', 'i']) && request.resource.data.d in ['cel', 'compu'] && request.resource.data.i is bool;
+      allow read: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    match /suscripciones/{uid} {
+      allow read: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
     match /bienvenida/{uid} {
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['email', 'nombre', 'via', 'ts'])
