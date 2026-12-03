@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612032100";
-import { abrirFicha, barras } from "./ficha.js?v=202612032100";
+import { PUSH_KEY } from "./firebase-config.js?v=202612032209";
+import { abrirFicha, barras } from "./ficha.js?v=202612032209";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -397,7 +397,7 @@ function cocoRend(d) {
   const k = L >= 2 && P[L] === P[L - 1] && B[L] === B[L - 1] ? L - 1 : L;
   const r = P[L] / P[i0] - 1, b = B[L] / B[i0] - 1, dif = r - b, hoyR = P[k] / P[k - 1] - 1, hoyB = B[k] / B[k - 1] - 1;
   const desde = i0 === 0 ? `desde que arrancó (${fd(D[0])})` : `en ${anio}`;
-  const ab = (A.ab || []).length, cagr = A.m && A.m.cagr != null ? A.m.cagr : null;
+  const ab = new Set((A.ab || []).map((x) => x.e.t)).size, cagr = A.m && A.m.cagr != null ? A.m.cagr : null;
   return `<section class="card cr"><div class="card-h"><h2>Cartera Nasper</h2><button type="button" class="btn link" data-ir="coco">Ver la cartera ›</button></div>
     <div class="cr-g">
       <div class="cr-k"><span>Rendimiento ${esc(desde)}</span><b class="${cls(r)}">${pc(r)}</b></div>

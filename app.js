@@ -3,8 +3,8 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612032100";
-import { abrirFicha, barras } from "./ficha.js?v=202612032100";
+import { renderPro, alertasPropias } from "./pro.js?v=202612032209";
+import { abrirFicha, barras } from "./ficha.js?v=202612032209";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -236,19 +236,29 @@ function metrics(A) {
   M.best = n ? Math.max(...r) : null; M.worst = n ? Math.min(...r) : null;
   M.bestB = n ? Math.max(...b) : null; M.worstB = n ? Math.min(...b) : null;
   M.pctUp = n ? r.filter((x) => x > 0).length / n : null; M.pctUpB = n ? b.filter((x) => x > 0).length / n : null;
-  // posiciones
-  const E = A.E.filter((x) => x.c.r != null);
-  const wins = E.filter((x) => x.c.r > 0), losses = E.filter((x) => x.c.r < 0);
-  M.npos = A.E.length; M.nab = A.ab.length; M.nce = A.ce.length;
+  // posiciones: se cuentan por activo (varias compras del mismo CEDEAR son una sola posición)
+  const G = new Map();
+  A.E.forEach((x) => {
+    const t = x.e.t, g = G.get(t) || { e: { t }, c: { r: null, rs: null }, ab: false, inv: 0, gan: 0, invS: 0, ganS: 0, w: 0 };
+    if (!x.c.fin) { g.ab = true; g.w += x.c.w || 0; }
+    if (x.c.r != null) { g.inv += x.c.A; g.gan += x.c.A * x.c.r; if (x.c.rs != null) { g.invS += x.c.A; g.ganS += x.c.A * x.c.rs; } }
+    G.set(t, g);
+  });
+  const GL = [...G.values()];
+  GL.forEach((g) => { g.c.r = g.inv > 0 ? g.gan / g.inv : null; g.c.rs = g.invS > 0 ? g.ganS / g.invS : null; });
+  const E = GL.filter((g) => g.c.r != null);
+  const wins = E.filter((g) => g.c.r > 0), losses = E.filter((g) => g.c.r < 0);
+  M.npos = GL.length; M.nab = GL.filter((g) => g.ab).length; M.nce = GL.filter((g) => !g.ab).length;
   M.hit = E.length ? wins.length / E.length : null;
-  M.beat = E.length ? E.filter((x) => x.c.rs != null && x.c.r > x.c.rs).length / E.length : null;
-  M.avgWin = wins.length ? mean(wins.map((x) => x.c.r)) : null;
-  M.avgLoss = losses.length ? mean(losses.map((x) => x.c.r)) : null;
-  const gw = wins.reduce((s, x) => s + x.c.A * x.c.r, 0), gl = -losses.reduce((s, x) => s + x.c.A * x.c.r, 0);
+  const conS = E.filter((g) => g.c.rs != null);
+  M.beat = conS.length ? conS.filter((g) => g.c.r > g.c.rs).length / conS.length : null;
+  M.avgWin = wins.length ? mean(wins.map((g) => g.c.r)) : null;
+  M.avgLoss = losses.length ? mean(losses.map((g) => g.c.r)) : null;
+  const gw = wins.reduce((s, g) => s + g.gan, 0), gl = -losses.reduce((s, g) => s + g.gan, 0);
   M.pf = gl > 0 ? gw / gl : null;
   M.payoff = M.avgWin != null && M.avgLoss ? M.avgWin / Math.abs(M.avgLoss) : null;
   M.hold = A.E.length ? Math.round(mean(A.E.map((x) => days(x.e.f, x.c.fe)))) : null;
-  const ws = A.ab.map((x) => x.c.w || 0);
+  const ws = GL.filter((g) => g.ab).map((g) => g.w);
   M.maxW = ws.length ? Math.max(...ws) : null;
   M.effN = ws.length ? 1 / ws.reduce((s, w) => s + w * w, 0) : null;
   const srt = E.slice().sort((a, b2) => b2.c.r - a.c.r);
@@ -508,6 +518,14 @@ function dashHTML(label, subs) {
 
 // íconos de las sub-solapas (Resumen, Posiciones, Análisis, Cargar/Estrategia)
 const ICON_SUB = { res: "M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z", pos: "M4 6h16M4 12h16M4 18h10", ana: "M4 18l5-6 4 3 7-9M15 6h5v5", more: "M12 5v14M5 12h14" };
+// lleva la pantalla al comienzo de la sub-solapa (debajo de la barra fija)
+function irASub(root) {
+  const bar = root.querySelector("[data-st]") && root.querySelector("[data-st]").parentElement, sp = root.querySelector("[data-sp]:not([hidden])");
+  const ref = sp || bar; if (!ref) return;
+  const hdr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdr")) || 0, alto = bar ? bar.getBoundingClientRect().height : 0;
+  const y = ref.getBoundingClientRect().top + window.scrollY - hdr - alto - 12;
+  window.scrollTo({ top: Math.max(0, y), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
 function showSub(root, k, user) {
   if (!root.querySelector(`[data-sp="${k}"]`)) k = "res";
   root.querySelectorAll("[data-sp]").forEach((p) => (p.hidden = p.dataset.sp !== k));
@@ -547,7 +565,7 @@ function renderDash(root, A, o) {
   root.querySelector(".hero").classList.toggle("vacio", !has);
   // la caída desde el máximo ahora vive en Análisis: el Resumen queda más liviano
   q("dd").hidden = true; if (q("dd").previousElementSibling) q("dd").previousElementSibling.hidden = true;
-  q("verAna").hidden = !has; q("verAna").onclick = () => showSub(root, "ana", true);
+  q("verAna").hidden = !has; q("verAna").onclick = () => { showSub(root, "ana", true); irASub(root); };
   q("dif").innerHTML = !has ? `<div class="hero-empty"><b>${esc(o.label === "Cartera" ? "Todavía no hay operaciones" : "Tu cartera está vacía")}</b><span>${esc(o.emptyMsg || "")}</span></div>` : has ? `<span class="delta ${ex >= 0 ? "pos" : "neg"}">${ex >= 0 ? "▲" : "▼"} ${pts(ex)} ${ex >= 0 ? "por encima" : "por debajo"} del S&amp;P</span>` : "";
 
   // rendimiento por período: hoy, este mes y en el año, contra el S&P 500

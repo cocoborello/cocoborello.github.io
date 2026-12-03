@@ -147,7 +147,7 @@ function aportes(A, X) {
   E.forEach((x) => por.set(x.e.t, (por.get(x.e.t) || 0) + (x.c.A * x.c.r) / tot));
   const L = [...por].sort((a, b) => b[1] - a[1]), mx = Math.max(...L.map((x) => Math.abs(x[1])), 1e-6), ver = L.length > 10 ? L.slice(0, 5).concat(L.slice(-5)) : L;
   return `<div class="an-ap">${ver.map(([t, v]) => `<div class="an-ap-f"><button type="button" class="tkl" data-fund="${X.esc(t)}">${X.esc(t)}</button><div class="an-ap-t"><i class="${v >= 0 ? "pos" : "neg"}" style="${v >= 0 ? "left:50%" : `right:50%`};width:${((Math.abs(v) / mx) * 50).toFixed(1)}%"></i></div><b class="${X.cls(v)}">${X.pc(v, 1).replace("%", " pts")}</b></div>`).join("")}</div>
-    <p class="note">Cuántos puntos del rendimiento total aportó cada activo${L.length > 10 ? " (los 5 que más sumaron y los 5 que más restaron)" : ""}. Cada compra pesa igual, como en el rendimiento de la cartera.</p>`;
+    <p class="note">Cuántos puntos del rendimiento total aportó cada activo${L.length > 10 ? " (los 5 que más sumaron y los 5 que más restaron)" : ""}. ${A.pond ? "Cada compra pesa según la plata que pusiste." : "Cada compra pesa igual, como en el rendimiento de la cartera."}</p>`;
 }
 
 // ---------- fichas de cada métrica (se abren tocando el recuadro) ----------
