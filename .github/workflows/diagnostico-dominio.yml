@@ -38,6 +38,10 @@ jobs:
           K=AIzaSyCqAOEGAAnDZZcT-ACyXNYUrJZHWbK4BdI
           echo "-- dominios autorizados:"; curl -sS -m 15 -H "Referer: https://naspercapital.ar/" "https://www.googleapis.com/identitytoolkit/v3/relyingparty/getProjectConfig?key=$K" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('authorizedDomains', d))"
           echo "-- la clave del sitio no tiene que estar bloqueada para naspercapital.ar:"; curl -sS -m 15 -H "Referer: https://naspercapital.ar/" -X POST -H "Content-Type: application/json" -d '{"identifier":"x@example.com","continueUri":"https://naspercapital.ar/"}' "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=$K" | grep -o '"message": "[^"]*"\|"kind"[^,]*' | head -2
+      - name: Contador de visitas (GoatCounter)
+        run: |
+          r=$(curl -sS -m 15 -w " HTTP=%{http_code}" https://naspercapital.goatcounter.com/ 2>&1)
+          if echo "$r" | grep -qi "no site at this domain"; then echo "GOATCOUNTER: el sitio NO existe"; else echo "GOATCOUNTER: el sitio existe (${r##* })"; fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
