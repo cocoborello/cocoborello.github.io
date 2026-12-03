@@ -1,12 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Nasper Capital · "Trayecto": la N dibujada como una línea de cotización que sube, corrige y sigue subiendo -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12284a"/><stop offset="1" stop-color="#070b14"/></linearGradient>
-    <linearGradient id="n" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7cc4f5"/><stop offset="1" stop-color="#2ee59d"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16305a"/><stop offset="1" stop-color="#070b14"/></linearGradient>
+    <linearGradient id="ln" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#e9eef7"/><stop offset=".55" stop-color="#bfe3fb"/><stop offset="1" stop-color="#7cc4f5"/></linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M150 372 V158 L338 354 V196" stroke="url(#n)" stroke-width="54"/>
-    <path d="M296 214 L338 150 L380 214" stroke="#2ee59d" stroke-width="40"/>
+  <g transform="translate(256 256) scale(3.7) translate(-49 -49)">
+    <polyline points="14,84 32,26 62,74 77.1,32.8" fill="none" stroke="url(#ln)" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    <polygon points="84,14 89.3,37.3 64.9,28.3" fill="#2ee59d" stroke="#2ee59d" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="14" cy="84" r="6.5" fill="#7cc4f5"/>
   </g>
-  <path d="M118 410 H394" stroke="#7cc4f5" stroke-opacity=".35" stroke-width="10" stroke-linecap="round"/>
 </svg>

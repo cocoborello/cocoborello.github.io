@@ -12,14 +12,14 @@
   "theme_color": "#070b14",
   "categories": ["finance", "business"],
   "icons": [
-    { "src": "icon-n-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-n-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-m-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon-m-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icon-tr-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-tr-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-trm-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-trm-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Mi cartera", "short_name": "Mi cartera", "url": "./#mia", "icons": [{ "src": "icon-n-96.png", "sizes": "96x96", "type": "image/png" }] },
-    { "name": "Gráficos y fundamentales", "short_name": "Gráficos", "url": "./#graf", "icons": [{ "src": "icon-n-96.png", "sizes": "96x96", "type": "image/png" }] },
-    { "name": "Noticias", "short_name": "Noticias", "url": "./#news", "icons": [{ "src": "icon-n-96.png", "sizes": "96x96", "type": "image/png" }] }
+    { "name": "Mi cartera", "short_name": "Mi cartera", "url": "./#mia", "icons": [{ "src": "icon-tr-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Gráficos y fundamentales", "short_name": "Gráficos", "url": "./#graf", "icons": [{ "src": "icon-tr-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Noticias", "short_name": "Noticias", "url": "./#news", "icons": [{ "src": "icon-tr-96.png", "sizes": "96x96", "type": "image/png" }] }
   ]
 }

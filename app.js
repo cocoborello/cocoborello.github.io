@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612031813";
+import { renderPro, alertasPropias } from "./pro.js?v=202612031915";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -788,7 +788,7 @@ async function shareImage(label, A) {
   const g = cv.getContext("2d"), F = (w, px) => `${w} ${px}px 'Sofia Sans', system-ui, sans-serif`;
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0a1226"); bg.addColorStop(1, "#050810"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const glow = g.createRadialGradient(W, 0, 0, W, 0, 700); glow.addColorStop(0, "rgba(46,229,157,.18)"); glow.addColorStop(1, "rgba(46,229,157,0)"); g.fillStyle = glow; g.fillRect(0, 0, W, H);
-  try { const img = new Image(); img.src = "logo-256.png"; await img.decode(); g.save(); g.beginPath(); g.arc(130, 130, 62, 0, Math.PI * 2); g.clip(); g.drawImage(img, 68, 68, 124, 124); g.restore(); g.strokeStyle = "#2ee59d"; g.lineWidth = 4; g.beginPath(); g.arc(130, 130, 64, 0, Math.PI * 2); g.stroke(); } catch (e) { /* sin logo */ }
+  try { const img = new Image(); img.src = "logo-256.png"; await img.decode(); g.drawImage(img, 68, 68, 124, 124); } catch (e) { /* sin logo */ }
   g.fillStyle = "#e9eef7"; g.font = F(800, 46); g.fillText("Nasper Capital", 220, 118);
   g.fillStyle = "#8796b0"; g.font = F(500, 30); g.fillText(label + (DIVON ? " · con dividendos" : ""), 220, 162);
   g.fillStyle = "#8796b0"; g.font = F(600, 28); g.fillText(`RENDIMIENTO DESDE EL ${fd(A.dates[1] || A.dates[0])}`, 68, 300);
