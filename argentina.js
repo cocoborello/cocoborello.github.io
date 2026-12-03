@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612032253";
-import { puntaje } from "./fundamental.js?v=202612032253";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612032253";
+import { mapaCalor } from "./mapacalor.js?v=202612032325";
+import { puntaje } from "./fundamental.js?v=202612032325";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612032325";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -271,8 +271,9 @@ function bonos() {
   const th = (c, l, t) => `<th class="n"><button type="button" class="ag-ord${ORDB === c ? " on" : ""}" data-ordb="${c}" title="${t}">${l}</button></th>`;
   return `<section class="card" id="ag-bonos"><div class="card-h"><div><h2>Renta fija en dólares</h2><span class="sub">Globales y Bonares · en vivo · cada 100 nominales</span></div><span class="chip live">Liquidación ${fd(T[0].a.liq).slice(0, 5)}</span></div>
     <div class="seg-p" role="group" aria-label="Tipo de bono">${["Todos", "Globales", "Bonares", "BOPREAL"].map((t) => `<button type="button" data-bt="${t}" aria-pressed="${t === tipo}">${t}</button>`).join("")}</div>
+    <p class="rf-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4.6 15a1.5 1.5 0 0 1 2.3-1.9L9 15"/></svg>Tocá cualquier bono para ver sus métricas: flujo de fondos, TIR, duration y precio en el tiempo.</p>
     <div class="tbl-wrap"><table class="mtab rf"><thead><tr><th>Bono</th><th class="n">Precio</th>${th("tir", "TIR", "Ordenar por TIR")}${th("par", "Paridad", "Ordenar por paridad")}${th("dur", "Duration", "Ordenar por duration")}<th class="n">Próximo pago</th><th class="n">Hoy</th></tr></thead><tbody>
-    ${L.map(({ b, a }) => `<tr><td><button type="button" class="tkl" data-bono="${esc(b.t)}">${esc(b.t)}</button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n"><b>${pc1(a.tir)}</b></td><td class="n">${pc1(a.paridad)}</td><td class="n">${nf(a.mod, 2)}</td><td class="n"><small>${fd(a.prox.f).slice(0, 5)}/${a.prox.f.slice(2, 4)} · US$ ${nf(a.prox.int + a.prox.am, 2)}</small></td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td></tr>`).join("")}</tbody></table></div>
+    ${L.map(({ b, a }) => `<tr class="rf-clk"><td><button type="button" class="tkl tkl-b" data-bono="${esc(b.t)}">${esc(b.t)}<span aria-hidden="true">›</span></button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n"><b>${pc1(a.tir)}</b></td><td class="n">${pc1(a.paridad)}</td><td class="n">${nf(a.mod, 2)}</td><td class="n"><small>${fd(a.prox.f).slice(0, 5)}/${a.prox.f.slice(2, 4)} · US$ ${nf(a.prox.int + a.prox.am, 2)}</small></td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td></tr>`).join("")}</tbody></table></div>
     <details class="fold rf-ayuda"><summary><span>¿Qué es cada dato?</span></summary><ul>
       <li><b>TIR:</b> cuánto ganás por año, en dólares, si comprás hoy a este precio y lo tenés hasta el final cobrando todo lo que paga.</li>
       <li><b>Paridad:</b> el precio contra lo que el bono "vale" según lo que debe (valor técnico). 70 % = pagás 70 centavos por cada dólar que te deben.</li>
@@ -301,8 +302,8 @@ function onsTabla() {
   const tot = L.length; if (!VER_ON && !q) L = L.slice(0, 15);
   const th = (c, l) => `<th class="n"><button type="button" class="ag-ord${ORDO === c ? " on" : ""}" data-ordo="${c}">${l}</button></th>`;
   const meses = (a) => [...new Set(a.fut.slice(0, 4).map((x) => +x.f.slice(5, 7)))].sort((x, y) => x - y).map((m) => MES[m - 1]).join("/");
-  box.innerHTML = tot ? `<div class="tbl-wrap"><table class="mtab rf"><thead><tr><th>ON</th><th class="n">Precio</th>${th("tir", "TIR")}<th class="n">Cupón</th>${th("venc", "Vence")}${th("dur", "Duration")}<th class="n">Paga en</th>${th("vol", "Hoy")}</tr></thead><tbody>
-    ${L.map(({ b, a }) => `<tr><td><button type="button" class="tkl" data-on="${esc(b.t)}">${esc(b.t)}</button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n"><b>${a ? pc1(a.tir) : "—"}</b></td><td class="n">${b.tasa != null ? nf(b.tasa * 100, 2) + "%" : esc((b.interes_txt || "").slice(0, 18))}</td><td class="n">${fd(b.venc)}</td><td class="n">${a ? nf(a.mod, 2) : "—"}</td><td class="n"><small>${a ? meses(a) + (b.frec_est || b.amort_est ? "*" : "") : "—"}</small></td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td></tr>`).join("")}</tbody></table></div>
+  box.innerHTML = tot ? `<p class="rf-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4.6 15a1.5 1.5 0 0 1 2.3-1.9L9 15"/></svg>Tocá cualquier ON para ver sus métricas: flujo de fondos, TIR, duration y precio en el tiempo.</p><div class="tbl-wrap"><table class="mtab rf"><thead><tr><th>ON</th><th class="n">Precio</th>${th("tir", "TIR")}<th class="n">Cupón</th>${th("venc", "Vence")}${th("dur", "Duration")}<th class="n">Paga en</th>${th("vol", "Hoy")}</tr></thead><tbody>
+    ${L.map(({ b, a }) => `<tr class="rf-clk"><td><button type="button" class="tkl tkl-b" data-on="${esc(b.t)}">${esc(b.t)}<span aria-hidden="true">›</span></button><small class="sub"> ${esc(b.n)}</small></td><td class="n">US$ ${nf(b.p)}</td><td class="n"><b>${a ? pc1(a.tir) : "—"}</b></td><td class="n">${b.tasa != null ? nf(b.tasa * 100, 2) + "%" : esc((b.interes_txt || "").slice(0, 18))}</td><td class="n">${fd(b.venc)}</td><td class="n">${a ? nf(a.mod, 2) : "—"}</td><td class="n"><small>${a ? meses(a) + (b.frec_est || b.amort_est ? "*" : "") : "—"}</small></td><td class="n ${cls(b.ch)}">${pc(b.ch, 2)}</td></tr>`).join("")}</tbody></table></div>
     ${tot > 15 && !q ? `<button type="button" class="btn link" id="agOnMas">${VER_ON ? "Ver menos" : `Ver las ${tot}`}</button>` : ""}` : `<p class="sub">${q ? "Ninguna ON de esa empresa entre las más operadas." : "Cargando precios de las ON…"}</p>`;
   box.querySelectorAll("[data-on]").forEach((b) => (b.onclick = () => detalle(b.dataset.on, true)));
   box.querySelectorAll("[data-ordo]").forEach((b) => (b.onclick = () => { ORDO = b.dataset.ordo; LS.set("ag.ordo", ORDO); onsTabla(); }));
@@ -889,4 +890,10 @@ window.__misBonosCartera = () => cargar().then(async () => {
     ${c ? `<details class="fold"><summary><span>Calendario de cobros (bonos en dólares)</span></summary>${c.html}</details>` : ""}
     <div class="row-btns"><button type="button" class="btn ghost sm" data-ir-bonos>Agregar o editar en Argentina → Mi renta</button></div></div>`;
   return { html, valCCL, n: filas.length };
+});
+
+// en las tablas de bonos y ON, tocar cualquier parte de la fila abre la ficha del bono
+document.addEventListener("click", (e) => {
+  const tr = e.target.closest && e.target.closest("tr.rf-clk"); if (!tr || e.target.closest("button,a,input")) return;
+  const b = tr.querySelector("[data-bono],[data-on]"); if (b) b.click();
 });

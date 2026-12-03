@@ -1812,3 +1812,14 @@ html[lang="en"] .lang-btn .lb-en { display: block; }
 .emp-cab > div { display: grid; gap: 2px; } .emp-cab b { font-size: 16px; } .emp-cab small { color: var(--mut); font-size: 11.5px; }
 .emp-g { height: 300px; border-radius: 10px; overflow: hidden; }
 @media (max-width: 560px) { .emp-g { height: 260px; } .emp-cab b { font-size: 14px; } }
+
+/* bonos y ON: se nota que cada fila abre su ficha */
+.tkl-b { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-weight: 800; text-decoration: none; min-height: 28px; }
+.tkl-b span { font-size: 15px; line-height: 1; transition: transform .15s; }
+.tkl-b:hover, .tkl-b:focus-visible { background: var(--accent); color: var(--accent-ink); }
+tr.rf-clk { cursor: pointer; }
+tr.rf-clk:hover td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+tr.rf-clk:hover .tkl-b span { transform: translateX(2px); }
+.rf-hint { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-size: 13.5px; }
+.rf-hint svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .tkl-b span { transition: none; } }
