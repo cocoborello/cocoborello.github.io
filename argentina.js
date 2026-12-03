@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612031954";
-import { puntaje } from "./fundamental.js?v=202612031954";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612031954";
+import { mapaCalor } from "./mapacalor.js?v=202612032000";
+import { puntaje } from "./fundamental.js?v=202612032000";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612032000";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
