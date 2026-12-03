@@ -110,7 +110,7 @@ test.describe("animación de apertura", () => {
     await page.addInitScript(() => { navigator.vibrate = (p) => { (window.__vibs = window.__vibs || []).push(p); return true; }; });
     await page.goto("/index.html");
     await expect(page.locator("#splash")).toBeVisible();
-    await expect(page.locator(".sp-velas i")).toHaveCount(8);
+    await expect(page.locator(".sp-n")).toHaveCount(1);
     await expect(page.locator(".sp-toca")).toBeVisible({ timeout: 4000 }); // al final pide el toque
     await page.locator("#splash").click();
     await expect(page.locator("#splash")).toBeHidden({ timeout: 1500 }); // al tocar: pisa, vibra y entra
