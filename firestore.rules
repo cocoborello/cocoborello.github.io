@@ -52,8 +52,10 @@ service cloud.firestore {
         && request.resource.data.ultimo is string && request.resource.data.ultimo.size() == 10
         && request.resource.data.via in ['google', 'email', 'apple', 'x'];
       allow update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimo', 'via'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimo', 'via', 'imp', 'npos'])
         && request.resource.data.ultimo is string && request.resource.data.ultimo.size() == 10
+        && (!('imp' in request.resource.data) || (request.resource.data.imp is string && request.resource.data.imp.size() == 10))
+        && (!('npos' in request.resource.data) || (request.resource.data.npos is int && request.resource.data.npos >= 0 && request.resource.data.npos < 10000))
         && request.resource.data.via in ['google', 'email', 'apple', 'x'];
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
@@ -93,6 +95,7 @@ service cloud.firestore {
     // La lee solo la cuenta bot que manda los avisos.
     match /push/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); // panel de métricas (solo cuenta)
       allow read: if request.auth != null && request.auth.token.email == "damianborello90+bot@gmail.com"
         && request.auth.token.email_verified == true;
       allow create, update: if request.auth != null && request.auth.uid == uid

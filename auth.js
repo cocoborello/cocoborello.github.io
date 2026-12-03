@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612032007";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612032013";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -183,6 +183,13 @@ async function start() {
       ]).then(() => localSafe.set(k, hoy)).catch(() => {});
     } catch (e) { /* opcional */ }
   }
+  // cuántas posiciones tiene cargadas (solo el número, una vez por día): para saber cuántas cuentas armaron su cartera
+  function marcarCartera(u, n) {
+    try {
+      const hoy = fechaAR(), k = "cc.npos." + u.uid, v = hoy + ":" + n; if (localSafe.get(k) === v) return;
+      F.setDoc(F.doc(db, "cuentas", u.uid), { npos: Math.min(n, 9999) }, { merge: true }).then(() => localSafe.set(k, v)).catch(() => {});
+    } catch (e) { /* opcional */ }
+  }
   // Panel de métricas: solo para quien tenga un documento admins/{su uid} en Firestore (se crea a mano en la consola).
   async function esAdmin(u) {
     const mb = $("prefMetricas"); if (!mb) return;
@@ -196,11 +203,12 @@ async function start() {
     const C = F.collection(db, "cuentas"), W = (campo, op, v) => F.query(C, F.where(campo, op, v));
     const dias = Array.from({ length: 30 }, (_, i) => menos(29 - i));
     try {
-      const [total, n1, n7, n30, a7, a30, subs, cel, inst, ...porDia] = await Promise.all([
+      const [total, n1, n7, n30, a7, a30, subs, cel, inst, conCartera, importaron, imp7, push, ...porDia] = await Promise.all([
         cnt(C), cnt(W("creada", "==", hoy)), cnt(W("creada", ">=", menos(6))), cnt(W("creada", ">=", menos(29))),
         cnt(W("ultimo", ">=", menos(6))), cnt(W("ultimo", ">=", menos(29))),
         cnt(F.query(F.collection(db, "suscripciones"), F.where("on", "==", true))),
         cnt(F.query(F.collection(db, "uso", hoy, "u"), F.where("d", "==", "cel"))), cnt(F.query(F.collection(db, "uso", hoy, "u"), F.where("i", "==", true))),
+        cnt(W("npos", ">", 0)), cnt(W("imp", ">=", "2000-01-01")), cnt(W("imp", ">=", menos(6))), cnt(F.collection(db, "push")),
         ...dias.map((d) => cnt(F.collection(db, "uso", d, "u"))), ...dias.map((d) => cnt(W("creada", "==", d))),
       ]);
       const act = porDia.slice(0, 30), alt = porDia.slice(30), dau = act[29] || 0, nf0 = (x) => (x == null ? "—" : x.toLocaleString("es-AR"));
@@ -215,12 +223,17 @@ async function start() {
           ${kpi(a7, "activos en 7 días", "usaron la app al menos una vez")}
           ${kpi(a30, "activos en 30 días", total ? `${Math.round((a30 / total) * 100)}% de las cuentas` : "")}
           ${kpi(subs, "suscriptos al email", "")}
+          ${kpi(conCartera, "armaron su cartera", total && conCartera != null ? `${Math.round((conCartera / total) * 100)}% de las cuentas` : "")}
+          ${kpi(importaron, "cargaron el archivo del broker", `${nf0(imp7)} en los últimos 7 días`)}
+          ${kpi(push, "con avisos en el celular", "")}
         </div>
+        <h3 class="met-h">Embudo</h3>
+        <div class="met-f">${[["Cuentas", total], ["Usaron la app en 30 días", a30], ["Armaron su cartera", conCartera], ["Cargaron el archivo del broker", importaron], ["Reciben el email", subs]].map(([t, v]) => `<div class="met-fr"><span>${t}</span><div class="met-ft"><i style="width:${total ? Math.max(2, ((v || 0) / total) * 100) : 0}%"></i></div><b>${nf0(v)}</b></div>`).join("")}</div>
         <p class="sub">Hoy: ${dau ? `${Math.round(((cel || 0) / dau) * 100)}% desde el celular · ${Math.round(((inst || 0) / dau) * 100)}% con la app instalada` : "todavía nadie"}${a30 ? ` · los que vuelven: ${Math.round((prom7 / a30) * 100)}% de los activos del mes la usan cada día` : ""}.</p>
         <h3 class="met-h">Últimos 30 días</h3>
         <div class="met-c" role="img" aria-label="Usuarios activos y altas por día en los últimos 30 días">${barras}</div>
         <div class="met-l"><span><i class="a"></i>activos por día</span><span><i class="n"></i>cuentas nuevas</span><span>${dias[0].split("-").reverse().slice(0, 2).join("/")} → hoy</span></div>
-        <p class="note">Las visitas sin cuenta (cuánta gente entra a mirar) están en <a href="https://cocoborello.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>. Solo vos ves este panel.</p>`;
+        <p class="note">Las visitas (cuánta gente entra, de dónde vienen, desde qué país y aparato, y los clics: cuentas nuevas, archivos cargados, demo, instalaciones) están en <a href="https://cocoborello.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>. "Cargaron el archivo" cuenta desde hoy: las cargas anteriores no quedaron registradas. Solo vos ves este panel.</p>`;
     } catch (e) { box.innerHTML = `<p class="sub">No se pudo contar: ${e.code || e.message}. ¿Publicaste las reglas nuevas de Firestore?</p>`; }
   }
 
@@ -324,11 +337,14 @@ async function start() {
       delDiv: (id) => F.deleteDoc(F.doc(colD, id)),
       putBono: (id, o) => F.setDoc(F.doc(colB, id), o),
       delBono: (id) => F.deleteDoc(F.doc(colB, id)),
+      // métricas: la primera vez que carga un archivo del broker (solo la fecha, sin datos de la cartera)
+      importo: () => { const k = "cc.imp." + u.uid; if (localSafe.get(k)) return; F.setDoc(F.doc(db, "cuentas", u.uid), { imp: fechaAR() }, { merge: true }).then(() => localSafe.set(k, "1")).catch(() => {}); },
     };
     const tm = setTimeout(() => { $("mMsg").textContent = "Tarda en cargar tu cartera… revisá tu conexión."; }, 10000);
     unsub = F.onSnapshot(col, (s) => {
       clearTimeout(tm);
       window.__setMia && window.__setMia(s.docs.map((d) => ({ id: d.id, data: d.data() })));
+      marcarCartera(u, s.size);
     }, (e) => { clearTimeout(tm); $("mMsg").textContent = "No se pudo leer tu cartera: " + (e.code || e.message); });
     // dividendos cobrados (importados del broker). Si las reglas viejas no lo permiten, se ignora sin romper nada.
     window.__userEmail = u.email || null;

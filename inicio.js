@@ -1,4 +1,4 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612032007";
+import { PUSH_KEY } from "./firebase-config.js?v=202612032013";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -555,7 +555,7 @@ function cablear(box) {
   box.querySelectorAll("[data-paso]").forEach((b) => (b.onclick = () => accion(b.dataset.paso)));
   box.querySelectorAll("[data-fav]").forEach((b) => (b.onclick = () => { setFavs([b.dataset.fav].concat(favs().filter((x) => x !== b.dataset.fav))); render(); }));
   box.querySelectorAll("[data-unfav]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); setFavs(favs().filter((x) => x !== b.dataset.unfav)); render(); }));
-  const vs = $("verSin"); if (vs) vs.onclick = () => $("iniLive").scrollIntoView({ behavior: "smooth", block: "start" });
+  const vs = $("verSin"); if (vs) vs.onclick = () => { $("iniLive").scrollIntoView({ behavior: "smooth", block: "start" }); try { window.goatcounter && window.goatcounter.count && window.goatcounter.count({ path: "mirar-sin-cuenta", title: "mirar-sin-cuenta", event: true }); } catch (e) { /* opcional */ } };
   const x = $("pasosX"); if (x) x.onclick = () => { LS.set("cc.pasosX", "1"); render(); };
   const f = $("segAdd");
   if (f) f.onsubmit = (e) => {

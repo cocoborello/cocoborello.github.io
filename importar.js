@@ -826,6 +826,7 @@ async function guardar(entries, divs, reemplazar) {
     return;
   }
   $("impDone").className = "msg ok";
+  try { window.__auth && window.__auth.importo && window.__auth.importo(); } catch (e) { /* opcional */ }
   try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: reemplazar ? "importar-reemplazar" : "importar-agregar", title: "importó un archivo", event: true }); } catch (e) { /* opcional */ }
   $("impDone").innerHTML = `<b>✓ Guardado en tu cuenta:</b> ${g ? `${g.activos} activos en cartera (${esc(g.tickers.join(", "))}) y ${g.ops} operaciones` : "listo"}${nd ? ` · ${nd} cobro(s) de dividendos` : ""}${nb ? ` · ${nb} ${nb === 1 ? "bono u ON" : "bonos y ON"} en Argentina → Mi renta` : ""}.`;
   done();
