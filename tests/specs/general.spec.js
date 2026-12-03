@@ -55,6 +55,18 @@ for (const tema of ["dark", "light"]) {
     const r = await page.evaluate(() => window.axe.run(document.querySelector('#dCoco [data-sp="ana"]'), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
     const v = r.violations.map((x) => `${x.id} (${x.nodes.length}) ${x.nodes[0] && x.nodes[0].target}`);
     expect(v, v.join("\n")).toEqual([]);
+    // tocar un recuadro abre su ficha con explicación, escala y gráfico
+    await an.locator(".an-grid button.an-t", { hasText: "Ulcer index" }).click();
+    const d = page.locator("#anDlg");
+    await expect(d).toBeVisible();
+    await expect(d.locator("h2")).toHaveText("Ulcer index");
+    await expect(d).toContainText("Qué mide");
+    await expect(d.locator(".an-esc li")).toHaveCount(3);
+    await expect(d.locator("[data-an-d] svg polyline").first()).toBeAttached();
+    const r2 = await page.evaluate(() => window.axe.run(document.querySelector("#anDlg"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+    expect(r2.violations.map((x) => x.id)).toEqual([]);
+    await d.locator("[data-cerrar-dlg]").click();
+    await expect(d).toBeHidden();
     expect(errores).toEqual([]);
   });
 }
