@@ -1,4 +1,4 @@
-// Service worker de Cartera Coco: hace que la app abra rápido y se pueda ver sin internet.
+// Service worker de Cartera Nasper: hace que la app abra rápido y se pueda ver sin internet.
 // · Páginas (index.html): primero la red (siempre la última versión); sin conexión, la copia guardada.
 // · Código, estilos e imágenes del sitio: se guardan al usarlos. Los que llevan ?v=… cambian de nombre en cada
 //   versión, así que nunca se muestra uno viejo; al guardar uno nuevo se borra la versión anterior.
@@ -73,7 +73,7 @@ self.addEventListener("fetch", (e) => {
 // El aviso llega como JSON { title, body, url, tag } desde el GitHub Action "Avisos".
 self.addEventListener("push", (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (er) { d = { body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Coco Borello Capital", {
+  e.waitUntil(self.registration.showNotification(d.title || "Nasper Capital", {
     body: d.body || "", tag: d.tag || "cc", renotify: true, icon: "icon-192.png", badge: "icon-96.webp",
     vibrate: [30, 70, 30, 70, 70], data: { url: d.url || "./" }, lang: "es-AR",
   }));

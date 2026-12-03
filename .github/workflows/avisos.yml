@@ -1,5 +1,5 @@
 # Avisos en el celular (Web Push) a quien los activó en Inicio → "Avisos en tu celular".
-# Corre apenas cambia la Cartera Coco (compra o venta de Coco) y todos los días hábiles después del cierre
+# Corre apenas cambia la Cartera Nasper (compra o venta de la Cartera Nasper) y todos los días hábiles después del cierre
 # (movimientos fuertes, dividendos de mañana y alertas de precio). Necesita los secretos BOT_EMAIL, BOT_PASS y VAPID_PRIVATE.
 name: Avisos
 

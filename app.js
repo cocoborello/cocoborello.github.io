@@ -1,9 +1,9 @@
-// Coco Borello Capital — motor de cálculo, gráficos y solapas.
+// Nasper Capital — motor de cálculo, gráficos y solapas.
 // Rendimiento ponderado en el tiempo (TWR): cada día, la variación de la cartera es la suma de lo que
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612031629";
+import { renderPro, alertasPropias } from "./pro.js?v=202612031649";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -789,7 +789,7 @@ async function shareImage(label, A) {
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0a1226"); bg.addColorStop(1, "#050810"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   const glow = g.createRadialGradient(W, 0, 0, W, 0, 700); glow.addColorStop(0, "rgba(46,229,157,.18)"); glow.addColorStop(1, "rgba(46,229,157,0)"); g.fillStyle = glow; g.fillRect(0, 0, W, H);
   try { const img = new Image(); img.src = "logo-256.png"; await img.decode(); g.save(); g.beginPath(); g.arc(130, 130, 62, 0, Math.PI * 2); g.clip(); g.drawImage(img, 68, 68, 124, 124); g.restore(); g.strokeStyle = "#2ee59d"; g.lineWidth = 4; g.beginPath(); g.arc(130, 130, 64, 0, Math.PI * 2); g.stroke(); } catch (e) { /* sin logo */ }
-  g.fillStyle = "#e9eef7"; g.font = F(800, 46); g.fillText("Coco Borello Capital", 220, 118);
+  g.fillStyle = "#e9eef7"; g.font = F(800, 46); g.fillText("Nasper Capital", 220, 118);
   g.fillStyle = "#8796b0"; g.font = F(500, 30); g.fillText(label + (DIVON ? " · con dividendos" : ""), 220, 162);
   g.fillStyle = "#8796b0"; g.font = F(600, 28); g.fillText(`RENDIMIENTO DESDE EL ${fd(A.dates[1] || A.dates[0])}`, 68, 300);
   g.fillStyle = M.total >= 0 ? "#2ee59d" : "#ff6b81"; g.font = F(800, 150); g.fillText(pc(M.total), 60, 450);
@@ -808,7 +808,7 @@ async function shareImage(label, A) {
   // indicadores
   const K = [["Anualizado", M.cagr != null ? pc(M.cagr) : "—"], ["Sharpe", dec(M.sharpe)], ["Caída máx.", pcu(M.mdd)]];
   K.forEach(([l, v], i) => { const bx = 68 + i * 320; g.fillStyle = "rgba(255,255,255,.05)"; g.fillRect(bx, 1100, 296, 120); g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText(l, bx + 24, 1146); g.fillStyle = "#e9eef7"; g.font = F(800, 40); g.fillText(v, bx + 24, 1196); });
-  g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText("cocoborello.github.io  ·  YouTube @cocoborello", 68, 1290);
+  g.fillStyle = "#8796b0"; g.font = F(500, 26); g.fillText(location.host, 68, 1290);
   const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
   const file = new File([blob], "cartera-coco.png", { type: "image/png" });
   const text = `${label}: ${pc(M.total)} (${pts(ex)} vs S&P 500). Mirala en https://cocoborello.github.io/`;
@@ -945,7 +945,7 @@ function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY 
 
 // ---------- precios en vivo ----------
 // El Action "Precios en vivo" deja cada 5 minutos el último precio de cada acción en vivo.json (rama datos).
-// Ese precio pasa a ser el punto de hoy de cada serie: Mi cartera, Cartera Coco, el Inicio y los gráficos se
+// Ese precio pasa a ser el punto de hoy de cada serie: Mi cartera, Cartera Nasper, el Inicio y los gráficos se
 // recalculan con la cotización que está corriendo. Se vuelve a pedir cada minuto mientras la app está a la vista.
 let VIVO = null;
 // CCL de hoy: el de DolarApi si está, si no el último del historial
@@ -1035,14 +1035,14 @@ setInterval(async () => {
 let ultCarga = Date.now();
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden || !PR) return;
-  // si la app quedó abierta (o en segundo plano) más de media hora, se vuelve a bajar todo: cierres del día, dólar, cartera de Coco
+  // si la app quedó abierta (o en segundo plano) más de media hora, se vuelve a bajar todo: cierres del día, dólar, Cartera Nasper
   if (Date.now() - ultCarga > 30 * 60e3) { ultCarga = Date.now(); await load(); await cargarVivo(); LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); return; }
   if (await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); }
 });
 setInterval(() => { if (!document.hidden && PR && Date.now() - ultCarga > 30 * 60e3) { ultCarga = Date.now(); load(); } }, 5 * 60e3);
 function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || (AMP && AMP.nombres && AMP.nombres[t]) || ""; }
 
-// ---------- Cartera Coco ----------
+// ---------- Cartera Nasper ----------
 function renderCoco() {
   if (!D) return;
   const hoy = hoyMia(), A = analyze(D.entradas || [], allSeries(), hoy), { E, ab } = A;
@@ -1054,13 +1054,13 @@ function renderCoco() {
   let extra = null;
   if (!$("dCoco")._built) extra = $("cocoExtra").content.cloneNode(true);
   const S = allSeries(), A0 = DIVON && A.ok ? analyze(D.entradas || [], S, hoy, false) : null;
-  // novedades: compras y ventas de Coco desde la última visita
+  // novedades: compras y ventas de la Cartera Nasper desde la última visita
   const keys = (D.entradas || []).map((e) => `${e.t}|${e.f}|${e.fv || ""}`);
   let seen = null; try { seen = JSON.parse(LS.get("cc.seenOps") || "null"); } catch (e) { seen = null; }
   if (!seen) { seen = keys; LS.set("cc.seenOps", JSON.stringify(keys)); }
   const nuevas = (D.entradas || []).filter((e) => !seen.includes(`${e.t}|${e.f}|${e.fv || ""}`));
   renderDash($("dCoco"), A, { label: "Cartera", extra, aporte: A0 ? A.m.total - A0.m.total : null,
-    alertsHTML: (A2) => alertsCard(nuevas.map((e) => ({ k: "info", ic: "★", t: e.fv ? `Coco <b>vendió ${esc(e.t)}</b> el ${fds(e.fv)} a ${p2(e.pv)}.` : `Coco <b>compró ${esc(e.t)}</b> el ${fds(e.f)} a ${p2(e.px)}.` })).concat(priceAlerts(A2, S)),
+    alertsHTML: (A2) => alertsCard(nuevas.map((e) => ({ k: "info", ic: "★", t: e.fv ? `La Cartera Nasper <b>vendió ${esc(e.t)}</b> el ${fds(e.fv)} a ${p2(e.pv)}.` : `La Cartera Nasper <b>compró ${esc(e.t)}</b> el ${fds(e.f)} a ${p2(e.px)}.` })).concat(priceAlerts(A2, S)),
       nuevas.length ? `<button class="btn ghost sm" type="button" data-seen>Marcar novedades como vistas</button>` : ""),
     onAlerts: (root) => { const b = root.querySelector("[data-seen]"); if (b) b.onclick = () => { LS.set("cc.seenOps", JSON.stringify(keys)); renderCoco(); }; },
     more: { label: "Estrategia", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 30 de noviembre.", emptyPos: "Sin posiciones abiertas por ahora." });
@@ -1070,7 +1070,7 @@ function renderCoco() {
 }
 
 // ---------- Mi cartera ----------
-// ---------- varias carteras (por ejemplo Balanz y Cocos) ----------
+// ---------- varias carteras (por ejemplo Balanz y la Cartera Naspers) ----------
 // Cada operación puede tener "c" (nombre de la cartera); sin "c" es la cartera "Principal".
 // La cartera elegida (o "Todas", que las consolida) se recuerda en este dispositivo.
 const UIDK = () => (window.__auth && window.__auth.uid) || "anon";
@@ -1345,17 +1345,17 @@ function renderBonosMia(pl) {
   }).catch(() => {});
 }
 
-// ---------- Mi cartera vs Cartera Coco (mismo período) ----------
+// ---------- Mi cartera vs Cartera Nasper (mismo período) ----------
 function renderVsCoco(A) {
   const body = $("vsBody"), more = $("vsMore"); if (!body) return;
   const ch = $("vsChart"); if (!ch._obs) { ro.observe(ch); ch._obs = true; }
   const pill = $("dMia").querySelector('[data-k="dif"]');
   const msg = (t) => { body.innerHTML = `<div class="info">${t}</div>`; more.hidden = true; $("vsSince").textContent = ""; };
   const cocoIni = (D && D.inicio) || "2026-11-30";
-  if (!A.ok) return msg("Agregá compras a tu cartera y acá vas a ver cómo te va contra la Cartera Coco en el mismo período.");
-  if (!D || !(D.entradas || []).length) return msg(`La Cartera Coco arranca el <b>${fd(cocoIni)}</b>. Desde ese día vas a ver acá cómo te va contra ella, día por día y en el mismo período.`);
+  if (!A.ok) return msg("Agregá compras a tu cartera y acá vas a ver cómo te va contra la Cartera Nasper en el mismo período.");
+  if (!D || !(D.entradas || []).length) return msg(`La Cartera Nasper arranca el <b>${fd(cocoIni)}</b>. Desde ese día vas a ver acá cómo te va contra ella, día por día y en el mismo período.`);
   const AC = analyze(D.entradas, allSeries(), hoyMia());
-  if (!AC.ok) return msg("La Cartera Coco todavía no tiene un día completo de precios. La comparación aparece con el próximo cierre.");
+  if (!AC.ok) return msg("La Cartera Nasper todavía no tiene un día completo de precios. La comparación aparece con el próximo cierre.");
   const w0 = A.dates[0] > AC.dates[0] ? A.dates[0] : AC.dates[0];
   const iA = new Map(A.dates.map((d, i) => [d, i])), iC = new Map(AC.dates.map((d, i) => [d, i]));
   const dates = A.dates.filter((d) => d >= w0 && iC.has(d));
@@ -1375,16 +1375,16 @@ function renderVsCoco(A) {
   const comunes = [...mine.keys()].filter((t) => coco.has(t)), wCom = comunes.reduce((s2, t) => s2 + mine.get(t), 0);
 
   $("vsSince").textContent = `desde el ${fds(dates[1] || dates[0])} · ${n} ${n === 1 ? "rueda" : "ruedas"}`;
-  body.innerHTML = `<div class="vs2"><div><div class="lbl">Mi cartera</div><div class="mid ${cls(ta)}">${pc(ta)}</div></div><div><div class="lbl">Cartera Coco</div><div class="mid ${cls(tk)}">${pc(tk)}</div></div></div>
-    <span class="delta ${dif >= 0 ? "pos" : "neg"}">${dif >= 0 ? "▲" : "▼"} ${pts(dif)} ${dif >= 0 ? "por encima" : "por debajo"} de la Cartera Coco</span>`;
+  body.innerHTML = `<div class="vs2"><div><div class="lbl">Mi cartera</div><div class="mid ${cls(ta)}">${pc(ta)}</div></div><div><div class="lbl">Cartera Nasper</div><div class="mid ${cls(tk)}">${pc(tk)}</div></div></div>
+    <span class="delta ${dif >= 0 ? "pos" : "neg"}">${dif >= 0 ? "▲" : "▼"} ${pts(dif)} ${dif >= 0 ? "por encima" : "por debajo"} de la Cartera Nasper</span>`;
   more.hidden = false;
   $("vsLa").textContent = pc(ta); $("vsLa").className = cls(ta); $("vsLb").textContent = pc(tk);
   lineChart(ch, { dates, fmt: (v, d) => pc(v, d), emptyMsg: "",
-    series: [{ name: "Cartera Coco", v: pk, color: "var(--blue)", w: 1.75 }, { name: "Mi cartera", v: pa, color: "var(--accent)", w: 2.5, area: true }],
+    series: [{ name: "Cartera Nasper", v: pk, color: "var(--blue)", w: 1.75 }, { name: "Mi cartera", v: pa, color: "var(--accent)", w: 2.5, area: true }],
     extraTip: (i) => `<div class="d" style="margin-top:2px">Diferencia <b>${pts(pa[i] - pk[i])}</b></div>` });
   const why = `Falta: se calcula con 20 ruedas en común (≈1 mes). Faltan ${Math.max(0, 20 - n)}.`;
   const row = (l, a, b, ca, cb, h) => `<tr><td>${esc(l)}${h ? `<span class="h${a === "—" ? " why" : ""}">${esc(h)}</span>` : ""}</td><td class="n ${ca || ""}">${a}</td><td class="n ${cb || ""}">${b}</td></tr>`;
-  $("vsTab").innerHTML = `<thead><tr><th>Mismo período</th><th class="n">Mi cartera</th><th class="n">Coco</th></tr></thead><tbody>` +
+  $("vsTab").innerHTML = `<thead><tr><th>Mismo período</th><th class="n">Mi cartera</th><th class="n">Cartera Nasper</th></tr></thead><tbody>` +
     row("Rendimiento", pc(ta), pc(tk), cls(ta), cls(tk)) +
     row("Volatilidad anual", pcu(vol(ra)), pcu(vol(rk)), "", "", ok ? "" : why) +
     row("Ratio de Sharpe", dec(shp(ra)), dec(shp(rk)), "", "", ok ? "" : why) +
@@ -1392,7 +1392,7 @@ function renderVsCoco(A) {
     `<tr><td>Correlación entre las dos${ok ? `<span class="h">1 = se mueven igual · 0 = sin relación</span>` : `<span class="h why">${esc(why)}</span>`}</td><td class="n" colspan="2">${dec(corr)}</td></tr>` +
     `<tr><td>Activos en común<span class="h">${comunes.length ? esc(comunes.join(", ")) : "ninguno por ahora"}</span></td><td class="n" colspan="2">${comunes.length ? `${comunes.length} · ${pcu(wCom)} de tu cartera` : "0"}</td></tr>` +
     `</tbody>`;
-  if (pill) pill.insertAdjacentHTML("beforeend", ` <span class="delta ${dif >= 0 ? "pos" : "neg"}">${dif >= 0 ? "▲" : "▼"} ${pts(dif)} vs Cartera Coco</span>`);
+  if (pill) pill.insertAdjacentHTML("beforeend", ` <span class="delta ${dif >= 0 ? "pos" : "neg"}">${dif >= 0 ? "▲" : "▼"} ${pts(dif)} vs Cartera Nasper</span>`);
 }
 
 function fillDatalist() {
@@ -1406,14 +1406,14 @@ $("mUse").onclick = () => {
   const t = $("mT").value.trim().toUpperCase(), f = $("mF").value;
   if (!t || !f) { $("mMsg").textContent = "Elegí ticker y fecha primero."; return; }
   const c = makeAt(allSeries())(t, f);
-  if (c == null) { $("mMsg").textContent = allSeries()[t] ? "No hay cierre para esa fecha." : `Todavía no tenemos precios de ${t}. Pedile a Coco que lo sume a la lista.`; return; }
+  if (c == null) { $("mMsg").textContent = allSeries()[t] ? "No hay cierre para esa fecha." : `Todavía no tenemos precios de ${t}. Pedinos que lo sumemos a la lista.`; return; }
   $("mP").value = String(c).replace(".", ","); $("mMsg").textContent = `Cierre de ${t} al ${fd(f)}: ${p2(c)}.`;
 };
 $("mAdd").onclick = () => {
   const t = $("mT").value.trim().toUpperCase().replace(/[^A-Z0-9.]/g, ""), f = $("mF").value, p = num($("mP").value), S = allSeries();
   if (!t || !f || !(p > 0)) { $("mMsg").textContent = "Completá ticker, fecha y precio."; return; }
   if (f > today()) { $("mMsg").textContent = "La fecha no puede ser futura."; return; }
-  if (!S[t]) { $("mMsg").textContent = PR ? `Todavía no tenemos precios de ${t}. Pedile a Coco que lo sume a la lista.` : "Los precios todavía se están cargando. Probá en un rato."; return; }
+  if (!S[t]) { $("mMsg").textContent = PR ? `Todavía no tenemos precios de ${t}. Pedinos que lo sumemos a la lista.` : "Los precios todavía se están cargando. Probá en un rato."; return; }
   if (!S.SPY || S.SPY[0][0] > f) { $("mMsg").textContent = `Por ahora se pueden cargar compras desde el ${fd(S.SPY ? S.SPY[0][0] : "2023-01-03")}.`; return; }
   const q = num($("mQ").value);
   const cs = cartSel();
@@ -1494,7 +1494,7 @@ function renderNews() {
   const resumenTono = (L) => { const p2 = L.filter((n) => tonoDe(n) === "pos").length, n2 = L.filter((n) => tonoDe(n) === "neg").length; return L.length ? `▲ ${p2} · ▼ ${n2}` : ""; };
   $("nMiaT").textContent = resumenTono(mia); $("nCocoT").textContent = resumenTono(cocoN);
   $("nMia").innerHTML = newsHTML(mia.slice(0, 12), tm.length ? "Sin noticias nuevas de tus empresas en los últimos días." : "Entrá a Mi cartera y cargá tus compras para ver las noticias de tus empresas.");
-  $("nCoco").innerHTML = newsHTML(cocoN.slice(0, 12), tc.length ? "Sin noticias nuevas de estas empresas." : "Las noticias aparecen cuando Coco tenga posiciones abiertas (desde el 30/11).");
+  $("nCoco").innerHTML = newsHTML(cocoN.slice(0, 12), tc.length ? "Sin noticias nuevas de estas empresas." : "Las noticias aparecen cuando la Cartera Nasper tenga posiciones abiertas (desde el 30/11).");
   $("nMer").innerHTML = newsHTML(mer.filter((n) => n !== top).slice(0, 10), "Todavía no hay noticias del mercado.");
   $("nMac").innerHTML = newsHTML(mac.filter((n) => n !== top).slice(0, 10), "Todavía no hay noticias de economía y política.");
   $("nArg").innerHTML = newsHTML(arg.slice(0, 10), "Todavía no hay noticias de Argentina.");
@@ -1538,7 +1538,7 @@ async function saveSub(msg) {
     if (msg !== "") { $("mailMsg").textContent = msg || (on ? "Listo: te mandamos el resumen cada día hábil, apenas cierra Wall Street." : "Listo: ya no te vamos a mandar el resumen."); $("mailMsg").className = "msg ok"; }
     track(on ? "email-alta" : "email-baja");
     return true;
-  } catch (e) { $("mailMsg").textContent = "No se pudo guardar: " + (e.code || e.message) + ". Avisale a Coco desde Ayuda."; $("mailMsg").className = "msg err"; return false; }
+  } catch (e) { $("mailMsg").textContent = "No se pudo guardar: " + (e.code || e.message) + ". Avisanos desde Ayuda."; $("mailMsg").className = "msg err"; return false; }
 }
 function syncSubTickers() { if (MAIL_ON && SUB && SUB.mia !== false && JSON.stringify(miaTickers().slice(0, 60)) !== JSON.stringify(SUB.tickers || [])) saveSub(""); }
 window.__setSub = (d) => {
@@ -1590,7 +1590,7 @@ function show(tab) {
   if (tab === "arg") { if (window.__argentina) window.__argentina(); else modulo("argentina.js").then(() => { if (!$("p-arg").hidden && window.__argentina) window.__argentina(); }); }
   if (tab === "mia" && !window.__impHandle) modulo("importar.js").catch(() => {});
   if (tab === "coco") renderCoco(); if (tab === "mia") renderMia(); if (tab === "news") renderNews();
-  // al tocar la solapa, Mi cartera y la Cartera Coco empiezan siempre por el Resumen (Mi cartera vacía: por Cargar)
+  // al tocar la solapa, Mi cartera y la Cartera Nasper empiezan siempre por el Resumen (Mi cartera vacía: por Cargar)
   if (tab === "mia" && $("dMia")._built) showSub($("dMia"), MIAv().length ? "res" : "more", false);
   if (tab === "coco" && $("dCoco") && $("dCoco")._built) showSub($("dCoco"), "res", false);
   if (tab === "graf") { if (window.__graf) window.__graf.abrir(); else modulo("graficos.js").catch(() => {}); modulo("importar.js").catch(() => {}); } // al llegar se abre solo · importar: ratios de CEDEAR para la calculadora
@@ -1611,7 +1611,7 @@ window.__datos = () => {
     pr: LAST.mia ? plataReal(LAST.mia) : null, divProy: LAST.mia ? proyDiv(LAST.mia) : null, mov: MIA, cocoMov: D ? D.entradas || [] : [], uid: window.__auth && window.__auth.uid, res: RES, news: NEWS, sect: SECT, divon: DIVON,
     grupos: (A) => (A ? groupLots(A.ab, false).sort((a, b) => b.w - a.w) : []), alertas: (A) => (A ? priceAlerts(A, allSeries()) : []), plata, plataReal, kd: Kd, newsFor, nombre, serie: (t) => allSeries()[t] || null, nOps: MIA.length };
 };
-// el logo lleva al inicio (Cartera Coco)
+// el logo lleva al inicio (Cartera Nasper)
 $("brandHome").addEventListener("click", (e) => { e.preventDefault(); const d = document.querySelector("dialog[open]"); if (d) d.close(); show("inicio"); if (location.hash) history.replaceState(null, "", location.pathname); });
 document.querySelector(".tabs").addEventListener("keydown", (e) => {
   const t = [...document.querySelectorAll(".tab")], i = t.indexOf(document.activeElement); if (i < 0) return;
@@ -1670,7 +1670,7 @@ load();
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-cerrar-dlg]"); if (b) { const d = b.closest("dialog"); if (d) d.close(); } });
 { const b = $("prefHelp"); if (b) b.addEventListener("click", () => { $("prefPop").hidden = true; $("helpOpen").click(); }); }
 
-// ---------- al llegar al final de una sección, seguir deslizando pasa a la siguiente (Mi cartera, Cartera Coco, Argentina) ----------
+// ---------- al llegar al final de una sección, seguir deslizando pasa a la siguiente (Mi cartera, Cartera Nasper, Argentina) ----------
 {
   const pill = document.createElement("button");
   pill.type = "button"; pill.className = "sig-sec"; pill.hidden = true;

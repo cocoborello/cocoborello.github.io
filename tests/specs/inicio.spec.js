@@ -37,7 +37,7 @@ test("pulso del mercado: índices, termómetro, sectores y los que más se mueve
   expect(errores).toEqual([]);
 });
 
-test("con Wall Street cerrado se ven los últimos valores de índices y sectores, y el recuadro de la Cartera Coco", async ({ page }) => {
+test("con Wall Street cerrado se ven los últimos valores de índices y sectores, y el recuadro de la Cartera Nasper", async ({ page }) => {
   const json = (o) => (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(o) });
   const errores = await abrir(page, { rutas: async (p) => {
     // antes de la apertura: data912 sin índices y el motor con el último cierre (p con su cierre anterior en a)
@@ -48,7 +48,7 @@ test("con Wall Street cerrado se ven los últimos valores de índices y sectores
   await expect(page.locator('#pmIdx [data-pk="^GSPC"] .pm-v')).toContainText("7.405", { timeout: 15_000 });
   await expect(page.locator('#pmIdx [data-pk="^GSPC"] .pm-c')).toContainText("+0,75%");
   await expect(page.locator("#pmSect .pm-sb")).toHaveCount(3);
-  await expect(page.locator(".cr")).toContainText("Cartera Coco");
+  await expect(page.locator(".cr")).toContainText("Cartera Nasper");
   await expect(page.locator(".cr")).toContainText("S&P 500");
   expect(errores).toEqual([]);
 });

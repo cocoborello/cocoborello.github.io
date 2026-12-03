@@ -1,4 +1,4 @@
-"""Precios en vivo (intradía) para que Mi cartera, Cartera Coco, Gráficos, Fundamentales y la cinta del Inicio
+"""Precios en vivo (intradía) para que Mi cartera, Cartera Nasper, Gráficos, Fundamentales y la cinta del Inicio
 se actualicen con el mercado abierto.
 
 Uso: python scripts/vivo.py <carpeta_salida>

@@ -1,7 +1,7 @@
 """Junta las noticias del día de los mejores medios (feeds RSS públicos, sin claves) y las deja en data/noticias.json.
 
 - Mercado de EE. UU., economía y política que mueve al mercado, Argentina y cripto: medios grandes y Google Noticias en español.
-- Cada activo de la app (Cartera Coco, carteras de los usuarios y base principal): Google Noticias en español (cientos de sitios).
+- Cada activo de la app (Cartera Nasper, carteras de los usuarios y base principal): Google Noticias en español (cientos de sitios).
 - Todo en español: las notas en inglés se descartan.
 - Cada nota lleva un tono: "pos" (positiva para el activo o el mercado), "neg" o "neu", calculado con un léxico financiero.
 

@@ -224,7 +224,7 @@ def fila_mercado(n):
 
 
 def bloque_eventos(mios, coco_t, cal, hoy, dias=7):
-    """Próximas presentaciones de resultados y dividendos (7 días) de los activos del suscripto y de la Cartera Coco."""
+    """Próximas presentaciones de resultados y dividendos (7 días) de los activos del suscripto y de la Cartera Nasper."""
     ev = (cal or {}).get("ev", {})
     try:
         h = dt.date.fromisoformat(hoy)
@@ -238,7 +238,7 @@ def bloque_eventos(mios, coco_t, cal, hoy, dias=7):
             f = e.get(k)
             if f and hoy <= f <= lim and (t, k) not in vistos:
                 vistos.add((t, k))
-                quien = "tu cartera" if t in mios else "Cartera Coco"
+                quien = "tu cartera" if t in mios else "Cartera Nasper"
                 extra = f" (último: US$ {e['div']:.2f} por acción)".replace(".", ",", 1) if k != "r" and e.get("div") else ""
                 filas.append((f, t, txt + extra, quien))
     if not filas:
@@ -314,8 +314,8 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
     sec_mios = (bloque_impacto("Cómo afecta a tu cartera", mios, precios, res, "Tu cartera")
                 + titulo_seccion("Tu cartera, activo por activo", "Qué pasó hoy y la noticia más importante de cada uno")
                 + "".join(fila_activo(t, var_dia(precios, t), top(t), imp.get(t)) for t in mios)) if mios else ""
-    sec_coco = (bloque_impacto("Cómo le fue a la Cartera Coco", coco_t, precios, res, "Cartera Coco")
-                + titulo_seccion("Cartera Coco, activo por activo", "Las posiciones abiertas de Coco")
+    sec_coco = (bloque_impacto("Cómo le fue a la Cartera Nasper", coco_t, precios, res, "Cartera Nasper")
+                + titulo_seccion("Cartera Nasper, activo por activo", "Las posiciones abiertas de la Cartera Nasper")
                 + "".join(fila_activo(t, var_dia(precios, t), top(t), imp.get(t)) for t in coco_t)) if coco_t else ""
     merc = (news.get("mercado") or [])[:3] + (news.get("macro") or [])[:2] + (news.get("argentina") or [])[:1]
     sec_merc = (titulo_seccion("Más noticias del mercado") + "".join(fila_mercado(n) for n in merc)) if merc else ""
@@ -328,7 +328,7 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:{BG}"><tr><td align="center" style="padding:24px 10px">
 <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 2px 10px rgba(16,24,40,.06)">
 
-<tr><td style="background:#060a14;padding:0"><a href="{APP}" style="text-decoration:none"><img src="{APP}email-header.png" width="600" alt="Coco Borello Capital · Análisis, trading y educación" style="display:block;width:100%;max-width:600px;height:auto;border:0;color:#ffffff;font:800 22px {FONT};padding:0"></a></td></tr>
+<tr><td style="background:#060a14;padding:0"><a href="{APP}" style="text-decoration:none"><img src="{APP}email-header.png" width="600" alt="Nasper Capital · Tu cartera, clara y en dólares" style="display:block;width:100%;max-width:600px;height:auto;border:0;color:#ffffff;font:800 22px {FONT};padding:0"></a></td></tr>
 <tr><td style="background:#0b1324;padding:12px 24px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
   <td style="font:700 12px {FONT};color:#2ee59d;letter-spacing:.12em;text-transform:uppercase">Resumen del día</td>
   <td align="right" style="font:13px {FONT};color:#a9b6cc">{ESC(fecha_larga(fecha))}</td></tr></table></td></tr>
@@ -347,20 +347,19 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
 
 <tr><td style="padding:30px 24px 28px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0b1324;border-radius:16px">
   <tr><td style="padding:22px 22px 8px"><div style="font:800 18px {FONT};color:#ffffff">Tu cartera, en vivo</div>
-  <div style="font:14px/1.5 {FONT};color:#a9b6cc;margin-top:4px">Rendimiento contra el S&amp;P 500, indicadores profesionales y la Cartera Coco, en la app.</div></td></tr>
+  <div style="font:14px/1.5 {FONT};color:#a9b6cc;margin-top:4px">Rendimiento contra el S&amp;P 500, indicadores profesionales y la Cartera Nasper, en la app.</div></td></tr>
   <tr><td style="padding:10px 22px 22px">
     <a href="{APP}" style="display:inline-block;background:#2ee59d;color:#04130c;font:800 15px {FONT};text-decoration:none;padding:12px 20px;border-radius:12px;margin:0 8px 8px 0">Abrir la app</a>
-    <a href="https://www.youtube.com/@cocoborello?sub_confirmation=1" style="display:inline-block;background:#ff0033;color:#ffffff;font:800 15px {FONT};text-decoration:none;padding:12px 20px;border-radius:12px;margin:0 0 8px">▶ Ver en YouTube</a>
   </td></tr></table></td></tr>
 
 <tr><td style="background:#f7f9fc;border-top:1px solid {LINE};padding:22px 24px 26px">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-    <td width="48" valign="top"><img src="{APP}logo-256.png" width="40" height="40" alt="" style="display:block;border-radius:20px;border:2px solid #2ee59d"></td>
-    <td valign="top" style="padding-left:10px"><div style="font:800 14px {FONT};color:{INK}">Coco Borello Capital</div>
-    <div style="font:12px {FONT};color:{MUT}">Análisis · Trading · Educación</div>
-    <div style="font:12px {FONT};margin-top:4px"><a href="{APP}" style="color:{ACC};text-decoration:none;font-weight:700">App</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/@cocoborello" style="color:{ACC};text-decoration:none;font-weight:700">YouTube</a></div></td></tr></table>
+    <td width="48" valign="top"><img src="{APP}logo-256.png" width="40" height="40" alt="" style="display:block;border-radius:10px"></td>
+    <td valign="top" style="padding-left:10px"><div style="font:800 14px {FONT};color:{INK}">Nasper Capital</div>
+    <div style="font:12px {FONT};color:{MUT}">Tu cartera, clara y en dólares</div>
+    <div style="font:12px {FONT};margin-top:4px"><a href="{APP}" style="color:{ACC};text-decoration:none;font-weight:700">App</a></div></td></tr></table>
   <p style="margin:16px 0 0;font:12px/1.55 {FONT};color:{MUT}">Resumen armado automáticamente con los precios de cierre (Yahoo Finance) y los titulares del día de medios financieros. Es información, no una recomendación de compra o venta.</p>
-  <p style="margin:10px 0 0;font:12px/1.55 {FONT};color:{MUT}">Te llega porque tu cuenta de la app Coco Borello Capital está suscripta al resumen. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".</p>
+  <p style="margin:10px 0 0;font:12px/1.55 {FONT};color:{MUT}">Te llega porque tu cuenta de la app Nasper Capital está suscripta al resumen. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen diario".</p>
 </td></tr>
 </table></td></tr></table></body></html>"""
     texto = (f"{titulo}\n{fecha_larga(fecha)}\n\n" + "\n\n".join(res.get("resumen", [])) + "\n\n" + "\n".join("• " + k for k in claves)
@@ -472,7 +471,7 @@ def main():
             cuerpo, texto = armar(s, res, news, coco_t, precios, mep)
             m = MIMEMultipart("alternative")
             m["Subject"] = f"{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
-            m["From"] = formataddr(("Coco Borello Capital", user))
+            m["From"] = formataddr(("Nasper Capital", user))
             m["To"] = s["email"]
             m["Date"] = formatdate(localtime=False)  # fecha y un identificador único: sin ellos los filtros desconfían
             m["Message-ID"] = make_msgid(domain=user.split("@")[-1])

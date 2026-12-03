@@ -1,6 +1,6 @@
 # Baja los cierres diarios de las acciones y el dólar MEP, y los deja en data/.
 # Corre de lunes a viernes después del cierre de Wall Street, y también cuando
-# cambia la cartera de Coco o la lista de activos extra.
+# cambia la Cartera Nasper o la lista de activos extra.
 name: Actualizar precios
 
 on:

@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612031629";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612031649";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -82,8 +82,8 @@ async function start() {
     "auth/popup-closed-by-user": "Cerraste la ventana antes de terminar.",
     "auth/account-exists-with-different-credential": "Ya tenés una cuenta con ese email usando otra forma de entrar (por ejemplo Google). Entrá con esa.",
     "auth/network-request-failed": "Sin conexión. Probá de nuevo.",
-    "auth/unauthorized-domain": "Falta autorizar este sitio en Firebase (avisale a Coco).",
-    "auth/operation-not-allowed": "Esta forma de entrar todavía no está activada (avisale a Coco).",
+    "auth/unauthorized-domain": "Falta autorizar este sitio en Firebase (avisanos).",
+    "auth/operation-not-allowed": "Esta forma de entrar todavía no está activada (avisanos).",
   };
   const say = (e) => msg(ERR[e && e.code] || "No se pudo: " + ((e && (e.code || e.message)) || e));
 
@@ -167,7 +167,7 @@ async function start() {
   // Una vez por día y por dispositivo cada cuenta deja dos marcas, sin datos personales (ni email ni nombre):
   //  · cuentas/{uid}: fecha de alta, cómo entra y el último día que usó la app;
   //  · uso/{AAAA-MM-DD}/u/{uid}: que ese día la usó (y si fue en celular o compu, y si tiene la app instalada).
-  // Con eso el panel de Coco cuenta altas, activos por día, por semana y por mes. Las visitas sin cuenta las cuenta GoatCounter.
+  // Con eso el panel de la Cartera Nasper cuenta altas, activos por día, por semana y por mes. Las visitas sin cuenta las cuenta GoatCounter.
   const fechaAR = (d = new Date()) => new Date(d.getTime() - 3 * 36e5).toISOString().slice(0, 10);
   function registrarUso(u) {
     try {
@@ -260,7 +260,7 @@ async function start() {
     const pc = $("cuPass"); if (pc) pc.onclick = async () => { try { await A.sendPasswordResetEmail(auth, u.email); r("Te mandamos un email para elegir una contraseña nueva."); } catch (e) { r(ERR[e.code] || "No se pudo: " + e.code); } };
     const np = $("cuNuevaOk"); if (np) np.onclick = async () => { const pw = $("cuNuevaP").value; if (pw.length < 6) return r("La contraseña tiene que tener al menos 6 caracteres."); try { await A.linkWithCredential(u, A.EmailAuthProvider.credential(u.email, pw)); r("Listo: ya podés entrar también con tu email y esa contraseña."); cuentaPintar(); } catch (e) { r(e.code === "auth/requires-recent-login" ? "Por seguridad, salí y volvé a entrar, y probá de nuevo." : ERR[e.code] || "No se pudo: " + e.code); } };
     $("cuDesc").onclick = () => {
-      const datos = { app: "Coco Borello Capital", fecha: new Date().toISOString(), cuenta: { nombre: u.displayName || "", email: u.email || "", creada: u.metadata.creationTime },
+      const datos = { app: "Nasper Capital", fecha: new Date().toISOString(), cuenta: { nombre: u.displayName || "", email: u.email || "", creada: u.metadata.creationTime },
         operaciones: window.__mia ? window.__mia.list().map(({ id, ...x }) => x) : [], bonos: window.__bonosLeer ? window.__bonosLeer() : [] };
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" })); a.download = "mis-datos-coco-borello-capital.json"; document.body.appendChild(a); a.click(); a.remove();
       r("Listo: se descargó el archivo con tus datos.");
@@ -363,7 +363,7 @@ async function start() {
     try {
       const cred = await navigator.credentials.create({ publicKey: {
         challenge: rnd(),
-        rp: { name: "Coco Borello Capital" },
+        rp: { name: "Nasper Capital" },
         user: { id: new TextEncoder().encode(current.uid).slice(0, 64), name: current.email || current.uid, displayName: current.displayName || current.email || "Usuario" },
         pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },

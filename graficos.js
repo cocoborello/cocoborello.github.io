@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612031629";
-import { renderFundamental } from "./fundamental.js?v=202612031629";
-import { montarCapa } from "./capa.js?v=202612031629";
+import * as I from "./indicadores.js?v=202612031649";
+import { renderFundamental } from "./fundamental.js?v=202612031649";
+import { montarCapa } from "./capa.js?v=202612031649";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -280,7 +280,7 @@ function agrupar(d, tf) {
 const futuro = (desde, n, tf) => {
   if (typeof desde === "number") return Array.from({ length: n }, (_, i) => desde + (i + 1) * (INTRA[tf] || 86400)); const out = []; const x = new Date(desde + "T12:00:00Z"); while (out.length < n) { x.setUTCDate(x.getUTCDate() + (tf === "M" ? 30 : tf === "S" ? 7 : 1)); if (tf !== "D" || (x.getUTCDay() % 6 !== 0)) out.push(x.toISOString().slice(0, 10)); } return out; };
 
-// compras y ventas propias y de Coco
+// compras y ventas propias y de la Cartera Nasper
 function operaciones(t) {
   const mias = (window.__mia ? window.__mia.list() : []).filter((m) => m.t === t);
   const coco = (window.__coco ? window.__coco() : []).filter((e) => e.t === t);
@@ -499,12 +499,12 @@ async function dibujar() {
   }
   if (st.prom) {
     if (ops.promMio) velasS.createPriceLine({ price: ops.promMio, color: "#4c8dff", lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: "Tu promedio" });
-    if (ops.promCoco) velasS.createPriceLine({ price: ops.promCoco, color: "#f5b942", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "Prom. Coco" });
+    if (ops.promCoco) velasS.createPriceLine({ price: ops.promCoco, color: "#f5b942", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "Prom. Nasper" });
   }
   const enBarra = (f) => { if (d.iv) return null; let k = time.findIndex((t) => t >= f); if (k < 0) return null; if (time[k] > f && k > 0 && st.tf !== "D") k--; return time[k]; };
   if (st.ops) {
     ops.mias.forEach((m) => { const t1 = enBarra(m.f); if (t1) marks.push({ time: t1, position: "belowBar", color: "#4c8dff", shape: "arrowUp", text: "C" }); if (m.pv != null) { const t2 = enBarra(m.fv); if (t2) marks.push({ time: t2, position: "aboveBar", color: "#ff6b81", shape: "arrowDown", text: "V" }); } });
-    ops.coco.forEach((m) => { const t1 = enBarra(m.f); if (t1) marks.push({ time: t1, position: "belowBar", color: "#f5b942", shape: "arrowUp", text: "Coco" }); if (m.pv != null) { const t2 = enBarra(m.fv); if (t2) marks.push({ time: t2, position: "aboveBar", color: "#f5b942", shape: "arrowDown", text: "Coco V" }); } });
+    ops.coco.forEach((m) => { const t1 = enBarra(m.f); if (t1) marks.push({ time: t1, position: "belowBar", color: "#f5b942", shape: "arrowUp", text: "Nasper" }); if (m.pv != null) { const t2 = enBarra(m.fv); if (t2) marks.push({ time: t2, position: "aboveBar", color: "#f5b942", shape: "arrowDown", text: "Coco V" }); } });
   }
 
   // Auto Fibonacci (sobre el período elegido)
@@ -646,7 +646,7 @@ async function dibujar() {
     const ch = i > 0 ? d.c[i] / d.c[i - 1] - 1 : null;
     const dd = d.c[n - 1] < 1 ? 6 : 2, i0 = Math.max(0, n - vis);
     leg.innerHTML = `<b>${esc(st.t)}</b> <span class="lg-d">${fdt(time[i])}</span> A <b>${nf(d.o[i], dd)}</b> M <b>${nf(d.h[i], dd)}</b> m <b>${nf(d.l[i], dd)}</b> C <b class="${ch >= 0 ? "pos" : "neg"}">${nf(d.c[i], dd)}</b> <span class="${ch >= 0 ? "pos" : "neg"}">${pc(ch)}</span>` +
-      (st.prom && (ops.promMio || ops.promCoco) ? `<span class="lg-i">${ops.promMio ? `<span style="color:#4c8dff">Tu promedio ${nf(ops.promMio, dd)} (${pc(d.c[i] / ops.promMio - 1)})</span>` : ""}${ops.promCoco ? `<span style="color:#f5b942">Prom. Coco ${nf(ops.promCoco, dd)} (${pc(d.c[i] / ops.promCoco - 1)})</span>` : ""}</span>` : "") +
+      (st.prom && (ops.promMio || ops.promCoco) ? `<span class="lg-i">${ops.promMio ? `<span style="color:#4c8dff">Tu promedio ${nf(ops.promMio, dd)} (${pc(d.c[i] / ops.promMio - 1)})</span>` : ""}${ops.promCoco ? `<span style="color:#f5b942">Prom. Nasper ${nf(ops.promCoco, dd)} (${pc(d.c[i] / ops.promCoco - 1)})</span>` : ""}</span>` : "") +
       (LG.length ? `<span class="lg-i">${LG.map((x) => { if (x.solo) return `<span style="color:${x.col}">${esc(x.lab)}</span>`; const v = x.a[i]; if (v == null) return ""; if (x.cmp) { const b = x.a.slice(i0).find((y) => y != null); return `<span style="color:${x.col}">${esc(x.lab)} ${b ? pc(v / b - 1) : nf(v)}</span>`; } return `<span style="color:${x.col}">${esc(x.lab)} ${nf(v, x.d != null ? x.d : dd)}</span>`; }).join(" ")}</span>` : "");
   };
   show(n - 1);
@@ -887,7 +887,7 @@ function tickers() {
   const S = window.__mia ? window.__mia.series() : {};
   return Object.keys(S).sort();
 }
-// lista de seguimiento (como una terminal): solapas Mi cartera / Favoritos / Cartera Coco / Mercado, una fila por activo
+// lista de seguimiento (como una terminal): solapas Mi cartera / Favoritos / Cartera Nasper / Mercado, una fila por activo
 // con precio, variación del día y, en tus activos, tu precio promedio, tu ganancia y el peso en la cartera
 const MERCADO = [["SPY", "S&P 500"], ["QQQ", "Nasdaq 100"], ["DIA", "Dow Jones"], ["IWM", "Russell 2000"], ["BTC", "Bitcoin"], ["ETH", "Ethereum"], ["SOL", "Solana"], ["TSLA", ""], ["AAPL", ""], ["NVDA", ""], ["AMZN", ""], ["MELI", ""], ["GGAL", ""]];
 function chips() {
@@ -900,7 +900,7 @@ function chips() {
   const mias = agrupar(window.__mia ? window.__mia.list() : []), coco = agrupar(window.__coco ? window.__coco() : []);
   const totM = mias.reduce((s2, x) => s2 + (x.val || 0), 0);
   mias.sort((a, b) => (b.val || 0) - (a.val || 0)); coco.sort((a, b) => (a.t < b.t ? -1 : 1));
-  const tabs = [["mia", "Mi cartera", mias.length], ["fav", "Favoritos", FAVS.length], ["coco", "Cartera Coco", coco.length], ["mer", "Mercado", MERCADO.length]].filter(([k, , n]) => n || k === "mer" || k === "fav");
+  const tabs = [["mia", "Mi cartera", mias.length], ["fav", "Favoritos", FAVS.length], ["coco", "Cartera Nasper", coco.length], ["mer", "Mercado", MERCADO.length]].filter(([k, , n]) => n || k === "mer" || k === "fav");
   let tab = LS.get("graf.lista") || (mias.length ? "mia" : "mer"); if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
   const cls = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
   const celdaVar = (v) => `<span class="wl-n ${cls(v)}">${v == null ? "—" : (v > 0 ? "▲ " : v < 0 ? "▼ " : "") + pc(v)}</span>`;
@@ -910,7 +910,7 @@ function chips() {
   const cab = (cols) => `<div class="wl-h" aria-hidden="true"><span>Activo</span><span>Precio</span><span>Hoy</span>${cols}</div>`;
   let cuerpo = "";
   if (tab === "mia") cuerpo = cab(`<span class="wl-x">Tu promedio</span><span class="wl-x">Ganancia</span><span class="wl-x wl-p">Peso</span>`) + mias.map((x) => fila(x.t, pos(x, true), "", `tu promedio US$ ${nf(x.avg)}, ganancia ${x.avg && ult(x.t) ? pc(ult(x.t) / x.avg - 1) : "—"}`)).join("");
-  else if (tab === "coco") cuerpo = cab(`<span class="wl-x">Promedio Coco</span><span class="wl-x">Ganancia</span>`) + coco.map((x) => fila(x.t, pos(x, false), "", `promedio de Coco US$ ${nf(x.avg)}`)).join("");
+  else if (tab === "coco") cuerpo = cab(`<span class="wl-x">Promedio Nasper</span><span class="wl-x">Ganancia</span>`) + coco.map((x) => fila(x.t, pos(x, false), "", `promedio de la Cartera Nasper US$ ${nf(x.avg)}`)).join("");
   else if (tab === "fav") cuerpo = FAVS.length ? cab("") + FAVS.map((t) => fila(t)).join("") : `<p class="sub wl-vacio">Todavía no tenés favoritos. Tocá la ★ junto al nombre de un activo para sumarlo.</p>`;
   else cuerpo = cab("") + MERCADO.map(([t, n]) => fila(t, "", n)).join("");
   $("gChips").innerHTML = `<div class="wl ${tab === "mia" ? "wl-c6" : tab === "coco" ? "wl-c5" : "wl-c3"}"><div class="wl-tabs" role="tablist" aria-label="Listas de activos">${tabs.map(([k, l, n]) => `<button type="button" role="tab" data-wl="${k}" aria-selected="${k === tab}">${l}${k !== "mer" ? ` <small>${n}</small>` : ""}</button>`).join("")}</div>

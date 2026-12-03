@@ -2,7 +2,7 @@
 
 Para cada persona: cómo le fue en el mes a cada acción que sigue (las de su cartera en la app), sus datos
 fundamentales clave (crecimiento, margen, P/E, potencial según los analistas) y sus noticias del mes;
-además, cómo le fue a la Cartera Coco y al S&P 500 en el mes.
+además, cómo le fue a la Cartera Nasper y al S&P 500 en el mes.
 Todo sale de los archivos que ya bajan los GitHub Actions (data/precios.json, data/fund, data/noticias.json,
 data/cartera.json). Nunca manda dos veces el mismo mes (data/email-mensual.json).
 
@@ -86,7 +86,7 @@ def armar(sub, mes_txt, ini, fin, P, news, coco):
   {f'<div style="font:13px/1.5 {FONT};color:{MUT};margin-top:3px">{ESC(" · ".join(datos))}</div>' if datos else ''}
   {''.join(f'<div style="font:13px/1.5 {FONT};margin-top:4px">{"▲" if n.get("s") == "pos" else "▼" if n.get("s") == "neg" else "●"} <a href="{ESC(n["u"])}" style="color:{INK}">{ESC(n.get("ti", ""))}</a> <span style="color:{MUT}">{ESC(n.get("fu", ""))}</span></div>' for n in nota if str(n.get("u", "")).startswith("https://"))}
 </td></tr>""")
-    # Cartera Coco: promedio de sus posiciones abiertas en el mes
+    # Cartera Nasper: promedio de sus posiciones abiertas en el mes
     abiertas = [e for e in coco.get("entradas", []) if e.get("pv") is None]
     vc = [var_mes(cierres, fechas, e["t"], max(ini, e.get("f", ini)), fin) for e in abiertas]
     vc = [x for x in vc if x is not None]
@@ -96,13 +96,13 @@ def armar(sub, mes_txt, ini, fin, P, news, coco):
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;background:#ffffff;border-radius:18px;overflow:hidden">
 <tr><td style="background:#0b1324;padding:26px 24px"><div style="font:800 13px {FONT};color:#2ee59d;letter-spacing:.04em">RESUMEN DEL MES</div>
   <div style="font:800 26px/1.2 {FONT};color:#ffffff;margin-top:6px">Tu {ESC(mes_txt)} en números</div>
-  <div style="font:15px {FONT};color:#a9b6cc;margin-top:6px">S&amp;P 500 {pc(spy)} · Cartera Coco {pc(coco_v)}</div></td></tr>
+  <div style="font:15px {FONT};color:#a9b6cc;margin-top:6px">S&amp;P 500 {pc(spy)} · Cartera Nasper {pc(coco_v)}</div></td></tr>
 {f'<tr><td style="padding:22px 24px 4px"><div style="font:800 18px {FONT};color:{INK}">Tus acciones en el mes</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">{"".join(filas)}</table></td></tr>' if filas else ''}
 {f'<tr><td style="padding:18px 24px 4px"><div style="font:800 18px {FONT};color:{INK}">Lo que movió al mercado</div>' + "".join(f'<div style="font:14px/1.55 {FONT};margin-top:8px">• <a href="{ESC(n["u"])}" style="color:{INK}">{ESC(n.get("ti", ""))}</a> <span style="color:{MUT}">{ESC(n.get("fu", ""))}</span></div>' for n in tit if str(n.get("u", "")).startswith("https://")) + '</td></tr>' if tit else ''}
 <tr><td style="padding:22px 24px"><a href="{APP}" style="display:inline-block;background:#2ee59d;color:#04130c;font:800 15px {FONT};text-decoration:none;padding:12px 20px;border-radius:12px">Ver tu cartera en vivo</a></td></tr>
 <tr><td style="background:#f7f9fc;border-top:1px solid {LINE};padding:18px 24px 22px"><p style="margin:0;font:12px/1.55 {FONT};color:{MUT}">Resumen armado automáticamente con precios de cierre (Yahoo Finance), datos fundamentales y titulares de medios financieros. Es información, no una recomendación de compra o venta. Para darte de baja, <a href="{APP}#news" style="color:{MUT}">abrí la app → Noticias</a> y destildá "Recibir el resumen".</p></td></tr>
 </table></td></tr></table></body></html>"""
-    texto = f"Tu {mes_txt} en números\nS&P 500 {pc(spy)} · Cartera Coco {pc(coco_v)}\n\n" + "\n".join(
+    texto = f"Tu {mes_txt} en números\nS&P 500 {pc(spy)} · Cartera Nasper {pc(coco_v)}\n\n" + "\n".join(
         f"{t}: {pc(var_mes(cierres, fechas, t, ini, fin))}" for t in mios) + f"\n\nAbrí la app: {APP}"
     return cuerpo, texto
 
@@ -132,7 +132,7 @@ def main():
             cuerpo, texto = armar(s, mes_txt, ini, fin, P, news, coco)
             m = MIMEMultipart("alternative")
             m["Subject"] = f"Tu {mes_txt} en números | Resumen del mes"
-            m["From"] = formataddr(("Coco Borello Capital", user))
+            m["From"] = formataddr(("Nasper Capital", user))
             m["To"] = s["email"]
             m["Date"] = formatdate(localtime=False)  # fecha y un identificador único: sin ellos los filtros desconfían
             m["Message-ID"] = make_msgid(domain=user.split("@")[-1])

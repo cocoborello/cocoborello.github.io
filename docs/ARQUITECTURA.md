@@ -1,4 +1,4 @@
-# Arquitectura de Cartera Coco Borello
+# Arquitectura de Nasper Capital
 
 Documento para quien trabaje en el código (personas o Claude). Resumen corto en `CLAUDE.md`.
 
@@ -14,7 +14,7 @@ flowchart LR
   GA -->|emails / avisos push| U
   SRC[Yahoo · data912 · ArgentinaDatos · DolarApi · RSS] --> GA
   CL[Tarea programada de Claude<br/>19:07 ART] -->|data/cartera.json, resumen.json| GP
-  RAD[Radar de anomalías<br/>artifact de Coco] --> CL
+  RAD[Radar de anomalías<br/>artifact de la Cartera Nasper] --> CL
 ```
 
 - **Sin servidor propio:** el sitio es HTML + CSS + módulos ES. Los datos públicos son archivos JSON en `data/`
@@ -64,7 +64,7 @@ Atributos de navegación: cualquier elemento con `data-graf="TICKER"` abre el gr
 | `noticias.json` | noticias.yml | `mercado, macro, argentina, cripto, tickers{}` con tono `s` pos/neg/neu |
 | `argentina.json`, `arg/*.json` | argentina.yml | dólares, riesgo país, Merval (o índice propio del panel), panel líder, bonos, inflación, plazo fijo |
 | `fund/<T>.json` | fundamentales.yml | ratios y descripción en inglés |
-| `cartera.json` | tarea de Claude | Cartera Coco: `inicio`, `entradas[{t,n,f,px,fv?,pv?}]` |
+| `cartera.json` | tarea de Claude | Cartera Nasper: `inicio`, `entradas[{t,n,f,px,fv?,pv?}]` |
 | `resumen.json`, `descripciones.json` | tarea de Claude | resumen del día (email) y descripciones en español |
 | `tickers-demanda.json` | emails.py | tickers validados que piden los suscriptos (anónimo) |
 | `avisos-estado.json` | avisos.yml | marcas de "ya avisado" (códigos anónimos) |
@@ -120,6 +120,6 @@ Preferencias `cc.*` (moneda, tema, ocultar, cartera elegida `cc.cart.<uid>`, rec
 
 ## 9. Mantenimiento
 - Al agregar un archivo JS que importa otros, sumarlo a la lista de `scripts/version.py`.
-- Al cambiar `firestore.rules`, avisar a Coco que las publique.
+- Al cambiar `firestore.rules`, avisar al dueño que las publique.
 - Al cambiar el formato de un `data/*.json`, revisar quién lo lee (`grep` del nombre) y `docs/ARQUITECTURA.md`.
 - Este documento se actualiza junto con cambios de estructura (nuevas solapas, archivos de datos o workflows).

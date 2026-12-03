@@ -1,7 +1,7 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612031629";
+import { PUSH_KEY } from "./firebase-config.js?v=202612031649";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
-// semana (resultados y dividendos), lo último de Coco, noticias para vos y accesos rápidos.
+// semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
 // También maneja la barra de navegación de abajo (celular) y el buscador global (botón 🔍 o tecla "/").
 
 const $ = (id) => document.getElementById(id);
@@ -335,7 +335,7 @@ function seguimiento(d) {
 function agenda(d) {
   const ev = d.cal && d.cal.ev; if (!ev) return "";
   const mias = d.mia ? d.grupos(d.mia).map((g) => g.t) : [], coco = (d.cocoMov || []).filter((e) => !e.fv).map((e) => e.t), F = favs();
-  const quien = (t) => (mias.includes(t) ? "tuyo" : coco.includes(t) ? "de Coco" : F.includes(t) ? "en seguimiento" : "");
+  const quien = (t) => (mias.includes(t) ? "tuyo" : coco.includes(t) ? "de la Cartera Nasper" : F.includes(t) ? "en seguimiento" : "");
   const hoy = d.today, lim = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10), L = [];
   [...new Set(mias.concat(coco, F))].forEach((t) => {
     const e = ev[t]; if (!e) return;
@@ -346,7 +346,7 @@ function agenda(d) {
   if (!L.length) return "";
   L.sort((a, b) => (a.f < b.f ? -1 : 1));
   const dia = (f) => new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(f + "T12:00:00Z"));
-  return `<section class="card"><div class="card-h"><h2>Agenda de las próximas semanas</h2><span class="sub">de tus activos, los de Coco y tu lista</span></div>
+  return `<section class="card"><div class="card-h"><h2>Agenda de las próximas semanas</h2><span class="sub">de tus activos, los de la Cartera Nasper y tu lista</span></div>
     <ul class="agd">${L.slice(0, 6).map((x) => `<li><span class="agd-f">${esc(dia(x.f))}</span><span><button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> ${esc(x.txt)}${quien(x.t) ? ` <small class="sub">· ${quien(x.t)}</small>` : ""}</span></li>`).join("")}</ul></section>`;
 }
 
@@ -359,7 +359,7 @@ function dividendos(d) {
     ${P.prox.length ? `<p class="sub">Próximo: <b>${esc(P.prox[0].t)}</b> el ${fd(P.prox[0].f)} (${window.money(P.prox[0].usd * 0.7)} neto)</p>` : ""}</section>`;
 }
 
-// recuadro de rendimiento de la Cartera Coco: en el año, contra el S&P 500 con las mismas fechas, y hoy
+// recuadro de rendimiento de la Cartera Nasper: en el año, contra el S&P 500 con las mismas fechas, y hoy
 function cocoRend(d) {
   const A = d.coco; if (!A || !A.P || A.P.length < 2) return "";
   const P = A.P, B = A.B, D = A.dates, L = P.length - 1, anio = String(D[L]).slice(0, 4);
@@ -369,7 +369,7 @@ function cocoRend(d) {
   const r = P[L] / P[i0] - 1, b = B[L] / B[i0] - 1, dif = r - b, hoyR = P[k] / P[k - 1] - 1, hoyB = B[k] / B[k - 1] - 1;
   const desde = i0 === 0 ? `desde que arrancó (${fd(D[0])})` : `en ${anio}`;
   const ab = (A.ab || []).length, cagr = A.m && A.m.cagr != null ? A.m.cagr : null;
-  return `<section class="card cr"><div class="card-h"><h2>Cartera Coco</h2><button type="button" class="btn link" data-ir="coco">Ver la cartera ›</button></div>
+  return `<section class="card cr"><div class="card-h"><h2>Cartera Nasper</h2><button type="button" class="btn link" data-ir="coco">Ver la cartera ›</button></div>
     <div class="cr-g">
       <div class="cr-k"><span>Rendimiento ${esc(desde)}</span><b class="${cls(r)}">${pc(r)}</b></div>
       <div class="cr-k"><span>S&amp;P 500, mismas fechas</span><b class="${cls(b)}">${pc(b)}</b></div>
@@ -381,9 +381,9 @@ function cocoRend(d) {
 function coco(d) {
   const M = (d.cocoMov || []).flatMap((e) => [{ f: e.f, t: e.t, txt: "compró", px: e.px }].concat(e.fv ? [{ f: e.fv, t: e.t, txt: "vendió", px: e.pv }] : [])).sort((a, b) => (a.f < b.f ? 1 : -1)).slice(0, 3);
   const ini = d.cocoInicio || "2026-11-30";
-  return `<section class="card"><div class="card-h"><h2>Lo último de Coco</h2><button type="button" class="btn link" data-ir="coco">Ver la cartera ›</button></div>
-    ${M.length ? `<ul class="agd">${M.map((x) => `<li><span class="agd-f">${fd(x.f)}</span><span>Coco <b class="${x.txt === "compró" ? "pos" : "neg"}">${x.txt}</b> <button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> a US$ ${nf(x.px)}</span></li>`).join("")}</ul>`
-      : `<p class="sub">La Cartera Coco arranca el ${fd(ini)}. Cada compra y venta aparece acá y te llega en el resumen diario por email.</p>`}</section>`;
+  return `<section class="card"><div class="card-h"><h2>Lo último de la Cartera Nasper</h2><button type="button" class="btn link" data-ir="coco">Ver la cartera ›</button></div>
+    ${M.length ? `<ul class="agd">${M.map((x) => `<li><span class="agd-f">${fd(x.f)}</span><span>Cartera Nasper <b class="${x.txt === "compró" ? "pos" : "neg"}">${x.txt}</b> <button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> a US$ ${nf(x.px)}</span></li>`).join("")}</ul>`
+      : `<p class="sub">La Cartera Nasper arranca el ${fd(ini)}. Cada compra y venta aparece acá y te llega en el resumen diario por email.</p>`}</section>`;
 }
 
 function noticias(d) {
@@ -418,19 +418,19 @@ function portada() {
     ["mia", "Tu cartera contra el S&P 500", "Saldo real como en tu broker y si le ganás al mercado.", "M4 16 9 11l4 3 7-7M15 7h5v5"],
     ["graf", "Gráficos y fundamentales", "Velas, indicadores, dibujos y los números de cada empresa.", "M4 19h16M7 15V9M12 15V5M17 15v-4"],
     ["news", "Noticias en español", "Lo que mueve al mercado, marcado positivo o negativo.", "M5 5h11v14H6.5A1.5 1.5 0 0 1 5 17.5zM16 9h3v8.5a1.5 1.5 0 0 1-3 0M8 9h5M8 12.5h5"],
-    ["coco", "La cartera de Coco", "Cada compra y venta, en vivo, con su resultado.", "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"],
+    ["coco", "La Cartera Nasper", "Cada compra y venta, en vivo, con su resultado.", "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"],
   ];
   return `<section class="portada">
     <svg class="port-art" viewBox="0 0 380 150" aria-hidden="true"><path class="pa" d="M0 132 L34 120 L64 126 L98 104 L126 110 L160 82 L192 90 L226 62 L256 70 L290 42 L322 50 L356 22 L380 16 L380 150 L0 150Z"/><path class="pl" d="M0 132 L34 120 L64 126 L98 104 L126 110 L160 82 L192 90 L226 62 L256 70 L290 42 L322 50 L356 22 L380 16"/></svg>
     <h1>Tu plata en CEDEARs, clara y en dólares</h1>
-    <p>Seguí tu cartera contra el S&amp;P 500 con tu saldo real (dólar MEP, CCL o pesos), gráficos como en TradingView, noticias en español y la cartera de Coco. Gratis.</p>
+    <p>Seguí tu cartera contra el S&amp;P 500 con tu saldo real (dólar MEP, CCL o pesos), gráficos como en TradingView, noticias en español y la Cartera Nasper. Gratis.</p>
     <div class="row-btns"><button type="button" class="btn primary" data-ir="mia">Empezar gratis</button><button type="button" class="btn ghost" id="verSin">Mirar sin cuenta</button></div>
     <div class="port-f">${F.map(([k, t, d, ic]) => `<button type="button" data-ir="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${t}</b><span>${d}</span></button>`).join("")}</div>
   </section>`;
 }
 
 // ---------- avisos en el celular (Web Push) ----------
-const OPS = [["coco", "Cuando Coco compra o vende"], ["mov", "Si un activo tuyo se mueve 4 % o más en el día"], ["div", "El día antes de que corten un dividendo tuyo"], ["alerta", "Cuando se cumple una de tus alertas de precio o de TIR"], ["bonos", "El día antes de que cobres un cupón o una amortización de tus bonos"]];
+const OPS = [["coco", "Cuando la Cartera Nasper compra o vende"], ["mov", "Si un activo tuyo se mueve 4 % o más en el día"], ["div", "El día antes de que corten un dividendo tuyo"], ["alerta", "Cuando se cumple una de tus alertas de precio o de TIR"], ["bonos", "El día antes de que cobres un cupón o una amortización de tus bonos"]];
 const pushOk = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const iosSinInstalar = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !(window.matchMedia && matchMedia("(display-mode: standalone)").matches) && navigator.standalone !== true;
 const pushK = () => "cc.push." + ((window.__auth && window.__auth.uid) || "");
@@ -454,7 +454,7 @@ async function activarPush(d) {
     await window.__auth.savePush(pushDoc(sub, d));
     LS.set(pushK(), "1"); window.__vib && window.__vib([20, 50, 20]);
     msg.textContent = "Listo: te vamos a avisar en este celular."; return true;
-  } catch (e) { msg.textContent = "No se pudieron activar los avisos: " + (e.code || e.message || e) + ". Si sigue, avisale a Coco desde Ayuda."; return false; }
+  } catch (e) { msg.textContent = "No se pudieron activar los avisos: " + (e.code || e.message || e) + ". Si sigue, avisanos desde Ayuda."; return false; }
 }
 async function desactivarPush() {
   try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* ya no estaba */ }
@@ -582,7 +582,7 @@ const ACCIONES = [
   ["Ver Mi cartera", "mi cartera saldo resultado", () => ir("mia")],
   ["Riesgo de mi cartera", "riesgo var beta volatilidad diversificación", () => ir("mia", '#dMia [data-k="riesgo"]')],
   ["Noticias", "noticias diario resumen", () => ir("news")],
-  ["Cartera Coco", "coco cartera modelo", () => ir("coco")],
+  ["Cartera Nasper", "coco cartera modelo", () => ir("coco")],
   ["Ver en pesos / dólar MEP / CCL", "moneda pesos dólar mep ccl ajustes", () => { $("prefBtn").click(); }],
   ["Modo día o noche", "tema claro oscuro día noche", () => { $("prefBtn").click(); }],
   ["Instalar la app", "instalar app celular", () => accion("instalar")],

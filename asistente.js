@@ -1,7 +1,7 @@
-// Asistente flotante: responde sobre tu cartera, la Cartera Coco, el mercado y los conceptos de la app.
+// Asistente flotante: responde sobre tu cartera, la Cartera Nasper, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612031629";
-import { puntaje } from "./fundamental.js?v=202612031629";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612031649";
+import { puntaje } from "./fundamental.js?v=202612031649";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -23,23 +23,23 @@ const PRESETS = [
   ["resumen", "Haceme un resumen de mi cartera"],
   ["extremos", "¿Cuáles son mis mejores y peores posiciones?"],
   ["riesgo", "¿Qué tan diversificada y riesgosa está?"],
-  ["vscoco", "¿Cómo voy contra la Cartera Coco?"],
+  ["vscoco", "¿Cómo voy contra la Cartera Nasper?"],
   ["mercado", "¿Qué pasó hoy en el mercado?"],
   ["noticias", "Noticias de mis activos"],
   ["dividendos", "¿Cuánto cobré de dividendos?"],
   ["agenda", "¿Qué eventos se vienen?"],
   ["mes", "¿Cuánto gané este mes?"],
   ["movimientos", "¿Qué compré y vendí?"],
-  ["coco", "¿Qué hizo Coco?"],
+  ["coco", "¿Qué hizo la Cartera Nasper?"],
   ["glosario", "¿Qué es el ratio de Sharpe?"],
 ];
 // botones para seguir la conversación según lo último que se respondió
 const SIGUE = {
-  resumen: [["porque", "¿Por qué gano o pierdo?"], ["riesgo", "Ver el riesgo"], ["vscoco", "Comparar con Coco"], ["mes", "¿Y este mes?"]],
+  resumen: [["porque", "¿Por qué gano o pierdo?"], ["riesgo", "Ver el riesgo"], ["vscoco", "Comparar con la Cartera Nasper"], ["mes", "¿Y este mes?"]],
   porque: [["extremos", "Mejores y peores"], ["riesgo", "¿Estoy diversificado?"], ["movimientos", "Mis últimas operaciones"]],
   extremos: [["porque", "¿Cuánto aporta cada una?"], ["noticias", "Noticias de mis activos"]],
   riesgo: [["sector", "Ver por sector"], ["objetivo", "¿Cómo reparto la próxima compra?"]],
-  vscoco: [["coco", "¿Qué hizo Coco?"], ["resumen", "Resumen de mi cartera"]],
+  vscoco: [["coco", "¿Qué hizo la Cartera Nasper?"], ["resumen", "Resumen de mi cartera"]],
   mes: [["anio", "¿Y en el año?"], ["porque", "¿Por qué?"]],
   anio: [["mes", "¿Y este mes?"], ["resumen", "Resumen completo"]],
   movimientos: [["resumen", "Resumen de mi cartera"], ["dividendos", "Dividendos cobrados"]],
@@ -182,8 +182,8 @@ async function comparar(d, a, b) {
 }
 function coco(d) {
   const L = (d.cocoMov || []).flatMap((e) => [{ f: e.f, t: e.t, k: "compró" }].concat(e.fv ? [{ f: e.fv, t: e.t, k: "vendió" }] : [])).sort((a, b) => (a.f < b.f ? 1 : -1)).slice(0, 8);
-  if (!L.length) return `<p>La Cartera Coco arranca el <b>1/12/2026</b>. Cuando Coco haga sus primeras compras te las cuento acá.</p><p class="as-a"><button type="button" data-ir="coco">Ver la Cartera Coco</button></p>`;
-  return `<p><b>Últimos movimientos de Coco</b></p><ul>${L.map((x) => `<li><b>${fd(x.f)}</b> · ${x.k} ${tk(x.t)}</li>`).join("")}</ul><p class="as-a"><button type="button" data-ir="coco">Ver la Cartera Coco</button></p>`;
+  if (!L.length) return `<p>La Cartera Nasper arranca el <b>1/12/2026</b>. Cuando haga sus primeras compras te las cuento acá.</p><p class="as-a"><button type="button" data-ir="coco">Ver la Cartera Nasper</button></p>`;
+  return `<p><b>Últimos movimientos de la Cartera Nasper</b></p><ul>${L.map((x) => `<li><b>${fd(x.f)}</b> · ${x.k} ${tk(x.t)}</li>`).join("")}</ul><p class="as-a"><button type="button" data-ir="coco">Ver la Cartera Nasper</button></p>`;
 }
 function crearAlerta(d, q) {
   const n = norm(q), m = q.toUpperCase().match(/\b([A-Z]{1,5}(?:\.[A-Z])?)\b[^0-9]*?(\d+(?:[.,]\d+)?)/);
@@ -248,9 +248,9 @@ function riesgo(d) {
 function vscoco(d) {
   if (!okMia(d)) return sinCartera(d);
   const C = d.coco;
-  if (!C || !C.E || !C.E.length) return `<p>La Cartera Coco arranca el 1/12/2026: cuando tenga sus primeras compras te muestro la comparación. Mientras tanto, tu plata va <b class="${cl(d.pr ? d.pr.r : d.mia.m.total)}">${pc(d.pr ? d.pr.r : d.mia.m.total)}</b> contra <b>${pc(d.pr ? d.pr.b : d.mia.m.totalB)}</b> de la misma plata en el S&P 500.</p>`;
+  if (!C || !C.E || !C.E.length) return `<p>La Cartera Nasper arranca el 1/12/2026: cuando tenga sus primeras compras te muestro la comparación. Mientras tanto, tu plata va <b class="${cl(d.pr ? d.pr.r : d.mia.m.total)}">${pc(d.pr ? d.pr.r : d.mia.m.total)}</b> contra <b>${pc(d.pr ? d.pr.b : d.mia.m.totalB)}</b> de la misma plata en el S&P 500.</p>`;
   const a = d.mia.m, b = C.m, R = d.pr;
-  return `<p><b>Mi cartera vs Cartera Coco</b> (cada una desde su inicio):</p><ul><li>Mi cartera: <b class="${cl(R && R.r != null ? R.r : a.total)}">${pc(R && R.r != null ? R.r : a.total)}</b> · S&P con la misma plata ${pc(R && R.b != null ? R.b : a.totalB)}</li><li>Cartera Coco: <b class="${cl(b.total)}">${pc(b.total)}</b> · S&P mismas fechas ${pc(b.totalB)}</li>${a.vol != null && b.vol != null ? `<li>Volatilidad: ${pu(a.vol)} vs ${pu(b.vol)}</li>` : ""}${a.sharpe != null && b.sharpe != null ? `<li>Sharpe: ${nf(a.sharpe, 2)} vs ${nf(b.sharpe, 2)}</li>` : ""}</ul>
+  return `<p><b>Mi cartera vs Cartera Nasper</b> (cada una desde su inicio):</p><ul><li>Mi cartera: <b class="${cl(R && R.r != null ? R.r : a.total)}">${pc(R && R.r != null ? R.r : a.total)}</b> · S&P con la misma plata ${pc(R && R.b != null ? R.b : a.totalB)}</li><li>Cartera Nasper: <b class="${cl(b.total)}">${pc(b.total)}</b> · S&P mismas fechas ${pc(b.totalB)}</li>${a.vol != null && b.vol != null ? `<li>Volatilidad: ${pu(a.vol)} vs ${pu(b.vol)}</li>` : ""}${a.sharpe != null && b.sharpe != null ? `<li>Sharpe: ${nf(a.sharpe, 2)} vs ${nf(b.sharpe, 2)}</li>` : ""}</ul>
     <p class="as-s">La comparación exacta en el mismo período está en Mi cartera → Análisis.</p>`;
 }
 function mercado(d) {
@@ -416,7 +416,7 @@ function agenda(d) {
   return `<p><b>Próximos eventos de tus activos</b></p><ul>${L.slice(0, 8).map((x) => `<li><b>${fd(x.f)}</b> · ${tk(x.t)} ${N[x.k]}</li>`).join("")}</ul><p class="as-s">Para cobrar un dividendo hay que tener la acción antes de la fecha ex-dividendo.</p>`;
 }
 function ayuda() {
-  return `<p>Puedo ayudarte con:</p><ul><li><b>"¿Compro NVDA?"</b>, "¿vendo TSLA?", "¿cuánto vale AMD?": te doy la opinión con su valor intrínseco.</li><li><b>"¿Qué compro?"</b>: las empresas con mejor nota y precio de hoy.</li><li><b>"Chequeá mi cartera"</b>: la nota de tus empresas y cuáles revisar.</li><li><b>"¿Cómo está el mercado?"</b> y <b>"¿a cuánto está el dólar?"</b>, en vivo.</li><li>Un resumen de tu cartera, cuánto ganaste este mes o en el año, y por qué.</li><li>"¿Cuánto tengo en IBIT?", "¿qué compré y vendí?", "¿cuánto tengo en tecnología?".</li><li>"NVDA vs AMD": compara dos acciones.</li><li>"Avisame si AAPL baja de 200": crea una alerta.</li><li>"¿Cuánto compro con 500?": reparte según tu objetivo.</li><li>Tus mejores y peores posiciones, el riesgo y la diversificación.</li><li>La comparación con la Cartera Coco y con el S&P 500.</li><li>El resumen del mercado del día y las noticias de tus activos.</li><li>Cualquier acción: escribí el ticker (por ejemplo <b>NVDA</b>) y te doy su puntaje fundamental.</li><li>Conceptos: Sharpe, beta, alfa, P/E, ROE, CEDEAR, dólar MEP, RSI…</li></ul>`;
+  return `<p>Puedo ayudarte con:</p><ul><li><b>"¿Compro NVDA?"</b>, "¿vendo TSLA?", "¿cuánto vale AMD?": te doy la opinión con su valor intrínseco.</li><li><b>"¿Qué compro?"</b>: las empresas con mejor nota y precio de hoy.</li><li><b>"Chequeá mi cartera"</b>: la nota de tus empresas y cuáles revisar.</li><li><b>"¿Cómo está el mercado?"</b> y <b>"¿a cuánto está el dólar?"</b>, en vivo.</li><li>Un resumen de tu cartera, cuánto ganaste este mes o en el año, y por qué.</li><li>"¿Cuánto tengo en IBIT?", "¿qué compré y vendí?", "¿cuánto tengo en tecnología?".</li><li>"NVDA vs AMD": compara dos acciones.</li><li>"Avisame si AAPL baja de 200": crea una alerta.</li><li>"¿Cuánto compro con 500?": reparte según tu objetivo.</li><li>Tus mejores y peores posiciones, el riesgo y la diversificación.</li><li>La comparación con la Cartera Nasper y con el S&P 500.</li><li>El resumen del mercado del día y las noticias de tus activos.</li><li>Cualquier acción: escribí el ticker (por ejemplo <b>NVDA</b>) y te doy su puntaje fundamental.</li><li>Conceptos: Sharpe, beta, alfa, P/E, ROE, CEDEAR, dólar MEP, RSI…</li></ul>`;
 }
 
 // ---------- intención ----------
@@ -512,7 +512,7 @@ function abrir(on) {
   document.body.classList.toggle("as-open", on);
   if (on) {
     if (!$("asLog").childElementCount) {
-      msg(`<p>¡Hola! Soy el asistente de la app. Preguntame por tu cartera, la Cartera Coco, el mercado o cualquier acción, por ejemplo <b>"¿compro NVDA?"</b>. También podés hablarme con el micrófono.</p>
+      msg(`<p>¡Hola! Soy el asistente de la app. Preguntame por tu cartera, la Cartera Nasper, el mercado o cualquier acción, por ejemplo <b>"¿compro NVDA?"</b>. También podés hablarme con el micrófono.</p>
         <div class="as-sug">${[["oport", ICO.buscar, "Qué conviene mirar hoy", "las mejores a buen precio"], ["chequeo", ICO.chequeo, "Chequeo de mi cartera", "nota y qué revisar"], ["vivo", ICO.sube, "El mercado ahora", "índices y sectores"], ["dolar", ICO.billete, "El dólar", "MEP, CCL y brecha"]]
           .map(([k, ic, t, d]) => `<button type="button" data-fu="${k}" data-q="${esc(t)}"><span class="as-sug-i" aria-hidden="true">${ic}</span><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join("")}</div>`, "ia");
       const d = window.__datos ? window.__datos() : null, nv = d ? novedades(d) : null;

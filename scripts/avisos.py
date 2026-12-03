@@ -1,7 +1,7 @@
 """Avisos en el celular (Web Push) para quien los activó en la app.
 
 Qué avisa (cada persona elige en Inicio → "Avisos en tu celular"):
-  · coco    Coco compró o vendió (compara data/cartera.json con lo que ya se avisó)
+  · coco    la Cartera Nasper compró o vendió (compara data/cartera.json con lo que ya se avisó)
   · mov     un activo suyo se movió 4 % o más en el último cierre
   · div     mañana es el último día para cobrar el dividendo de un activo suyo (fecha ex)
   · alerta  se cumplió una de sus alertas de precio (con el último cierre)
@@ -231,16 +231,16 @@ def main():
     hoy = hoy_ar()
     manana = (hoy + dt.timedelta(days=1)).isoformat()
 
-    # 1) movimientos de Coco no avisados todavía (para todos los que lo eligieron)
+    # 1) movimientos de la Cartera Nasper no avisados todavía (para todos los que lo eligieron)
     cart = leer("cartera.json", {})
     coco_ev = []
     for e in cart.get("entradas", []):
         k = f"coco|{e.get('t')}|{e.get('f')}|{e.get('fv', '')}"
         if k not in estado.get("coco", []):
             if e.get("fv"):
-                coco_ev.append((k, f"Coco vendió {e['t']}", f"A US$ {e.get('pv')} · tocá para ver la Cartera Coco"))
+                coco_ev.append((k, f"La Cartera Nasper vendió {e['t']}", f"A US$ {e.get('pv')} · tocá para ver la Cartera Nasper"))
             else:
-                coco_ev.append((k, f"Coco compró {e['t']}", f"{e.get('n') or e['t']} a US$ {e.get('px')} · tocá para ver la Cartera Coco"))
+                coco_ev.append((k, f"La Cartera Nasper compró {e['t']}", f"{e.get('n') or e['t']} a US$ {e.get('px')} · tocá para ver la Cartera Nasper"))
     primera_vez = "coco" not in estado  # la primera corrida solo registra lo que ya había (no avisa lo viejo)
 
     C, fecha_cierre = cierres()
@@ -248,7 +248,7 @@ def main():
     ons = {o["t"]: o for o in (leer("ons.json", {}) or {}).get("ons", [])}
     cal = (leer("calendario.json", {}) or {}).get("ev", {})
     subs = suscriptos()
-    print(f"{len(subs)} suscriptos a avisos · {len(coco_ev)} movimientos de Coco nuevos · cierre {fecha_cierre}")
+    print(f"{len(subs)} suscriptos a avisos · {len(coco_ev)} movimientos de la Cartera Nasper nuevos · cierre {fecha_cierre}")
 
     pem = os.environ["VAPID_PRIVATE"]
     enviados, caidos = 0, 0

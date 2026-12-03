@@ -675,7 +675,7 @@ function iniciarMal() {
     const b = $("impMalGo"); b.disabled = true; $("impMalRes").className = "msg"; $("impMalRes").textContent = "Enviando…";
     try {
       if (!window.__soporteEnviar) throw new Error("sin conexión con soporte");
-      await window.__soporteEnviar({ _subject: "[Coco Borello Capital] Archivo que no se leyó bien", Tipo: "Importador", "Qué esperaba": nota || "(no escribió)", "Email de contacto": mail || "(no dejó email)", ...(mail ? { _replyto: mail } : {}), "Formato del archivo": txt });
+      await window.__soporteEnviar({ _subject: "[Nasper Capital] Archivo que no se leyó bien", Tipo: "Importador", "Qué esperaba": nota || "(no escribió)", "Email de contacto": mail || "(no dejó email)", ...(mail ? { _replyto: mail } : {}), "Formato del archivo": txt });
       $("impMalRes").className = "msg ok"; $("impMalRes").textContent = "¡Gracias! Con esto lo vamos a reproducir y arreglar." + (mail ? " Te avisamos a tu email." : "");
       if (window.__track) window.__track("importar-mal");
     } catch (err) { b.disabled = false; $("impMalRes").className = "msg err"; $("impMalRes").textContent = "No se pudo enviar (" + String(err.message || err) + "). Probá de nuevo en un rato."; }

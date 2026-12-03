@@ -1,4 +1,4 @@
-/* Cartera Coco Borello — sistema visual "pizarra porteña"
+/* Nasper Capital — sistema visual "pizarra porteña"
    Azul noche de fondo y celeste argentino como color de la marca; el verde y el rojo quedan solo para
    ganancias y pérdidas, así nunca se confunden con un botón. Las cifras grandes van en Sofia Sans
    Extra Condensed, como los números de una pizarra de cotizaciones; el resto, en Sofia Sans.
@@ -1436,7 +1436,7 @@ button.pm-i { cursor: pointer; } button.pm-i:hover { border-color: var(--accent-
 .ini-sk i { display: block; height: 220px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); opacity: .55; }
 @media (max-width: 640px) { .ini-sk i { height: 180px; } }
 #iniLive:empty { min-height: 640px; }
-/* Inicio: recuadro de rendimiento de la Cartera Coco */
+/* Inicio: recuadro de rendimiento de la Cartera Nasper */
 .cr-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .cr-k { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); }
 .cr-k span { font-size: 12px; color: var(--mut); } .cr-k b { font: 800 26px/1.05 var(--f-num); font-variant-numeric: tabular-nums; }
@@ -1460,7 +1460,7 @@ html { scroll-padding-top: calc(var(--hdr, 112px) + 8px); }
 .mk-reloj b { font-variant-numeric: tabular-nums; color: var(--ink); }
 .mk-hora { color: var(--mut); }
 @media (max-width: 640px) { .mk-hora { display: block; margin-top: 2px; } }
-/* ---------- Mi cartera / Cartera Coco: tarjetas de posición fáciles de leer ---------- */
+/* ---------- Mi cartera / Cartera Nasper: tarjetas de posición fáciles de leer ---------- */
 .prow.pc { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px 12px 14px 14px; margin: 0 -12px 0 -14px; border-left: 4px solid transparent; border-radius: 4px; }
 .prow.pc.gana { border-left-color: var(--pos); } .prow.pc.pierde { border-left-color: var(--neg); }
 .prow.pc .av { width: 44px; height: 44px; }
@@ -1638,7 +1638,7 @@ dialog.gcfg.ag-det:has(.bf-datos) { width: min(1100px, calc(100vw - 24px)); }
 .vrc .dc-kpi { margin-top: 12px; }
 @media (max-width: 620px) { .vrc-top { grid-template-columns: 1fr; } .vrc-g { max-width: 240px; margin: 0 auto; } .vrc-n { grid-template-columns: 1fr 1fr 1fr; } .vrc-n b { font-size: 19px; } }
 
-/* Gráficos: lista de seguimiento (Mi cartera / Favoritos / Cartera Coco / Mercado) */
+/* Gráficos: lista de seguimiento (Mi cartera / Favoritos / Cartera Nasper / Mercado) */
 .wl { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 4px 0 12px; }
 .wl-tabs { display: flex; gap: 2px; padding: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .wl-tabs button { flex: 0 0 auto; min-height: 36px; padding: 6px 14px; border: 0; border-radius: 9px; background: none; color: var(--mut); font: 700 13.5px var(--f); cursor: pointer; white-space: nowrap; }

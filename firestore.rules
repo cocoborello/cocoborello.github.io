@@ -36,7 +36,7 @@ service cloud.firestore {
         && (!('imp' in request.resource.data) || request.resource.data.imp is number);
     }
     // Suscripción al resumen diario por email. La lee solo la cuenta bot que manda los emails
-    // (verificada, con el email de Coco + "bot").
+    // (verificada, con el email del dueño + "bot").
     // email de bienvenida: la app deja una nota al crear la cuenta (solo con el email propio y verificado);
     // el robot (scripts/bienvenida.py) la lee, manda el email y la borra
     // métricas de uso, sin datos personales (auth.js: registrarUso). Las lee solo quien tenga un documento admins/{uid}

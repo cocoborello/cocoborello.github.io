@@ -50,14 +50,14 @@ def armar(nombre, via):
     cuerpo = f'''<!doctype html><html lang="es"><body style="margin:0;background:#f2f5f9">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5f9"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff;border-radius:14px">
-<tr><td style="padding:28px 28px 8px"><div style="font:800 12px {FONT};color:#0b9b65;letter-spacing:.1em;text-transform:uppercase">Coco Borello Capital</div>
+<tr><td style="padding:28px 28px 8px"><div style="font:800 12px {FONT};color:#0b9b65;letter-spacing:.1em;text-transform:uppercase">Nasper Capital</div>
 <h1 style="font:800 26px/1.2 {FONT};color:#0b1324;margin:10px 0 6px">{hola} Tu cuenta ya está creada</h1>
-<p style="font:15px/1.55 {FONT};color:#33415a;margin:0">Bienvenido/a a Coco Borello Capital. Entraste {VIA.get(via, VIA["email"])}: con eso mismo vas a entrar desde cualquier celular o compu, y tu cartera se guarda sola en la nube.</p></td></tr>
+<p style="font:15px/1.55 {FONT};color:#33415a;margin:0">Bienvenido/a a Nasper Capital. Entraste {VIA.get(via, VIA["email"])}: con eso mismo vas a entrar desde cualquier celular o compu, y tu cartera se guarda sola en la nube.</p></td></tr>
 <tr><td style="padding:8px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{filas}</table></td></tr>
 <tr><td style="padding:14px 28px 26px"><a href="{APP}" style="display:inline-block;background:#0b9b65;color:#fff;text-decoration:none;font:700 15px {FONT};padding:12px 22px;border-radius:10px">Abrir la app</a>
 <p style="font:12px/1.5 {FONT};color:#6b7890;margin:18px 0 0">Si no creaste esta cuenta, ignorá este email. Podés cambiar tus datos, descargar o borrar tu cuenta en la app, en «Mi cuenta». La app es información, no una recomendación de inversión.</p></td></tr>
 </table></td></tr></table></body></html>'''
-    texto = (f"{hola} Tu cuenta de Coco Borello Capital ya está creada.\n\nEntraste {VIA.get(via, VIA['email'])}.\n"
+    texto = (f"{hola} Tu cuenta de Nasper Capital ya está creada.\n\nEntraste {VIA.get(via, VIA['email'])}.\n"
              f"1) Cargá tu cartera. 2) Mirá cómo te va. 3) Recibí el resumen cada día hábil apenas cierra Wall Street.\n\nAbrir la app: {APP}\n"
              "Si no creaste esta cuenta, ignorá este email.")
     return cuerpo, html.unescape(texto)
@@ -81,8 +81,8 @@ def main():
             if "@" in email and len(email) < 200:
                 cuerpo, texto = armar(f.get("nombre", "")[:40], f.get("via", "email"))
                 m = MIMEMultipart("alternative")
-                m["Subject"] = "¡Bienvenido/a a Coco Borello Capital! Tu cuenta ya está creada"
-                m["From"] = formataddr(("Coco Borello Capital", user))
+                m["Subject"] = "¡Bienvenido/a a Nasper Capital! Tu cuenta ya está creada"
+                m["From"] = formataddr(("Nasper Capital", user))
                 m["To"] = email
                 m["Date"] = formatdate(localtime=False)
                 m["Message-ID"] = make_msgid(domain=user.split("@")[-1])

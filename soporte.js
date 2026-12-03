@@ -1,5 +1,5 @@
-// Ayuda y soporte: el formulario se envía con FormSubmit (formsubmit.co) al email de Coco.
-// La primera vez, FormSubmit le manda a Coco un email para activar el formulario.
+// Ayuda y soporte: el formulario se envía con FormSubmit (formsubmit.co) al email del equipo de Nasper Capital.
+// La primera vez, FormSubmit le manda al dueño un email para activar el formulario.
 const DEST = "damianborello90@gmail.com";
 const VERSION = "2026-11-29";
 
@@ -50,7 +50,7 @@ $("helpForm").addEventListener("submit", async (e) => {
   if (msg.length < 10) { res("Contanos un poco más (al menos 10 letras).", "err"); $("hMsg").focus(); return; }
   if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { res("Revisá tu email.", "err"); $("hMail").focus(); return; }
   const body = {
-    _subject: `[Cartera Coco] ${tipo}: ${msg.slice(0, 60)}${msg.length > 60 ? "…" : ""}`,
+    _subject: `[Cartera Nasper] ${tipo}: ${msg.slice(0, 60)}${msg.length > 60 ? "…" : ""}`,
     _template: "table",
     _captcha: "false",
     Tipo: tipo,
