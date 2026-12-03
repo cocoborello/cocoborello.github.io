@@ -1,4 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612032047";
+import { PUSH_KEY } from "./firebase-config.js?v=202612032100";
+import { abrirFicha, barras } from "./ficha.js?v=202612032100";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -113,16 +114,19 @@ function armarVivo() {
       </div>
       <div class="pm-fx">
         ${[["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["BTC", "Bitcoin", "btc"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}<i class="mk-live" aria-hidden="true"></i></span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
-        <div class="mk pm-brecha" id="mkBrecha"><span class="mk-n">Brecha MEP vs. oficial</span><b class="mk-v">…</b><span class="mk-c sub"></span></div>
+        <button type="button" class="mk pm-brecha" id="mkBrecha" aria-haspopup="dialog"><span class="mk-n">Brecha MEP vs. oficial</span><b class="mk-v">…</b><span class="mk-c sub"></span></button>
       </div></section>`;
     box.querySelectorAll("[data-irarg]").forEach((b) => (b.onclick = () => window.__show && window.__show("arg")));
+    // el VIX y la brecha abren una ficha que explica qué son y cómo leerlos
+    box.querySelectorAll('[data-graf="@vix"]').forEach((b) => { b.removeAttribute("data-graf"); b.setAttribute("aria-haspopup", "dialog"); b.onclick = fichaVix; });
+    $("mkBrecha").onclick = fichaBrecha;
   }
   estadoRueda();
   conectarBTC(); dolares(); pintarCinta(); pintarPulso();
 }
 
 // ---------- pulso del mercado: índices, termómetro (cuántas suben), sectores y los que más se mueven ----------
-const IDX = [["^GSPC", "S&P 500", "SPY"], ["^IXIC", "Nasdaq", "QQQ"], ["^DJI", "Dow Jones", "DIA"], ["^VIX", "VIX (miedo)", ""], ["BTC-USD", "Bitcoin", "BTC"]];
+const IDX = [["^GSPC", "S&P 500", "SPY"], ["^IXIC", "Nasdaq", "QQQ"], ["^DJI", "Dow Jones", "DIA"], ["^VIX", "VIX (miedo)", "@vix"], ["BTC-USD", "Bitcoin", "BTC"]];
 const SECT = [["XLK", "Tecnología"], ["XLC", "Comunicaciones"], ["XLY", "Consumo discrecional"], ["XLF", "Financieras"], ["XLV", "Salud"], ["XLI", "Industria"],
   ["XLE", "Energía"], ["XLB", "Materiales"], ["XLP", "Consumo básico"], ["XLU", "Servicios públicos"], ["XLRE", "Inmobiliario"]];
 const NO_ACC = new Set(["SPY", "QQQ", "DIA", "IWM", "EEM", "EWZ", "GLD", "SLV", "XLE", "XLF", "ARKK", "IBIT", "IVV", "VOO", "SPCX"]);
@@ -149,6 +153,31 @@ function pintarPulso() {
   // los que más se mueven del S&P 500 (las 500 empresas, con la variación real de hoy); mientras no está la lista,
   // las grandes de Wall Street de la base (S&P 500, S&P 400 y Nasdaq 100), sin ETF ni lo que buscó cada usuario
   moversSP(P, ch, d);
+}
+function fichaVix() {
+  const P = (window.__vivo || {}).p || {}, v = P["^VIX"], h = humor(v);
+  const E = [["Calma total", "menos de 14"], ["Tranquilo", "14 a 18"], ["Algo de nervios", "18 a 24"], ["Nervioso", "24 a 30"], ["Miedo", "30 o más"]];
+  abrirFicha({
+    titulo: "VIX: el índice del miedo", valor: v > 0 ? nf(v, 2) : "—", sub: h ? h[0] : "esperando la cotización",
+    lectura: h ? `Hoy el mercado está <b class="${h[1]}">${esc(h[0].toLowerCase())}</b>. Cuando el VIX sube, los inversores pagan más por protegerse de caídas; suele subir cuando las acciones bajan.` : "",
+    que: "Mide cuánto espera el mercado que se mueva el S&P 500 en los próximos 30 días, según los precios de las opciones. No dice si va a subir o bajar: dice cuánto nervio hay.",
+    extra: `<h3>Escala</h3><ul class="an-esc">${E.map(([n, r]) => `<li class="${h && h[0] === n ? "on" : ""}"><span><b>${esc(n)}</b></span><span class="sub">${esc(r)}</span>${h && h[0] === n ? "<em>hoy</em>" : ""}</li>`).join("")}</ul>
+      <p class="sub">Picos históricos: 80 en la crisis de 2008 y 82 en marzo de 2020. El promedio de largo plazo ronda 19.</p>`,
+    pie: "Cotización de Yahoo Finance, con unos minutos de demora.",
+  });
+}
+function fichaBrecha() {
+  const L = window.__dolaresVivo || [], v = (c) => (L.find((x) => x.casa === c) || {}).venta, of = v("oficial");
+  const D = [["Blue", "blue"], ["MEP (bolsa)", "bolsa"], ["CCL", "contadoconliqui"], ["Cripto", "cripto"], ["Tarjeta", "tarjeta"]].map(([n, c]) => [n, v(c)]).filter(([, x]) => x > 0 && of > 0);
+  const mep = v("bolsa"), br = mep && of ? mep / of - 1 : null;
+  abrirFicha({
+    titulo: "Brecha cambiaria", valor: br != null ? pc(br) : "—", sub: "MEP contra el oficial",
+    cuerpo: D.length ? `<h3>Cuánto más caro que el oficial (${"$ " + nf(of, 0)})</h3>${barras(D.map(([n, x]) => ({ l: n, v: x / of - 1, txt: pc(x / of - 1), cl: "car" })))}` : "",
+    lectura: br != null ? (Math.abs(br) < 0.05 ? "La brecha es <b>chica</b>: los dólares financieros están casi al precio del oficial." : br < 0.2 ? "La brecha es <b>moderada</b>." : "La brecha es <b class=\"neg\">alta</b>: el mercado paga bastante más que el oficial.") : "",
+    que: "Es la diferencia entre un dólar libre (MEP, CCL, blue) y el oficial. Una brecha alta suele mostrar desconfianza o restricciones para comprar dólares; una brecha baja, un mercado más normal.",
+    extra: `<p class="sub">El MEP es el que usa la app para pasar tus CEDEAR a dólares, como tu broker.</p>`,
+    pie: "Cotizaciones de DolarApi, se actualizan cada minuto.",
+  });
 }
 // recuadros de índices (y Bitcoin, que se repinta solo con cada precio de Binance)
 function pintarIdx(sel) {

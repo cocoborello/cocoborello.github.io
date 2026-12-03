@@ -1777,3 +1777,16 @@ dialog.an-dlg p { margin: 0; line-height: 1.5; }
 .an-esc em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--accent); }
 .an-d-c summary { cursor: pointer; font-weight: 600; }
 .an-d-c p { margin-top: 6px; color: var(--mut); }
+/* fichas en toda la app */
+.an-pp-t i.up { background: var(--pos); } .an-pp-t i.dn { background: var(--neg); }
+button.per-c { font: inherit; color: inherit; text-align: left; cursor: pointer; position: relative; transition: border-color .15s, transform .15s; }
+button.per-c::after { content: "›"; position: absolute; right: 10px; top: 8px; font-size: 16px; line-height: 1; color: var(--mut); opacity: .7; }
+button.per-c:hover { border-color: var(--accent); } button.per-c:active { transform: scale(.98); }
+button.per-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* inflación: rojo el mes que le ganó al plazo fijo, celeste el que no */
+.ag-bar.bajo i { background: color-mix(in srgb, var(--accent) 70%, transparent); }
+/* Argentina: los recuadros de arriba se ven todos en el celular (sin cortar) */
+@media (max-width: 560px) { .mk-row { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; } }
+.ag-line span { display: none; }
+.legend i.ag-ley-pf { background: none; border-top: 2px dashed var(--pos); height: 0; align-self: center; }
+.mk-row .mk { align-content: start; }

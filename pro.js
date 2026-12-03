@@ -1,8 +1,8 @@
 // Funciones profesionales del tablero: mapa de calor, calendario de resultados y dividendos,
 // objetivo y rebalanceo, alertas de precio propias, riesgo por activo, valuación al 31/12 y reporte en PDF.
 // Todo se calcula en el navegador; el objetivo y las alertas se guardan en este dispositivo.
-import { renderAnalisis } from "./analisis.js?v=202612032047";
-import { mapaCalor } from "./mapacalor.js?v=202612032047";
+import { renderAnalisis } from "./analisis.js?v=202612032100";
+import { mapaCalor } from "./mapacalor.js?v=202612032100";
 
 const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } } };
 const nf = (x, d = 1) => nfAR(Number(x), d, d);
@@ -42,7 +42,7 @@ function heat(el, A, X) {
     <div class="hm-box"></div>
     <p class="note">El tamaño es el peso de cada posición y el color, ${modo === "dia" ? "la variación de hoy (en vivo con el mercado abierto)" : "el resultado desde la compra"}. Tocá un cuadro para ver su gráfico; acercá con + o pellizcando y arrastrá para moverte.</p></section>`;
   mapaCalor(el.querySelector(".hm-box"), G.map((g) => { const r = val(g), p = px(g.t); return { k: g.t, t: g.t, v: g.w, color: colorVar(r, esc), linea1: X.pc(r), linea2: `${X.pcu(g.w)} de la cartera${p ? " · US$ " + (p >= 1000 ? Math.round(p).toLocaleString("es-AR") : p.toLocaleString("es-AR", { maximumFractionDigits: 2 })) : ""}`, titulo: `${g.t}: ${X.pc(r)} · peso ${X.pcu(g.w)}` }; }),
-    { alto: 420, etiqueta: "Mapa de calor de tu cartera", alTocar: (t) => (window.__irA ? window.__irA(t, "tec") : null), ley: [colorVar(-esc, esc), colorVar(0, esc), colorVar(esc, esc), "−" + Math.round(esc * 100) + "%", "+" + Math.round(esc * 100) + "%"] });
+    { alto: G.length <= 3 ? 240 : G.length <= 6 ? 320 : 420, etiqueta: "Mapa de calor de tu cartera", alTocar: (t) => (window.__irA ? window.__irA(t, "tec") : null), ley: [colorVar(-esc, esc), colorVar(0, esc), colorVar(esc, esc), "−" + Math.round(esc * 100) + "%", "+" + Math.round(esc * 100) + "%"] });
   el.querySelectorAll("[data-hm]").forEach((b) => (b.onclick = () => { LS.set("cc.heat", b.dataset.hm); heat(el, A, X); }));
 }
 

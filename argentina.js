@@ -1,8 +1,8 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612032047";
-import { puntaje } from "./fundamental.js?v=202612032047";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612032047";
+import { mapaCalor } from "./mapacalor.js?v=202612032100";
+import { puntaje } from "./fundamental.js?v=202612032100";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612032100";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -578,7 +578,8 @@ function tasas() {
   const mx = Math.max(...inf.map((x) => x[1]), mensual || 0, 0.1);
   return `<section class="card" id="ag-tasas"><div class="card-h"><h2>Inflación y plazo fijo</h2><span class="sub">¿le gana el plazo fijo a la inflación?</span></div>
     ${ult != null && mensual != null ? `<p class="ag-res">El mejor plazo fijo paga <b>${nf(tna, 1)} % anual</b> (≈ <b>${nf(mensual, 2)} % por mes</b>). La última inflación mensual fue <b>${nf(ult, 1)} %</b>: ${mensual > ult ? `<span class="pos">el plazo fijo le gana por ${nf(mensual - ult, 2)} puntos por mes</span>` : `<span class="neg">el plazo fijo pierde contra la inflación por ${nf(ult - mensual, 2)} puntos por mes</span>`}.</p>` : ""}
-    ${inf.length ? `<div class="ag-bars" role="img" aria-label="Inflación mensual de los últimos ${inf.length} meses">${inf.map(([f, v]) => `<div class="ag-bar"><span class="ag-bv">${nf(v, 1)}</span><i style="height:calc((100% - 34px) * ${(v / mx).toFixed(3)})"></i><small>${["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][+f.slice(5, 7) - 1]}</small></div>`).join("")}${mensual ? `<div class="ag-line" style="bottom:calc(17px + (100% - 48px) * ${(mensual / mx).toFixed(3)})"><span>plazo fijo ${nf(mensual, 2)} %/mes</span></div>` : ""}</div>` : ""}
+    ${inf.length ? `<div class="ag-bars" role="img" aria-label="Inflación mensual de los últimos ${inf.length} meses">${inf.map(([f, v]) => `<div class="ag-bar${mensual ? (v > mensual ? " sobre" : " bajo") : ""}"><span class="ag-bv">${nf(v, 1)}</span><i style="height:calc((100% - 34px) * ${(v / mx).toFixed(3)})"></i><small>${["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][+f.slice(5, 7) - 1]}</small></div>`).join("")}${mensual ? `<div class="ag-line" style="bottom:calc(17px + (100% - 48px) * ${(mensual / mx).toFixed(3)})"><span>plazo fijo ${nf(mensual, 2)} %/mes</span></div>` : ""}</div>` : ""}
+    ${inf.length && mensual ? `<div class="legend ag-ley"><span><i style="background:color-mix(in srgb, var(--neg) 75%, transparent)"></i>la inflación le ganó al plazo fijo</span><span><i style="background:color-mix(in srgb, var(--accent) 70%, transparent)"></i>el plazo fijo le ganó</span><span><i class="ag-ley-pf"></i>plazo fijo: ${nf(mensual, 2)} % por mes</span></div>` : ""}
     ${A.inflacionAnual ? `<p class="sub">Inflación de los últimos 12 meses: <b>${nf(A.inflacionAnual[1], 1)} %</b> (${fd(A.inflacionAnual[0]).slice(3)}).</p>` : ""}
     ${pf.length ? `<details class="fold"><summary><span>Tasas de plazo fijo por banco</span></summary><ul class="ag-pf">${pf.map((b) => `<li><span>${esc(b.b)}</span><b>${nf(b.tna, 1)} %</b></li>`).join("")}</ul></details>` : ""}</section>`;
 }

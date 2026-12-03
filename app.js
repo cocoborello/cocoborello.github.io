@@ -3,7 +3,8 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612032047";
+import { renderPro, alertasPropias } from "./pro.js?v=202612032100";
+import { abrirFicha, barras } from "./ficha.js?v=202612032100";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -109,6 +110,35 @@ function cd(t, a, b) {
   const { d, c } = DIVS[t];
   const cum = (x) => { let lo = 0, hi = d.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (d[m] <= x) { k = m; lo = m + 1; } else hi = m - 1; } return k < 0 ? 0 : c[k]; };
   return cum(b) - cum(a);
+}
+
+// ficha de "Hoy", "En el mes" y "En el año": cartera contra S&P y qué posiciones la movieron en ese período
+function fichaPeriodo(x, f0, A, o) {
+  const S = allSeries(), at = makeAt(S), hoyF = A.dates[A.dates.length - 1], por = {};
+  A.ab.forEach(({ e, c }) => {
+    const desdeF = e.f > f0 ? e.f : f0, p0 = e.f > f0 ? e.px : at(e.t, f0), p1 = c.v;
+    if (!(p0 > 0) || !(p1 > 0)) return;
+    const k = por[e.t] || (por[e.t] = { t: e.t, peso: 0, r: p1 / p0 - 1, nueva: e.f > f0 });
+    k.peso += A.pond ? e.q * p1 : 1; if (desdeF > f0) k.nueva = true;
+  });
+  const L = Object.values(por), tot = L.reduce((s, k) => s + k.peso, 0) || 1;
+  L.forEach((k) => { k.w = k.peso / tot; k.ap = k.w * k.r; });
+  L.sort((a, b) => b.ap - a.ap);
+  const dif = x.r - x.b, top = L.length > 10 ? L.slice(0, 5).concat(L.slice(-5)) : L;
+  const mejor = L[0], peor = L[L.length - 1];
+  const lect = `${dif >= 0 ? `<b class="pos">Le ganás al S&amp;P 500</b>` : `<b class="neg">Le perdés al S&amp;P 500</b>`} por ${nfmt(Math.abs(dif * 100))} puntos.${mejor && mejor.ap > 0 ? ` Lo que más sumó fue <b>${esc(mejor.t)}</b> (${pc(mejor.r)}).` : ""}${peor && peor.ap < 0 ? ` Lo que más restó fue <b>${esc(peor.t)}</b> (${pc(peor.r)}).` : ""}`;
+  const graf = A.dates.indexOf(f0);
+  abrirFicha({
+    titulo: `${o.label === "Cartera" ? "Cartera Nasper" : o.label} · ${x.lab.toLowerCase()}`, valor: pc(x.r), valorCls: cls(x.r), sub: x.inicio ? "desde el inicio" : `desde el ${fds(f0)}`,
+    cuerpo: barras([{ l: o.label, v: x.r, txt: pc(x.r), cl: "car", vc: cls(x.r) }, { l: "S&P 500", v: x.b, txt: pc(x.b), cl: "spy" }]),
+    lectura: lect,
+    extra: (L.length ? `<h3>Qué la movió</h3><p class="sub">Cuánto subió o bajó cada posición abierta en el período${L.length > 10 ? " (las 5 que más sumaron y las 5 que más restaron)" : ""}${A.pond ? "; el orden es por lo que aportó según su peso" : ""}.</p>
+      ${barras(top.map((k) => ({ l: k.t + (k.nueva ? " *" : ""), v: k.r, txt: pc(k.r), vc: cls(k.r) })))}${L.some((k) => k.nueva) ? `<p class="note">* Comprada dentro del período: cuenta desde la compra.</p>` : ""}` : "")
+      + (graf >= 0 && A.dates.length - graf > 3 ? `<h3>Cómo vino en el período</h3><div class="chart small" data-fch tabindex="0" aria-label="Cartera contra S&amp;P 500 en el período"><svg role="img"></svg><div class="tip" hidden></div></div>` : ""),
+    pie: `Precios en dólares al ${fds(hoyF)}. Las posiciones vendidas no se muestran.`,
+    alAbrir: (d) => { const box = d.querySelector("[data-fch]"); if (!box) return; const P0 = A.P[graf], B0 = A.B[graf];
+      lineChart(box, { dates: A.dates.slice(graf), fmt: (v, dd) => pc(v, dd), series: [{ name: "S&P 500", v: A.B.slice(graf).map((v) => v / B0 - 1), color: "var(--spy)", w: 1.75 }, { name: o.label, v: A.P.slice(graf).map((v) => v / P0 - 1), color: "var(--accent)", w: 2.5, area: true }] }); ro.observe(box); },
+  });
 }
 
 function analyze(entradas, S, hoy, div = DIVON) {
@@ -527,7 +557,9 @@ function renderDash(root, A, o) {
     const desde = (ini) => { let i = -1; for (let k = 0; k <= L; k++) if (A.dates[k] < ini) i = k; return i; };
     const per = (i0, lab) => { const inicio = i0 < 0; const j = inicio ? 0 : i0; const r = A.P[L] / A.P[j] - 1, b = A.B[L] / A.B[j] - 1; return { lab, r, b, inicio }; };
     const P = PR_ ? PR_.per : [per(L - 1, "Hoy"), per(desde(hoyF.slice(0, 7) + "-01"), "En el mes"), per(desde(hoyF.slice(0, 4) + "-01-01"), "En el año")];
-    perEl.innerHTML = P.map((x) => `<div class="per-c"><span class="lbl">${esc(x.lab)}${x.inicio ? " <small>(desde el inicio)</small>" : ""}</span><b class="${cls(x.r)}">${pc(x.r)}</b><span class="per-s">S&amp;P <b class="${cls(x.b)}">${pc(x.b)}</b><span class="per-x"> · ${x.r - x.b >= 0 ? "le ganás" : "le perdés"} por ${nfmt(Math.abs((x.r - x.b) * 100))} pts</span></span></div>`).join("");
+    perEl.innerHTML = P.map((x, i) => `<button type="button" class="per-c" data-per="${i}" aria-haspopup="dialog" aria-label="${esc(x.lab)}: ${pc(x.r)}, S&amp;P ${pc(x.b)}. Ver qué la movió"><span class="lbl">${esc(x.lab)}${x.inicio ? " <small>(desde el inicio)</small>" : ""}</span><b class="${cls(x.r)}">${pc(x.r)}</b><span class="per-s">S&amp;P <b class="${cls(x.b)}">${pc(x.b)}</b><span class="per-x"> · ${x.r - x.b >= 0 ? "le ganás" : "le perdés"} por ${nfmt(Math.abs((x.r - x.b) * 100))} pts</span></span></button>`).join("");
+    const ini = [A.dates[L - 1], A.dates[Math.max(0, desde(hoyF.slice(0, 7) + "-01"))], A.dates[Math.max(0, desde(hoyF.slice(0, 4) + "-01-01"))]];
+    perEl.querySelectorAll("[data-per]").forEach((b) => (b.onclick = () => fichaPeriodo(P[+b.dataset.per], ini[+b.dataset.per], A, o)));
     perEl.hidden = false;
   } else { perEl.innerHTML = ""; perEl.hidden = true; }
   // saldo de la cartera (Mi cartera, con cantidades cargadas)
@@ -609,7 +641,8 @@ function renderDash(root, A, o) {
     lineChart(q("dd"), { dates: sl(A.dates), fmt: (v, d) => pcu(v, d), neg: true, emptyMsg: "",
       series: [{ name: "S&P 500", v: sl(A.ddB || []), color: "var(--spy)", w: 1.25 }, { name: o.label, v: sl(A.dd || []), color: "var(--neg)", w: 1.75, area: true }] });
   };
-  q("per").querySelectorAll("button").forEach((b) => (b.onclick = () => { root._per = +b.dataset.p; q("per").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawPer(); }));
+  const perB = root.querySelectorAll('[data-k="per"] button[data-p]');
+  perB.forEach((b) => (b.onclick = () => { root._per = +b.dataset.p; perB.forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawPer(); }));
   if (has) drawPer(); else { lineChart(q("chart"), { dates: [], series: [], fmt: pc, emptyMsg: o.emptyMsg }); lineChart(q("dd"), { dates: [], series: [], fmt: pc, emptyMsg: "" }); }
   q("ddNow").textContent = has ? `hoy ${pcu(M.curdd)} · peor ${pcu(M.mdd)}` : "";
 

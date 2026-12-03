@@ -70,3 +70,26 @@ for (const tema of ["dark", "light"]) {
     expect(errores).toEqual([]);
   });
 }
+
+test("fichas: Hoy/mes/año de Resumen y brecha de Inicio se abren con más información", async ({ page }) => {
+  const errores = await abrir(page);
+  await page.locator("#mkBrecha").click();
+  await expect(page.locator("#fichaDlg h2")).toHaveText("Brecha cambiaria");
+  await page.keyboard.press("Escape");
+  await solapa(page, "coco");
+  const t = page.locator("#dCoco [data-per]");
+  await expect(t).toHaveCount(3);
+  await t.nth(2).click();
+  const d = page.locator("#fichaDlg");
+  await expect(d).toBeVisible();
+  await expect(d).toContainText("Qué la movió");
+  await page.addScriptTag({ content: AXE });
+  const r = await page.evaluate(() => window.axe.run(document.querySelector("#fichaDlg"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+  expect(r.violations.map((x) => `${x.id} ${x.nodes[0] && x.nodes[0].target}`)).toEqual([]);
+  await d.locator("[data-cerrar-dlg]").click();
+  // los períodos del gráfico Evolución siguen andando
+  const b1 = page.locator('#dCoco button[data-p="0"]');
+  await b1.click();
+  await expect(b1).toHaveAttribute("aria-pressed", "true");
+  expect(errores).toEqual([]);
+});
