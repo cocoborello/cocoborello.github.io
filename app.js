@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612031935";
+import { renderPro, alertasPropias } from "./pro.js?v=202612031954";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -430,19 +430,20 @@ function dashHTML(label, subs) {
   </div>
   <div class="sp" data-sp="ana" hidden>
 
-  <section class="card">
-    <div class="card-h"><h2>Indicadores clave</h2><span class="sub" data-k="mNote"></span></div>
-    <div class="info" data-k="mInfo" hidden></div>
-    <div class="tbl-wrap"><table class="mtab" data-k="metrics"></table></div>
-    <p class="note">— = todavía no hay datos suficientes (el motivo figura debajo del nombre) · n/a = no corresponde al S&amp;P 500.</p>
-  </section>
+  <div data-k="anaPro"></div>
   <section class="card">
     <div class="card-h"><h2>Rendimiento mensual</h2><span class="sub">cartera (S&amp;P 500 al tocar)</span></div>
-    <div class="tbl-wrap" data-k="months"></div>
+    <div class="tbl-wrap" data-k="months" tabindex="0" role="region" aria-label="Tabla de rendimiento mensual"></div>
   </section>
   <div data-k="riesgo"></div>
   <div data-k="extraAna"></div>
   <div data-k="val31"></div>
+  <details class="card fold an-tabla">
+    <summary><span>Tabla completa de indicadores</span> <span class="sub" data-k="mNote"></span></summary>
+    <div class="info" data-k="mInfo" hidden></div>
+    <div class="tbl-wrap" tabindex="0" role="region" aria-label="Tabla completa de indicadores"><table class="mtab" data-k="metrics"></table></div>
+    <p class="note">— = todavía no hay datos suficientes (el motivo figura debajo del nombre) · n/a = no corresponde al S&amp;P 500.</p>
+  </details>
   <details class="card fold">
     <summary><span>Cómo leer los indicadores</span></summary>
     <dl class="gl">
@@ -459,6 +460,14 @@ function dashHTML(label, subs) {
       <dt>Captura alcista y bajista</dt><dd>En los días que el S&amp;P sube, qué parte de esa suba captura la cartera; en los que baja, qué parte de la baja sufre. Ideal: alcista arriba de 100 % y bajista abajo de 100 %.</dd>
       <dt>Profit factor</dt><dd>Lo ganado en las posiciones ganadoras dividido por lo perdido en las perdedoras. Arriba de 1, gana más de lo que pierde.</dd>
       <dt>¿Por qué algunos dicen "—"?</dt><dd>Varios indicadores necesitan historia para ser confiables: los de riesgo (volatilidad, Sharpe, beta, alfa y otros) se muestran con 20 ruedas, cerca de 1 mes; el anualizado y el Calmar, con 63 ruedas, unos 3 meses. Otros dependen de que haya posiciones en pérdida o en ganancia. Cada uno explica su motivo en la tabla.</dd>
+      <dt>Historia real o pesos de hoy</dt><dd>"Historia real" usa lo que pasó desde la primera compra. "Pesos de hoy · 1 año" calcula cómo se habría movido la cartera actual en el último año: sirve aunque la cartera sea nueva.</dd>
+      <dt>Omega</dt><dd>Todo lo ganado por encima de la tasa sin riesgo dividido por todo lo perdido por debajo. Arriba de 1, gana más de lo que pierde; arriba de 1,5, muy bien.</dd>
+      <dt>Ulcer index</dt><dd>Mide el "dolor" de las caídas: cuán hondas fueron y cuánto duraron. Más bajo es mejor.</dd>
+      <dt>VaR y CVaR al 95 %</dt><dd>Un día malo: en 19 de cada 20 ruedas no se cayó más que el VaR. El CVaR es el promedio de las ruedas que sí fueron peores.</dd>
+      <dt>Tail ratio</dt><dd>Compara los mejores días con los peores (el 5 % de cada punta). Arriba de 1, las subas fuertes son más grandes que las bajas fuertes.</dd>
+      <dt>Factor de recuperación</dt><dd>Rendimiento total dividido por la caída máxima: cuántas veces se recuperó lo perdido en el peor momento.</dd>
+      <dt>Ganancia / dolor</dt><dd>La suma de todos los días dividida por la suma de los días en baja. Positivo y alto = la cartera avanzó mucho más de lo que retrocedió.</dd>
+      <dt>Volatilidad móvil</dt><dd>La volatilidad de las últimas 20 ruedas, día por día: muestra si la cartera está más tranquila o más movida que antes.</dd>
       <dt>Posiciones efectivas</dt><dd>A cuántas posiciones de igual peso equivale la cartera. Más alto = más diversificada.</dd>
     </dl>
   </details>
@@ -554,7 +563,7 @@ function renderDash(root, A, o) {
   q("pdf").hidden = !has;
   // funciones profesionales: mapa de calor, calendario, objetivo, alertas de precio, riesgo, valuación, reporte
   try {
-    renderPro(root, A, o, { q, S: allSeries(), G: groupLots(A.ab, false).sort((a, b) => b.w - a.w), CAL, SECT, nombre, esc, pc, pcu, usd, usdS, p2, fd, fds, cls, dec, uid: window.__auth && window.__auth.uid, divon: DIVON, today: today() });
+    renderPro(root, A, o, { q, lineChart, ro, S: allSeries(), G: groupLots(A.ab, false).sort((a, b) => b.w - a.w), CAL, SECT, nombre, esc, pc, pcu, usd, usdS, p2, fd, fds, cls, dec, uid: window.__auth && window.__auth.uid, divon: DIVON, today: today() });
   } catch (e) { console.error("pro", e); }
   q("alerts").innerHTML = o.alertsHTML ? o.alertsHTML(A) : "";
   if (o.onAlerts) o.onAlerts(root);

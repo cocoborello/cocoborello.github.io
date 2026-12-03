@@ -37,3 +37,24 @@ test.describe("sin conexión", () => {
     await context.setOffline(false);
   });
 });
+
+for (const tema of ["dark", "light"]) {
+  test(`Análisis de la Cartera Nasper: recuadros, gráficos y accesibilidad (${tema})`, async ({ page }) => {
+    const errores = await abrir(page, { ls: { "cc.tema": tema } });
+    await solapa(page, "coco");
+    await page.click('#dCoco [data-st="ana"]');
+    const an = page.locator('#dCoco [data-k="anaPro"]');
+    await expect(an.locator(".an-hero")).toBeVisible();
+    await expect(an.locator(".an-top .an-t")).toHaveCount(4);
+    expect(await an.locator(".an-grid .an-t").count()).toBeGreaterThanOrEqual(24);
+    await expect(an.locator('[data-an="ev"] svg polyline').first()).toBeAttached();
+    // cambiar de base de cálculo vuelve a dibujar sin errores
+    const sim = an.locator('[data-ab="sim"]');
+    if (await sim.isEnabled()) { await sim.click(); await expect(sim).toHaveAttribute("aria-pressed", "true"); }
+    await page.addScriptTag({ content: AXE });
+    const r = await page.evaluate(() => window.axe.run(document.querySelector('#dCoco [data-sp="ana"]'), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+    const v = r.violations.map((x) => `${x.id} (${x.nodes.length}) ${x.nodes[0] && x.nodes[0].target}`);
+    expect(v, v.join("\n")).toEqual([]);
+    expect(errores).toEqual([]);
+  });
+}

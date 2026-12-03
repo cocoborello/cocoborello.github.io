@@ -1691,3 +1691,42 @@ dialog.gcfg.ag-det:has(.bf-datos) { width: min(1100px, calc(100vw - 24px)); }
 @media (max-width: 560px) { .met-g { grid-template-columns: 1fr 1fr; } }
 
 .mudanza { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); font-size: 14px; line-height: 1.45; }
+/* ================= Análisis: panorama, gráficos y recuadros de métricas (analisis.js) ================= */
+.an-hero .card-h { flex-wrap: wrap; gap: 10px; }
+.an-base { margin: -4px 0 14px; }
+.an-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.an-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.an-t { position: relative; min-width: 0; padding: 14px 14px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); display: grid; gap: 2px; align-content: start; }
+.an-top .an-t { padding: 16px; background: linear-gradient(160deg, var(--surface-3), var(--surface-2)); }
+.an-t-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 0; }
+.an-t small { font-size: 13px; line-height: 1.25; color: var(--mut); font-weight: 500; min-width: 0; }
+.an-t b { font: 800 28px/1.1 var(--f-num); font-variant-numeric: tabular-nums; margin-top: 4px; white-space: nowrap; }
+.an-top .an-t b { font-size: 34px; }
+.an-t i { font-style: normal; font-size: 12px; color: var(--mut); }
+.an-t.vacio b { color: var(--mut); opacity: .6; }
+.an-t.vacio { border-style: dashed; background: transparent; }
+.an-chip { flex: none; font: 700 10.5px/1 var(--f); padding: 4px 7px; border-radius: 999px; letter-spacing: .02em; }
+.an-chip.bueno { color: var(--pos); background: var(--pos-soft); }
+.an-chip.normal { color: var(--warn); background: rgba(245,185,66,.14); }
+.an-chip.flojo { color: var(--neg); background: var(--neg-soft); }
+.an-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.an-charts { margin-top: 16px; }
+.an-charts > .card { margin: 0; min-width: 0; }
+.sp > div > .card.an-g { margin-top: 16px; }
+.an-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.an-svg text { font: 500 12px var(--f); fill: var(--mut); }
+.an-svg .an-lbl { font-weight: 700; fill: var(--ink); }
+.an-ap { display: grid; gap: 8px; }
+.an-ap-f { display: grid; grid-template-columns: 62px minmax(0, 1fr) 74px; align-items: center; gap: 10px; }
+.an-ap-f b { font: 700 15px var(--f-num); text-align: right; font-variant-numeric: tabular-nums; }
+.an-ap-t { position: relative; height: 12px; border-radius: 6px; background: var(--surface-2); }
+.an-ap-t::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+.an-ap-t i { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+.an-ap-t i.pos { background: var(--pos); } .an-ap-t i.neg { background: var(--neg); }
+.an-tabla summary .sub { margin-left: 8px; font-weight: 400; }
+@media (max-width: 899px) { .an-charts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .an-top, .an-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .an-t { padding: 12px; } .an-t b { font-size: 25px; } .an-top .an-t b { font-size: 29px; }
+  .an-t small { font-size: 12px; }
+}
