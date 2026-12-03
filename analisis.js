@@ -91,6 +91,20 @@ const NIV = { b: ["bueno", "Bueno"], n: ["normal", "Normal"], f: ["flojo", "Floj
 function nivel(v, bueno, normal, menorEsMejor) { if (!fin(v)) return null; if (menorEsMejor) return v <= bueno ? "b" : v <= normal ? "n" : "f"; return v >= bueno ? "b" : v >= normal ? "n" : "f"; }
 function chip(nv) { return nv ? `<span class="an-chip ${NIV[nv][0]}">${NIV[nv][1]}</span>` : ""; }
 
+// cuánto ganó la cartera y cuánto el S&P 500 en la última semana, mes, 3 meses, 6 meses y año
+function periodos(r, b, o, X) {
+  const n = r.length, P = [["Última semana", 5], ["Último mes", 21], ["3 meses", 63], ["6 meses", 126], ["1 año", 252]].filter(([, k]) => k <= n);
+  if (n < 5) return `<div class="empty">Aparece con al menos una semana de historia.</div>`;
+  if (n > 5 && !P.some(([, k]) => k === n) && n < 252) P.push(["Todo", n]);
+  const acum = (a, k) => a.slice(n - k).reduce((p, x) => p * (1 + x), 1) - 1;
+  const F = P.map(([l, k]) => ({ l, c: acum(r, k), s: acum(b, k) })), mx = Math.max(1e-6, ...F.flatMap((f) => [Math.abs(f.c), Math.abs(f.s)]));
+  const barra = (v, cl) => `<div class="an-pp-t"><i class="${cl}" style="${v >= 0 ? "left:50%" : "right:50%"};width:${((Math.abs(v) / mx) * 50).toFixed(1)}%"></i></div>`;
+  const gana = F.filter((f) => f.c > f.s).length;
+  return `<div class="an-pp">${F.map((f) => `<div class="an-pp-f"><div class="an-pp-h"><span>${f.l}</span><span class="an-pp-d ${f.c >= f.s ? "pos" : "neg"}">${f.c >= f.s ? "le gana" : "pierde"} por ${X.pc(Math.abs(f.c - f.s), 1).replace(/^[+−-]/, "").replace("%", " pts")}</span></div>
+      <div class="an-pp-r"><small>${X.esc(o.label)}</small>${barra(f.c, "car")}<b class="${X.cls(f.c)}">${X.pc(f.c, 1)}</b></div>
+      <div class="an-pp-r"><small>S&amp;P 500</small>${barra(f.s, "spy")}<b>${X.pc(f.s, 1)}</b></div></div>`).join("")}</div>
+    <p class="note">La cartera le ganó al S&amp;P 500 en ${gana} de ${F.length} períodos.</p>`;
+}
 function histo(r, b, X, W) {
   const lim = Math.max(0.01, percentil(r.concat(b).map(Math.abs).sort((x, y) => x - y), 0.98)), nb = W < 420 ? 13 : 17, H = 190, m = { l: 8, r: 8, t: 10, b: 26 };
   const cnt = (a) => { const c = new Array(nb).fill(0); a.forEach((x) => { const i = Math.max(0, Math.min(nb - 1, Math.floor(((x + lim) / (2 * lim)) * nb))); c[i]++; }); return c.map((v) => v / a.length); };
@@ -220,8 +234,7 @@ export function renderAnalisis(el, A, o, X) {
         <div class="chart" data-an="ev" tabindex="0" aria-label="Rendimiento acumulado contra el S&P 500"><svg role="img"></svg><div class="tip" hidden></div></div></section>
       <section class="card"><div class="card-h"><h2>Caída desde el máximo</h2><span class="sub">peor ${pcu(M.mdd)}${M.largo ? ` · ${M.largo} ruedas la más larga` : ""}</span></div>
         <div class="chart" data-an="dd" tabindex="0" aria-label="Caída desde el máximo"><svg role="img"></svg><div class="tip" hidden></div></div></section>
-      <section class="card"><div class="card-h"><h2>Cómo se reparten los días</h2><span class="sub">barras: cartera · línea: S&amp;P</span></div>${B.r.length >= 5 ? `<div class="an-sv" data-sv="histo"></div>` : `<div class="empty">Aparece con al menos 5 ruedas.</div>`}
-        <p class="note">Cada barra es la cantidad de ruedas con esa suba o baja. Más barras lejos del centro = más movida.${fin(M.skew) ? ` Asimetría ${dec(M.skew, 2)}: ${M.skew > 0.1 ? "más días de suba fuerte que de baja fuerte." : M.skew < -0.1 ? "las bajas fuertes pesan más que las subas fuertes." : "parecida para los dos lados."}` : ""}</p></section>
+      <section class="card"><div class="card-h"><h2>Cartera vs S&amp;P por período</h2><span class="sub">${base === "sim" ? "pesos de hoy" : "historia real"}</span></div>${periodos(B.r, B.b, o, X)}</section>
       <section class="card"><div class="card-h"><h2>Volatilidad móvil</h2><span class="sub">20 ruedas, anualizada</span></div>
         ${M.rv && M.rv.length > 1 ? `<div class="legend"><span><i style="background:var(--accent)"></i>${esc(o.label)} <b>${pcu(M.rv[M.rv.length - 1])}</b></span><span><i style="background:var(--spy)"></i>S&amp;P 500 <b>${pcu(M.rvB[M.rvB.length - 1])}</b></span></div><div class="chart small" data-an="rv" tabindex="0" aria-label="Volatilidad móvil"><svg role="img"></svg><div class="tip" hidden></div></div>` : `<div class="empty">Aparece con 21 ruedas de historia.</div>`}</section>
       <section class="card"><div class="card-h"><h2>Aporte al rendimiento</h2><span class="sub">por activo</span></div>${aportes(A, X)}</section>

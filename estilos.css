@@ -1746,3 +1746,15 @@ dialog.gcfg.ag-det:has(.bf-datos) { width: min(1100px, calc(100vw - 24px)); }
 .met-ft i { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
 .met-fr b { text-align: right; font: 700 15px var(--f-num); font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .met-fr { grid-template-columns: minmax(0, 1fr) 3em; } .met-ft { grid-column: 1 / -1; grid-row: 2; } }
+/* Análisis: cartera vs S&P por período */
+.an-pp { display: grid; gap: 14px; }
+.an-pp-f { display: grid; gap: 5px; }
+.an-pp-h { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 14px; }
+.an-pp-d { font-weight: 600; font-size: 12.5px; }
+.an-pp-r { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4.6em; align-items: center; gap: 8px; }
+.an-pp-r small { font-size: 12px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-pp-r b { font: 700 15px var(--f-num); text-align: right; font-variant-numeric: tabular-nums; }
+.an-pp-t { position: relative; height: 10px; border-radius: 5px; background: var(--surface-2); }
+.an-pp-t::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+.an-pp-t i { position: absolute; top: 0; bottom: 0; border-radius: 5px; }
+.an-pp-t i.car { background: var(--accent); } .an-pp-t i.spy { background: var(--spy); }
