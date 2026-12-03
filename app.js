@@ -3,7 +3,7 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612032000";
+import { renderPro, alertasPropias } from "./pro.js?v=202612032007";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -389,7 +389,8 @@ function dashHTML(label, subs) {
       <div class="vs-box"><div class="lbl">S&amp;P 500 mismas fechas</div><div class="mid" data-k="spy">—</div><div class="sub" data-k="since"></div></div>
     </div>
     <div class="per" data-k="per"></div>
-    <div class="kpis" data-k="kpis"></div>
+    <div data-k="kpis" hidden></div>
+    <button type="button" class="ver-ana" data-k="verAna" hidden><span><b>Análisis completo</b><small>30 métricas con semáforo y 6 gráficos: riesgo, caídas, eficiencia y frente al S&amp;P 500</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <div class="hero-foot"><div class="seg-p" role="group" aria-label="Cómo se calcula" data-k="divtg"><button type="button" data-dv="0">Solo precio</button><button type="button" data-dv="1">Con dividendos</button></div><span class="hero-acts"><button class="btn ghost sm" type="button" data-k="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12-4 4m4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Compartir</button><button class="btn ghost sm" type="button" data-k="pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></svg>Reporte PDF</button></span></div>
   </section>
   <div data-k="alerts"></div>
@@ -514,7 +515,9 @@ function renderDash(root, A, o) {
   const vsL = root.querySelector(".vs-box .lbl"); if (vsL) vsL.textContent = PR_ ? "Si la ponías en el S&P 500" : "S&P 500 mismas fechas";
   const ex = has ? totR - totB : null;
   root.querySelector(".hero").classList.toggle("vacio", !has);
-  q("dd").hidden = !has; if (q("dd").previousElementSibling) q("dd").previousElementSibling.hidden = !has;
+  // la caída desde el máximo ahora vive en Análisis: el Resumen queda más liviano
+  q("dd").hidden = true; if (q("dd").previousElementSibling) q("dd").previousElementSibling.hidden = true;
+  q("verAna").hidden = !has; q("verAna").onclick = () => showSub(root, "ana", true);
   q("dif").innerHTML = !has ? `<div class="hero-empty"><b>${esc(o.label === "Cartera" ? "Todavía no hay operaciones" : "Tu cartera está vacía")}</b><span>${esc(o.emptyMsg || "")}</span></div>` : has ? `<span class="delta ${ex >= 0 ? "pos" : "neg"}">${ex >= 0 ? "▲" : "▼"} ${pts(ex)} ${ex >= 0 ? "por encima" : "por debajo"} del S&amp;P</span>` : "";
 
   // rendimiento por período: hoy, este mes y en el año, contra el S&P 500
