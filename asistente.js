@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Nasper, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612032232";
-import { puntaje } from "./fundamental.js?v=202612032232";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612032253";
+import { puntaje } from "./fundamental.js?v=202612032253";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -377,7 +377,7 @@ async function chequeo(d) {
 function mercadoVivo(d) {
   const V = window.__vivo; if (!V || !V.p) return mercado(d);
   const P = V.p, A = V.a || {}, ch = (k) => (P[k] > 0 && A[k] > 0 ? P[k] / A[k] - 1 : null);
-  const hora = V.ts ? new Date(V.ts).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+  const hora = V.ts ? new Date(V.ts).toLocaleTimeString((window.LOC || "es-AR"), { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
   let h = `<p><b>El mercado ${V.abierto ? "ahora" : "en la última rueda"}</b> <span class="as-s">${V.abierto ? "en vivo" : "cerrado"}${hora ? " · " + hora : ""}</span></p><ul>`;
   const ix = [["^GSPC", "S&P 500"], ["^IXIC", "Nasdaq"], ["^DJI", "Dow Jones"]].filter(([k]) => ch(k) != null);
   if (ix.length) h += `<li>${ix.map(([k, n]) => `${n} <b class="${cl(ch(k))}">${pc(ch(k), 2)}</b>`).join(" · ")}</li>`;

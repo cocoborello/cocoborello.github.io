@@ -108,7 +108,7 @@ export function montarCapa(ctx) {
   const FIB = [[0, "#8a97ad"], [0.236, "#ff6b81"], [0.382, "#f5b942"], [0.5, "#2ee59d"], [0.618, "#22d3ee"], [0.786, "#4c8dff"], [1, "#8a97ad"]];
   const FIBX = [[1.272, "#c084fc"], [1.618, "#f472b6"]];
   const fibNiveles = (dw) => FIB.concat(dw.e ? FIBX : []).map(([r, col]) => ({ r, col, p: r <= 1 ? dw.b.p - (dw.b.p - dw.a.p) * r : dw.b.p + (dw.b.p - dw.a.p) * (r - 1) }));
-  const pct = (r) => (r * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 }) + "%";
+  const pct = (r) => (r * 100).toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 1 }) + "%";
   const entre = (dw) => {
     const ret = fibNiveles(dw).filter((v) => v.r <= 1).sort((p, q) => p.p - q.p), hoy = d.c[n - 1];
     return { hoy, abajo: ret.filter((v) => v.p <= hoy).pop(), arriba: ret.find((v) => v.p > hoy) };

@@ -65,7 +65,7 @@ export function comportamiento(lista, valorHoy, hoy, S = {}) {
 }
 
 const escM = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const nf = (x, d = 0) => (x == null || !isFinite(x) ? "—" : Number(x).toLocaleString("es-AR", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const nf = (x, d = 0) => (x == null || !isFinite(x) ? "—" : Number(x).toLocaleString((window.LOC || "es-AR"), { minimumFractionDigits: d, maximumFractionDigits: d }));
 const usd = (x) => (x == null || !isFinite(x) ? "—" : (x < 0 ? "−" : "+") + "US$ " + nf(Math.abs(x), 2));
 const chip = (estado) => {
   const T = { ok: "Saludable", mirar: "Para mirar", mal: "Atención", info: "Pocos datos" };

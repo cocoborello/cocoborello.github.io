@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612032232";
-import { renderFundamental } from "./fundamental.js?v=202612032232";
-import { montarCapa } from "./capa.js?v=202612032232";
+import * as I from "./indicadores.js?v=202612032253";
+import { renderFundamental } from "./fundamental.js?v=202612032253";
+import { montarCapa } from "./capa.js?v=202612032253";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -362,7 +362,7 @@ async function dibujar() {
     rightPriceScale: { borderColor: T.line },
     timeScale: { borderColor: T.line, rightOffset: 8, timeVisible: !!d.iv, secondsVisible: false },
     crosshair: { mode: st.iman ? ((LW.CrosshairMode && LW.CrosshairMode.MagnetOHLC) ?? 1) : 0 },
-    localization: { locale: "es-AR", dateFormat: "dd/MM/yy" },
+    localization: { locale: (window.LOC || "es-AR"), dateFormat: "dd/MM/yy" },
   });
   const time = d.t, pts = (arr, off = 0) => arr.map((v, i) => (v == null || i + off < 0 ? { time: time[i] } : { time: time[i], value: v })).filter((p) => p.time);
   const line = (data, color, w = 1.5, pane = 0, extra = {}) => { const s = chart.addSeries(LW.LineSeries, { color, lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane); s.setData(data); if (pane > 0) s.priceScale().applyOptions({ mode: 0 }); return s; };

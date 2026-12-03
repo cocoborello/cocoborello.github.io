@@ -3,8 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612032232";
-import { abrirFicha, barras } from "./ficha.js?v=202612032232";
+import { renderPro, alertasPropias } from "./pro.js?v=202612032253";
+import { renderEmpresas } from "./empresas.js?v=202612032253";
+import { abrirFicha, barras } from "./ficha.js?v=202612032253";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -470,6 +471,7 @@ function dashHTML(label, subs) {
   <div data-k="palert"></div>
   </div>
   <div class="sp" data-sp="ana" hidden>
+  <div data-k="empresas"></div>
 
   <div data-k="anaPro"></div>
   <section class="card">
@@ -634,7 +636,7 @@ function renderDash(root, A, o) {
       let j0 = 0;
       if (p === "ytd") { const y = (A.dates[n - 1] || "").slice(0, 4); j0 = Math.max(0, A.dates.findIndex((d) => d >= y + "-01-01") - 1); } else if (p) j0 = Math.max(0, n - 1 - p);
       const fechas = A.dates.slice(j0), D = PR_.diario(fechas), L = fechas.length - 1;
-      const corto = (v) => { const x = v * PREF.factor(false), a = Math.abs(x); return a >= 1e6 ? `${(x / 1e6).toLocaleString("es-AR", { maximumFractionDigits: 1 })} M` : a >= 1e3 ? `${(x / 1e3).toLocaleString("es-AR", { maximumFractionDigits: 0 })} mil` : `${Math.round(x)}`; };
+      const corto = (v) => { const x = v * PREF.factor(false), a = Math.abs(x); return a >= 1e6 ? `${(x / 1e6).toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 1 })} M` : a >= 1e3 ? `${(x / 1e3).toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })} mil` : `${Math.round(x)}`; };
       const g = D.saldo[L] - D.aportado[L];
       q("leg").innerHTML = `<span><i style="background:var(--accent)"></i>Saldo <b class="${cls(g)}">${usd(D.saldo[L])}</b></span><span><i style="background:#f5b942"></i>Capital aportado <b>${usd(D.aportado[L])}</b></span><span><i style="background:var(--spy)"></i>Misma plata en el S&amp;P 500 <b>${usd(D.spy[L])}</b></span>`;
       lineChart(q("chart"), { dates: fechas, fmt: (v) => usd(v), fmtAxis: corto, emptyMsg: o.emptyMsg,
@@ -1071,7 +1073,7 @@ async function cargarVivo() {
   if (JSON.stringify(v.p) === antes) return false;
   document.dispatchEvent(new CustomEvent("vivo", { detail: v })); return true;
 }
-const horaVivo = () => { if (!VIVO || !VIVO.ts) return ""; const d = new Date(VIVO.ts); return isNaN(d) ? "" : d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }); };
+const horaVivo = () => { if (!VIVO || !VIVO.ts) return ""; const d = new Date(VIVO.ts); return isNaN(d) ? "" : d.toLocaleTimeString((window.LOC || "es-AR"), { hour: "2-digit", minute: "2-digit", hour12: false }); };
 // etiqueta de la fecha de los precios: "En vivo · 15:05" con el mercado abierto, si no "Precios al dd/mm/aaaa"
 const chipPrecios = (hoy) => VIVO && VIVO.abierto && VIVO.fecha === hoy && (Date.now() - new Date(VIVO.ts)) < 40 * 60e3
   ? `<span class="chip live" title="Cotización de la rueda de hoy, se actualiza sola cada pocos minutos">En vivo · ${horaVivo()} h</span>`
@@ -1127,6 +1129,8 @@ function renderCoco() {
       nuevas.length ? `<button class="btn ghost sm" type="button" data-seen>Marcar novedades como vistas</button>` : ""),
     onAlerts: (root) => { const b = root.querySelector("[data-seen]"); if (b) b.onclick = () => { LS.set("cc.seenOps", JSON.stringify(keys)); renderCoco(); }; },
     more: { label: "Estrategia", ids: ["howCard", "instalar"] }, emptyMsg: "El gráfico arranca con la primera compra, desde el 30 de noviembre.", emptyPos: "Sin posiciones abiertas por ahora." });
+  { const sl = $("dCoco").querySelector('[data-k="empresas"]'), abE = (D.entradas || []).filter((e) => e.fv == null), k = abE.map((e) => e.t + e.f).join();
+    if (sl && sl.dataset.k2 !== k) { sl.dataset.k2 = k; renderEmpresas(sl, abE); } }
   $("slots").innerHTML = Array.from({ length: MAX }, (_, i) => { const x = ab[i]; return x ? `<div class="slot on"><b>${esc(x.e.t)}</b><span class="${cls(x.c.r)}">${pc(x.c.r)}</span></div>` : `<div class="slot"><b style="color:var(--mut)">Libre</b><span>lugar ${i + 1}</span></div>`; }).join("");
   $("slotChip").textContent = `${ab.length} de ${MAX} ocupados`;
   $("slotTxt").textContent = "Hasta 2 incorporaciones por mes. Cada venta libera una posición.";
@@ -1506,9 +1510,9 @@ const tonoDe = (n) => n.s || (TONO_P.test(n.ti) && !TONO_N.test(n.ti) ? "pos" : 
 const TONO_TXT = { pos: ["▲", "Positiva"], neg: ["▼", "Negativa"], neu: ["●", "Neutral"] };
 // cuándo salió: "hoy 11:05", "ayer 18:30" o "28/11 10:00" (hora de tu celular); sin hora, "hoy", "ayer" o "hace N días"
 const hace = (f, h) => {
-  if (h) { const t = new Date(h); if (!isNaN(t)) { const loc = (x) => x.toLocaleDateString("en-CA"), hh = t.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }), y = new Date(Date.now() - 864e5);
+  if (h) { const t = new Date(h); if (!isNaN(t)) { const loc = (x) => x.toLocaleDateString("en-CA"), hh = t.toLocaleTimeString((window.LOC || "es-AR"), { hour: "2-digit", minute: "2-digit", hour12: false }), y = new Date(Date.now() - 864e5);
     const min = Math.round((Date.now() - t) / 6e4); if (min >= 0 && min < 60) return min <= 1 ? "recién" : `hace ${min} min`;
-    return loc(t) === loc(new Date()) ? `hoy ${hh}` : loc(t) === loc(y) ? `ayer ${hh}` : `${t.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })} ${hh}`; } }
+    return loc(t) === loc(new Date()) ? `hoy ${hh}` : loc(t) === loc(y) ? `ayer ${hh}` : `${t.toLocaleDateString((window.LOC || "es-AR"), { day: "2-digit", month: "2-digit" })} ${hh}`; } }
   const d = Math.round((new Date(today()) - new Date(f)) / 864e5); return d <= 0 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`; };
 window.__hace = hace;
 function newsHTML(list, emptyMsg) {

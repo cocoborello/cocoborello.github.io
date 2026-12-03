@@ -15,7 +15,7 @@
 
   // Formateadores de números en caché: toLocaleString arma uno nuevo en cada llamada y es lento en celulares.
   const NFC = {};
-  window.nfAR = (v, min, max) => { const k = min + "," + max; return (NFC[k] || (NFC[k] = new Intl.NumberFormat("es-AR", { minimumFractionDigits: min, maximumFractionDigits: max }))).format(v); };
+  window.nfAR = (v, min, max) => { const k = min + "," + max; return (NFC[k] || (NFC[k] = new Intl.NumberFormat((window.LOC || "es-AR"), { minimumFractionDigits: min, maximumFractionDigits: max }))).format(v); };
   const fx = (v, d) => window.nfAR(Number(v), d, d);
   // Los CEDEAR cotizan en pesos al dólar CCL (cable). Por eso:
   //  · en pesos, los montos se pasan con el CCL (da lo mismo que muestra el broker en pesos);

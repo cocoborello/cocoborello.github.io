@@ -489,7 +489,7 @@ async function run() {
     BONOSIMP = Object.entries(acc).filter(([, a]) => a.vn > 0.5).map(([t, a]) => ({ t, vn: Math.round(a.vn), pc: isFinite(a.costo) && a.costo > 0 ? round((a.costo / a.vn) * 100, 2) : null, imp: 1, ...(a.gen ? { g: 1, mon: a.gen.mon } : {}) }));
     BONOSVENDIDOS = Object.entries(acc).filter(([, a]) => a.vn <= 0.5).map(([t]) => t); // el archivo dice que ya no los tenés
   }
-  const bonosTxt = BONOSIMP.length ? ` <br>También encontré <b>${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono, letra u ON" : "bonos, letras y ON"}</b> (${BONOSIMP.map((b) => `${esc(b.t)}: ${b.vn.toLocaleString("es-AR")} nominales${b.mon === "ARS" ? " en pesos" : ""}`).join(", ")}). Al guardar se suman a <b>Tus bonos y ON</b>, en la solapa Argentina → Mi renta, donde ves cuánto valen hoy y cuándo cobrás.` : "";
+  const bonosTxt = BONOSIMP.length ? ` <br>También encontré <b>${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono, letra u ON" : "bonos, letras y ON"}</b> (${BONOSIMP.map((b) => `${esc(b.t)}: ${b.vn.toLocaleString((window.LOC || "es-AR"))} nominales${b.mon === "ARS" ? " en pesos" : ""}`).join(", ")}). Al guardar se suman a <b>Tus bonos y ON</b>, en la solapa Argentina → Mi renta, donde ves cuánto valen hoy y cuándo cobrás.` : "";
   if (!ops.length && !divRows.length) {
     if (BONOSIMP.length) { RESULT = []; DIVRES = []; MERGED = fifo(combinar(M().list(), [])); PEND = [...skip.pend]; show([], "No encontré compras ni ventas de acciones o CEDEARs." + bonosTxt + (PEND.length ? `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa. Revisá que el código esté bien escrito.</div>` : "") + skipText(skip, start)); return; }
     show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return;
@@ -606,7 +606,7 @@ async function run() {
   const nAct = new Set(RESULT.filter((e) => e.pv == null).map((e) => e.t)).size;
   let txt = `Encontré ${nC} ${nC === 1 ? "compra" : "compras"} y ${nV} ${nV === 1 ? "venta" : "ventas"}${unidas ? ` (uní ${filas} boletos partidos en ${ops.length} operaciones: mismo activo y mismo día)` : ""}. Quedan <b>${nAct} ${nAct === 1 ? "activo" : "activos"} en cartera</b>${ab > nAct ? ` (${ab} compras)` : ""} y <b>${ce} ${ce === 1 ? "venta" : "ventas"}</b> registradas.`;
   if (viejas) txt += ` ${viejas} compra(s) anteriores al ${fd(start)} no se pueden seguir todavía y quedan afuera.`;
-  if (DIVRES.length) txt += ` También encontré <b>${DIVRES.length} ${DIVRES.length === 1 ? "cobro de dividendos" : "cobros de dividendos"}</b> por <b>US$ ${DIVRES.reduce((s2, d) => s2 + d.usd, 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>.`;
+  if (DIVRES.length) txt += ` También encontré <b>${DIVRES.length} ${DIVRES.length === 1 ? "cobro de dividendos" : "cobros de dividendos"}</b> por <b>US$ ${DIVRES.reduce((s2, d) => s2 + d.usd, 0).toLocaleString((window.LOC || "es-AR"), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>.`;
   if (divSinMep) txt += ` ${divSinMep} dividendo(s) en pesos no se pudieron pasar a dólares (falta el MEP de ese día).`;
   const ya = new Set(M().list().map((e) => e.t));
   const abM = MERGED.entries.filter((e) => e.pv == null), actM = new Set(abM.map((e) => e.t)).size;
@@ -618,7 +618,7 @@ async function run() {
   // control de importes: una compra que quedó lejos del precio de mercado de ese día suele ser un error del archivo
   // (precio por 100 nominales, moneda equivocada, ratio que cambió). No se toca: se avisa para revisarla.
   const raros = mode === "mep" ? ops.filter((o) => o.side === "C" && o.us > 0 && o.usd > 0 && Math.abs(Math.log(o.usd / o.us)) > Math.log(1.35)) : [];
-  if (raros.length) txt += `<div class="imp-pend"><b>Revisá ${raros.length === 1 ? "esta compra" : "estas compras"}:</b> el costo quedó muy distinto del precio de ese día. ${raros.slice(0, 5).map((o) => `${esc(o.t)} el ${fd(o.f)}: te quedó a US$ ${o.usd.toLocaleString("es-AR", { maximumFractionDigits: 2 })} por acción y ese día cotizaba US$ ${o.us.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`).join("; ")}${raros.length > 5 ? "…" : ""}. Si el ratio del CEDEAR no es el correcto, corregilo en la tabla de abajo.</div>`;
+  if (raros.length) txt += `<div class="imp-pend"><b>Revisá ${raros.length === 1 ? "esta compra" : "estas compras"}:</b> el costo quedó muy distinto del precio de ese día. ${raros.slice(0, 5).map((o) => `${esc(o.t)} el ${fd(o.f)}: te quedó a US$ ${o.usd.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 2 })} por acción y ese día cotizaba US$ ${o.us.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 2 })}`).join("; ")}${raros.length > 5 ? "…" : ""}. Si el ratio del CEDEAR no es el correcto, corregilo en la tabla de abajo.</div>`;
   // ¿qué período cubre el archivo? Si termina hace rato, seguro faltan movimientos (por ejemplo, ventas posteriores)
   { const fs2 = ops.map((o) => o.f).concat(divRows.map((d2) => d2.f)).sort(), f1 = fs2[fs2.length - 1];
     if (f1) { const dias = (new Date(hoy) - new Date(f1)) / 864e5;

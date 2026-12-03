@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612032232";
-import { abrirFicha, barras } from "./ficha.js?v=202612032232";
+import { PUSH_KEY } from "./firebase-config.js?v=202612032253";
+import { abrirFicha, barras } from "./ficha.js?v=202612032253";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -75,7 +75,7 @@ function faltaTxt(ms) {
 }
 function estadoRueda() {
   const el = $("mkEstado"); if (!el) return;
-  const R = rueda(), hAR = R.hasta ? new Date(R.hasta).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: R.hasta - Date.now() > 20 * 3600e3 ? "long" : undefined, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+  const R = rueda(), hAR = R.hasta ? new Date(R.hasta).toLocaleString((window.LOC || "es-AR"), { timeZone: "America/Argentina/Buenos_Aires", weekday: R.hasta - Date.now() > 20 * 3600e3 ? "long" : undefined, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
   el.innerHTML = `<i class="dot ${R.abierto ? "on" : ""}"></i>${R.abierto ? "Wall Street abierto" : "Wall Street cerrado"}${R.hasta ? ` · <span class="mk-reloj">${R.abierto ? "cierra" : "abre"} en <b>${faltaTxt(R.hasta - Date.now())}</b></span> <span class="mk-hora">(${hAR} h de Argentina${R.temprano ? ", cierre temprano" : ""})</span>` : ""}`;
 }
 setInterval(() => { if (!document.hidden && $("mkEstado") && !$("p-inicio").hidden) estadoRueda(); }, 1000);
@@ -374,7 +374,7 @@ function agenda(d) {
   });
   if (!L.length) return "";
   L.sort((a, b) => (a.f < b.f ? -1 : 1));
-  const dia = (f) => new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(f + "T12:00:00Z"));
+  const dia = (f) => new Intl.DateTimeFormat((window.LOC || "es-AR"), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(f + "T12:00:00Z"));
   return `<section class="card"><div class="card-h"><h2>Agenda de las próximas semanas</h2><span class="sub">de tus activos, los de la Cartera Nasper y tu lista</span></div>
     <ul class="agd">${L.slice(0, 6).map((x) => `<li><span class="agd-f">${esc(dia(x.f))}</span><span><button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> ${esc(x.txt)}${quien(x.t) ? ` <small class="sub">· ${quien(x.t)}</small>` : ""}</span></li>`).join("")}</ul></section>`;
 }
@@ -557,7 +557,7 @@ function render() {
     if (!top._cab) { cablear(top); top._cab = true; }
     box.innerHTML = `<div class="ini-sk" aria-hidden="true"><i></i><i></i><i></i></div><p class="sub">Cargando el mercado…</p>`; armarVivo(); return;
   }
-  const fecha = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  const fecha = new Intl.DateTimeFormat((window.LOC || "es-AR"), { weekday: "long", day: "numeric", month: "long" }).format(new Date());
   $("iniTop").innerHTML = d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada();
   cablear($("iniTop")); $("iniTop")._cab = true;
   armarVivo();

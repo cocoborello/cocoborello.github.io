@@ -93,3 +93,39 @@ test("fichas: Hoy/mes/año de Resumen y brecha de Inicio se abren con más infor
   await expect(b1).toHaveAttribute("aria-pressed", "true");
   expect(errores).toEqual([]);
 });
+
+test("idioma: la bandera pasa la app a inglés (textos, números) y vuelve a español", async ({ page }) => {
+  const errores = await abrir(page);
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.locator("#t-mia")).toHaveText("Mi cartera");
+  await page.locator("#langBtn").click();
+  await page.waitForFunction(() => document.documentElement.lang === "en" && window.__mia);
+  await expect(page.locator("#t-mia")).toHaveText("My portfolio");
+  await expect(page.locator("#t-coco")).toContainText("Nasper");
+  expect(await page.evaluate(() => window.nfAR(1234.5, 2, 2))).toBe("1,234.50");
+  await page.addScriptTag({ content: AXE });
+  const r = await page.evaluate(() => window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+  await page.locator("#prefBtn").click();
+  await page.locator('[data-lang="es"]').click();
+  await page.waitForFunction(() => document.documentElement.lang === "es" && window.__mia);
+  await expect(page.locator("#t-mia")).toHaveText("Mi cartera");
+  expect(errores).toEqual([]);
+});
+
+test("Cartera Nasper: Análisis muestra cada empresa con su gráfico, la línea de compra y el fundamental", async ({ page }) => {
+  const errores = await abrir(page);
+  await solapa(page, "coco");
+  await page.evaluate(() => window.__sub("dCoco", "ana"));
+  const emp = page.locator('#dCoco [data-k="empresas"]');
+  await expect(emp.locator("[data-emp]").first()).toHaveAttribute("aria-pressed", "true");
+  await expect(emp.locator(".emp-cab")).toContainText("Compró a");
+  await expect(emp.locator(".emp-g canvas").first()).toBeVisible();
+  await expect(emp.locator('[data-k="fund"] .fh')).toBeVisible({ timeout: 10000 });
+  await emp.locator("[data-emp]").nth(1).click();
+  await expect(emp.locator("[data-emp]").nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.addScriptTag({ content: AXE });
+  const r = await page.evaluate(() => window.axe.run(document.querySelector('#dCoco [data-k="empresas"] .emp'), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+  expect(errores).toEqual([]);
+});

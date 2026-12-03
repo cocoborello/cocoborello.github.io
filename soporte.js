@@ -31,7 +31,7 @@ function tech() {
     `Modo: ${matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro"} · ${matchMedia("(display-mode: standalone)").matches ? "app instalada" : "navegador"}`,
     `Sesión: ${window.__auth && window.__auth.uid ? "con cuenta" : "sin cuenta"}`,
     `Navegador: ${navigator.userAgent}`,
-    `Fecha: ${new Date().toLocaleString("es-AR")}`,
+    `Fecha: ${new Date().toLocaleString((window.LOC || "es-AR"))}`,
   ].join("\n");
 }
 

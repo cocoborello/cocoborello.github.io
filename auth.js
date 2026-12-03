@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612032232";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612032253";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -211,7 +211,7 @@ async function start() {
         cnt(W("npos", ">", 0)), cnt(W("imp", ">=", "2000-01-01")), cnt(W("imp", ">=", menos(6))), cnt(F.collection(db, "push")),
         ...dias.map((d) => cnt(F.collection(db, "uso", d, "u"))), ...dias.map((d) => cnt(W("creada", "==", d))),
       ]);
-      const act = porDia.slice(0, 30), alt = porDia.slice(30), dau = act[29] || 0, nf0 = (x) => (x == null ? "—" : x.toLocaleString("es-AR"));
+      const act = porDia.slice(0, 30), alt = porDia.slice(30), dau = act[29] || 0, nf0 = (x) => (x == null ? "—" : x.toLocaleString((window.LOC || "es-AR")));
       const prom7 = act.slice(-7).reduce((s, x) => s + (x || 0), 0) / 7;
       const kpi = (n, t, s) => `<div class="met-k"><b>${nf0(n)}</b><span>${t}</span>${s ? `<small>${s}</small>` : ""}</div>`;
       const mx = Math.max(1, ...act.map((x) => x || 0), ...alt.map((x) => x || 0));
@@ -254,7 +254,7 @@ async function start() {
 
   // ---------- Mi cuenta ----------
   const NOMBRE_PROV = { "google.com": "Google", password: "Email y contraseña", "apple.com": "Apple", "twitter.com": "X (Twitter)" };
-  const fechaL = (t) => { const d = new Date(t); return isNaN(d) ? "—" : d.toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" }); };
+  const fechaL = (t) => { const d = new Date(t); return isNaN(d) ? "—" : d.toLocaleDateString((window.LOC || "es-AR"), { day: "numeric", month: "long", year: "numeric" }); };
   function cuentaPintar() {
     const u = current, dlg = $("cuentaDlg"); if (!u || !dlg) return;
     const provs = u.providerData.map((p) => p.providerId), tienePass = provs.includes("password"), tieneG = provs.includes("google.com");
