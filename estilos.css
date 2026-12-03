@@ -1823,3 +1823,13 @@ tr.rf-clk:hover .tkl-b span { transform: translateX(2px); }
 .rf-hint { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--ink); font-size: 13.5px; }
 .rf-hint svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .tkl-b span { transition: none; } }
+
+/* apertura: ondas de Elliott con sus números y velas de fondo antes de la N */
+.sp-ew .sp-v { opacity: 0; animation: spEwIn .35s ease-out forwards; }
+.sp-ew .sp-v line { stroke-width: .6; } .sp-ew .sp-v.up line { stroke: #2ee59d; } .sp-ew .sp-v.dn line { stroke: #ff6b81; }
+.sp-ew .sp-v.up rect { fill: #2ee59d; } .sp-ew .sp-v.dn rect { fill: #ff6b81; }
+.sp-ew .sp-e { font: 800 5.6px var(--f-num); fill: #bfe3fb; text-anchor: middle; opacity: 0; animation: spEwIn .3s ease-out forwards; }
+@keyframes spEwIn { to { opacity: .55; } }
+.sp-ew .sp-e { animation-name: spEwTxt; } @keyframes spEwTxt { to { opacity: 1; } }
+.sp-fin .sp-ew { animation: spFadeOut .35s .35s forwards; }
+@media (prefers-reduced-motion: reduce) { .sp-ew { display: none; } }
