@@ -24,7 +24,7 @@ import requests
 
 API_KEY = "AIzaSyCqAOEGAAnDZZcT-ACyXNYUrJZHWbK4BdI"  # clave web pública de Firebase (no es secreta) · secret-scanner: ok
 PROYECTO = "cartera-coco"
-APP = "https://cocoborello.github.io/"
+APP = "https://naspercapital.ar/"
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 TICKER_OK = re.compile(r"^[A-Z0-9^][A-Z0-9.\-=^]{0,14}$")
 PRUEBA = os.environ.get("PRUEBA") == "1"

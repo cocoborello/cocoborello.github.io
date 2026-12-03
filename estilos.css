@@ -1698,3 +1698,5 @@ dialog.gcfg.ag-det:has(.bf-datos) { width: min(1100px, calc(100vw - 24px)); }
 .met-l i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 #prefMetricas { flex-basis: 100%; }
 @media (max-width: 560px) { .met-g { grid-template-columns: 1fr 1fr; } }
+
+.mudanza { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); font-size: 14px; line-height: 1.45; }

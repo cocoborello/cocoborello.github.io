@@ -1,6 +1,6 @@
 # Nasper Capital: guía para trabajar en este repositorio
 
-App web estática (GitHub Pages: https://cocoborello.github.io/) para seguir la cartera de CEDEARs y
+App web estática (GitHub Pages: https://naspercapital.ar/) para seguir la cartera de CEDEARs y
 acciones de la Cartera Nasper (la cartera modelo de la app) y la de cada usuario, contra el S&P 500, en dólar MEP, CCL o pesos.
 Todo en **español rioplatense neutro**, para inversores no expertos. Arquitectura detallada: `docs/ARQUITECTURA.md`.
 

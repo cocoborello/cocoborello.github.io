@@ -1,7 +1,7 @@
 // Funciones profesionales del tablero: mapa de calor, calendario de resultados y dividendos,
 // objetivo y rebalanceo, alertas de precio propias, riesgo por activo, valuación al 31/12 y reporte en PDF.
 // Todo se calcula en el navegador; el objetivo y las alertas se guardan en este dispositivo.
-import { mapaCalor } from "./mapacalor.js?v=202612031649";
+import { mapaCalor } from "./mapacalor.js?v=202612031654";
 
 const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } } };
 const nf = (x, d = 1) => nfAR(Number(x), d, d);
