@@ -1017,32 +1017,43 @@ div.mk { cursor: default; }
 .busca-r li.vacio { color: var(--mut); cursor: default; }
 
 /* ================= animación de apertura: del gráfico al logo =================
-   Una cotización cruza la pantalla, sus últimos tramos dibujan la N gigante, salta la flecha verde y todo se achica
-   hasta quedar dentro del ícono; después el nombre y el rendimiento. Vibra en cada quiebre de la línea (si el celular lo permite). */
-.splash { position: fixed; inset: -14px; z-index: 1000; display: grid; place-items: center; overflow: hidden; background: radial-gradient(120% 70% at 50% 40%, #12305a 0%, #070b14 70%); color: #eef3ff; animation: spIn .2s ease-out both; }
-.sp-grilla { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(124,196,245,.07) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, rgba(124,196,245,.07) 0 1px, transparent 1px 44px); animation: spFadeOut .5s 1.4s forwards; }
-.sp-px { position: absolute; top: calc(12% + env(safe-area-inset-top, 0px)); right: 24px; font: 800 22px var(--f-num); color: #2ee59d; font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgba(46,229,157,.45); animation: spFadeOut .3s 1.3s forwards; }
+   Una cotización entra desde el borde izquierdo de la pantalla (se calcula según el ancho, así se ve entera en el celular),
+   sigue dibujando la N despacio con un punto brillante en la punta y el precio subiendo; al terminar salta la flecha,
+   todo se achica hasta el ícono y aparecen el nombre y el rendimiento. El dibujo lo mueve el script; lo demás, la clase .sp-fin. */
+.splash { position: fixed; inset: -14px; z-index: 1000; display: grid; place-items: center; overflow: hidden; background: radial-gradient(120% 70% at 50% 40%, #12305a 0%, #070b14 70%); color: #eef3ff; animation: spIn .25s ease-out both; }
+.sp-grilla { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(124,196,245,.07) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, rgba(124,196,245,.07) 0 1px, transparent 1px 44px); }
+.sp-px { position: absolute; top: calc(12% + env(safe-area-inset-top, 0px)); right: 28px; display: grid; justify-items: end; font: 800 30px/1 var(--f-num); color: #2ee59d; font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgba(46,229,157,.45); }
+.sp-px small { font: 600 12px var(--f); color: #8fb3d6; letter-spacing: .08em; margin-bottom: 4px; }
 .sp-in { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; margin-top: -4vh; }
-.sp-tile { position: relative; width: 150px; height: 150px; border-radius: 34px; animation: spTile .45s 1.65s ease-out forwards; }
+.sp-tile { position: relative; width: 150px; height: 150px; border-radius: 34px; }
 .sp-tile svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.sp-zoom { transform-origin: 49px 49px; transform: scale(2.3) translate(8px, -4px); animation: spZoom .7s 1.25s cubic-bezier(.65, 0, .25, 1) forwards; }
-.sp-lead { fill: none; stroke: #2ee59d; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 520; stroke-dashoffset: 520; animation: spDraw .6s .1s linear forwards, spFadeOut .3s 1.3s forwards; filter: drop-shadow(0 0 4px rgba(46,229,157,.7)); }
-.sp-n { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 162; stroke-dashoffset: 162; animation: spDraw .6s .68s linear forwards; }
-.sp-dot { opacity: 0; animation: spFade .01s .68s forwards; }
-.sp-head { transform-origin: 84px 14px; transform: scale(0); animation: spPop .35s 1.25s cubic-bezier(.3, 1.9, .5, 1) forwards; }
-.sp-ring { position: absolute; inset: -8px; border-radius: 40px; border: 2px solid #2ee59d; opacity: 0; animation: spRing .7s 1.9s ease-out; }
+.sp-zoom { transform-origin: 49px 49px; transform: scale(2.3) translate(8px, -4px); }
+.sp-lead { fill: none; stroke: #2ee59d; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(46,229,157,.7)); }
+.sp-n { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.sp-cab { fill: #eafff6; filter: drop-shadow(0 0 4px #2ee59d) drop-shadow(0 0 9px rgba(46,229,157,.8)); }
+.sp-dot { opacity: 0; }
+.sp-head { transform-origin: 84px 14px; transform: scale(0); }
+.sp-ring { position: absolute; inset: -8px; border-radius: 40px; border: 2px solid #2ee59d; opacity: 0; }
 .sp-t { font: 800 44px/1 var(--f-num); letter-spacing: .02em; margin-top: 20px; }
 .sp-t span { color: #7cc4f5; }
 .sp-s { font: 600 15px var(--f); color: #a9c8e6; }
 .sp-num { margin-top: 8px; font: 800 26px/1 var(--f-num); color: #2ee59d; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(46,229,157,.45); }
-.sp-t, .sp-s, .sp-num { opacity: 0; transform: translateY(10px); animation: spUp .45s ease-out forwards; }
-.sp-t { animation-delay: 1.75s; } .sp-s { animation-delay: 1.9s; } .sp-num { animation-delay: 2s; }
-.sp-toca { position: absolute; left: 0; right: 0; bottom: calc(10% + env(safe-area-inset-bottom, 0px)); text-align: center; font: 600 14px var(--f); color: #7cc4f5; opacity: 0; animation: spFade .4s 2.6s forwards, spTitila 1.6s 3.1s ease-in-out infinite; }
-.splash.sp-pisa .sp-tile { animation: spLatido .32s ease-out forwards; }
+.sp-t, .sp-s, .sp-num { opacity: 0; transform: translateY(10px); }
+.sp-toca { position: absolute; left: 0; right: 0; bottom: calc(10% + env(safe-area-inset-bottom, 0px)); text-align: center; font: 600 14px var(--f); color: #7cc4f5; opacity: 0; }
+/* cuando termina el dibujo */
+.sp-fin .sp-head { animation: spPop .4s cubic-bezier(.3, 1.9, .5, 1) forwards; }
+.sp-fin .sp-cab { animation: spFadeOut .25s forwards; }
+.sp-fin .sp-zoom { animation: spZoom .8s .35s cubic-bezier(.65, 0, .25, 1) forwards; }
+.sp-fin .sp-lead, .sp-fin .sp-px { animation: spFadeOut .35s .35s forwards; }
+.sp-fin .sp-grilla { animation: spFadeOut .6s .45s forwards; }
+.sp-fin .sp-tile { animation: spTile .45s .85s ease-out forwards; }
+.sp-fin .sp-ring { animation: spRing .7s 1.1s ease-out; }
+.sp-fin .sp-t { animation: spUp .45s 1s ease-out forwards; } .sp-fin .sp-s { animation: spUp .45s 1.15s ease-out forwards; } .sp-fin .sp-num { animation: spUp .45s 1.25s ease-out forwards; }
+.sp-fin .sp-toca { animation: spFade .4s 1.9s forwards, spTitila 1.6s 2.4s ease-in-out infinite; }
+.splash.sp-pisa .sp-tile { animation: spTile .01s forwards, spLatido .32s ease-out forwards; }
 .splash.sp-pisa .sp-ring { animation: spRing .5s ease-out; }
 .splash.sp-out { animation: spOut .5s cubic-bezier(.6, 0, .8, .2) forwards; }
 @keyframes spIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes spDraw { to { stroke-dashoffset: 0; } }
 @keyframes spFade { to { opacity: 1; } }
 @keyframes spFadeOut { to { opacity: 0; } }
 @keyframes spUp { to { opacity: 1; transform: none; } }
@@ -1053,10 +1064,10 @@ div.mk { cursor: default; }
 @keyframes spLatido { 0% { transform: none; } 35% { transform: scale(1.1); } 100% { transform: scale(1.02); } }
 @keyframes spTitila { 50% { opacity: .45; } }
 @keyframes spOut { to { opacity: 0; transform: scale(1.06); visibility: hidden; } }
-/* con "reducir movimiento" (o "quitar animaciones" en Android): el logo y el nombre aparecen quietos, solo con un fundido */
+/* con "reducir movimiento": el logo y el nombre aparecen quietos, solo con un fundido */
 @media (prefers-reduced-motion: reduce) {
   .splash *, .splash { animation-duration: .4s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
-  .sp-zoom { transform: none; } .sp-lead, .sp-grilla, .sp-px { display: none; }
+  .sp-zoom { transform: none; } .sp-lead, .sp-grilla, .sp-px, .sp-cab { display: none; }
 }
 
 /* ================= portada de Inicio (quien todavía no tiene cuenta) ================= */

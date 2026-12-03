@@ -111,13 +111,13 @@ test.describe("animación de apertura", () => {
     await page.goto("/index.html");
     await expect(page.locator("#splash")).toBeVisible();
     await expect(page.locator(".sp-n")).toHaveCount(1);
-    await expect(page.locator(".sp-toca")).toBeVisible({ timeout: 4000 }); // al final pide el toque
+    await expect(page.locator(".sp-toca")).toBeVisible({ timeout: 8000 }); // al final pide el toque
     await page.locator("#splash").click();
     await expect(page.locator("#splash")).toBeHidden({ timeout: 1500 }); // al tocar: pisa, vibra y entra
     expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(0);
     await page.reload();
     await expect(page.locator("#splash")).toBeVisible();
-    await expect(page.locator("#splash")).toBeHidden({ timeout: 9000 }); // sin tocar, entra sola a los 7 s
+    await expect(page.locator("#splash")).toBeHidden({ timeout: 15000 }); // sin tocar, entra sola a los ~12 s
     const antes = await page.evaluate(() => (window.__vibs || []).length);
     await page.locator('#t-graf, .bnav [data-bnav="graf"]').locator("visible=true").first().click();
     expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(antes); // respuesta física al tocar la barra

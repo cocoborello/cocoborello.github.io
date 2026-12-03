@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- política de seguridad: código solo de la app y de servicios conocidos (Firebase, TradingView, contador); los scripts de esta página van con su huella (hash) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WpG1yTM++y5w5A1Wph4OHAKE8RCDM6zTP+o9NdSQvJw=' 'sha256-PJrNIMDdKg/oPkoK+V0u3xRQKSOLbU5Dtu+RyyeeHMQ=' 'sha256-glBqoHA8Wk/pEZ4vkXguKtFwj21Z6gsKChqc23dPauU=' https://www.gstatic.com https://apis.google.com https://s3.tradingview.com https://gc.zgo.at; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; frame-src https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qAGJCgZ5Gbfb5l5ad+jH18L+wkD4AU9odH0oUjAjGGU=' 'sha256-PJrNIMDdKg/oPkoK+V0u3xRQKSOLbU5Dtu+RyyeeHMQ=' 'sha256-glBqoHA8Wk/pEZ4vkXguKtFwj21Z6gsKChqc23dPauU=' https://www.gstatic.com https://apis.google.com https://s3.tradingview.com https://gc.zgo.at; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; frame-src https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formsubmit.co">
 <title>Nasper Capital · CEDEARs y acciones en dólares</title>
 <meta name="description" content="Nasper Capital: tu cartera de CEDEARs, acciones y bonos contra el S&amp;P 500, en dólar MEP, CCL o pesos. La Cartera Nasper en vivo, gráficos, fundamentales, renta fija y noticias. Gratis.">
 <link rel="canonical" href="https://naspercapital.ar/">
@@ -44,27 +44,42 @@
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 </style>
-<link rel="stylesheet" href="estilos.css?v=202612031920">
-<script src="prefs.js?v=202612031920"></script>
+<link rel="stylesheet" href="estilos.css?v=202612031935">
+<script src="prefs.js?v=202612031935"></script>
 </head>
 <body>
-<!-- Animación de apertura (del gráfico al logo): ~2,6 s, entra al tocar o sola a los 7 s; vibra en los quiebres de la línea -->
-<div id="splash" class="splash" aria-hidden="true"><i class="sp-grilla"></i><span class="sp-px" id="spPx">$ 100,0</span><div class="sp-in">
-  <div class="sp-tile"><i class="sp-ring"></i><svg viewBox="0 0 150 150"><defs><linearGradient id="spLn" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#e9eef7"/><stop offset=".55" stop-color="#bfe3fb"/><stop offset="1" stop-color="#7cc4f5"/></linearGradient></defs><g transform="translate(75 75) scale(1.1) translate(-49 -49)"><g class="sp-zoom"><path class="sp-lead" d="M-330 60 L-300 72 L-272 54 L-246 68 L-216 46 L-190 62 L-150 70 L-128 78 L-110 62 L-92 74 L-70 50 L-52 66 L-34 58 L-16 88 L0 76 L14 84"/><polyline class="sp-n" points="14,84 32,26 62,74 77.1,32.8" stroke="url(#spLn)"/><polygon class="sp-head" points="84,14 89.3,37.3 64.9,28.3" fill="#2ee59d" stroke="#2ee59d" stroke-width="2" stroke-linejoin="round"/><circle class="sp-dot" cx="14" cy="84" r="6.5" fill="#7cc4f5"/></g></g></svg></div>
+<!-- Animación de apertura (del gráfico al logo): ~5 s, entra al tocar o sola a los 9 s; vibra en los quiebres de la N -->
+<div id="splash" class="splash" aria-hidden="true"><i class="sp-grilla"></i><span class="sp-px"><small>NASPER</small><b id="spPx">$ 100,0</b></span><div class="sp-in">
+  <div class="sp-tile"><i class="sp-ring"></i><svg viewBox="0 0 150 150"><defs><linearGradient id="spLn" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#e9eef7"/><stop offset=".55" stop-color="#bfe3fb"/><stop offset="1" stop-color="#7cc4f5"/></linearGradient></defs><g transform="translate(75 75) scale(1.1) translate(-49 -49)"><g class="sp-zoom"><path class="sp-lead" id="spLead" d="M0 84 L14 84"/><polyline class="sp-n" id="spN" points="14,84 32,26 62,74 77.1,32.8" stroke="url(#spLn)"/><polygon class="sp-head" points="84,14 89.3,37.3 64.9,28.3" fill="#2ee59d" stroke="#2ee59d" stroke-width="2" stroke-linejoin="round"/><circle class="sp-dot" id="spDot" cx="14" cy="84" r="6.5" fill="#7cc4f5"/><circle class="sp-cab" id="spCab" cx="-60" cy="90" r="2.6"/></g></g></svg></div>
   <b class="sp-t">NASPER <span>CAPITAL</span></b><span class="sp-s">Tu cartera, clara y en dólares</span><span class="sp-num" id="spNum">+0,0%</span>
 </div><span class="sp-toca">Tocá para entrar</span></div>
 <script>(function(){var s=document.getElementById("splash"),K="cc.splashOff";
-/* Los celulares solo dejan vibrar después de un toque: en la primera apertura vibra al tocar; al volver a la app (ya tocada) vibra también durante la animación. */
+/* El dibujo: la línea entra desde el borde izquierdo (según el ancho de la pantalla), tarda 1 s en llegar a la N y la N se dibuja en 1,5 s.
+   Los celulares solo dejan vibrar después de un toque: la primera vez vibra al tocar; al volver a la app vibra también en los quiebres. */
 try{if(localStorage.getItem(K)==="1"){s.remove();return;}}catch(e){}
-var quieto=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches,T=[],R=[],fin=function(){if(s.hidden)return;T.forEach(clearTimeout);s.classList.add("sp-out");setTimeout(function(){s.hidden=true;s.classList.remove("sp-out","sp-pisa");},520);};
+var quieto=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches,T=[],raf=0,
+  lead=document.getElementById("spLead"),N=document.getElementById("spN"),cab=document.getElementById("spCab"),dot=document.getElementById("spDot"),px=document.getElementById("spPx");
 var vib=function(p){try{var u=navigator.userActivation;if(navigator.vibrate&&(!u||u.hasBeenActive))navigator.vibrate(p);}catch(e){}};
-var anim=function(id,ms,f){var n=document.getElementById(id),t0=0,g=function(t){if(!t0)t0=t;var k=Math.min(1,(t-t0)/ms);n.textContent=f(k);if(k<1&&!s.hidden)requestAnimationFrame(g);};requestAnimationFrame(g);};
-var mostrar=function(){s.hidden=false;T.forEach(clearTimeout);
-  anim("spPx",1250,function(k){return "$ "+(100+12.4*k+Math.sin(k*20)*1.5).toFixed(1).replace(".",",");});
-  T=[setTimeout(function(){vib(12);},330),setTimeout(function(){vib(12);},560),setTimeout(function(){vib(18);},880),setTimeout(function(){vib(18);},1090),setTimeout(function(){vib(35);},1300),setTimeout(function(){vib([25,40,60]);},1950),
-     setTimeout(function(){anim("spNum",900,function(k){return "+"+(12.4*(1-Math.pow(1-k,3))).toFixed(1).replace(".",",")+"%";});},2000),setTimeout(fin,7000)];};mostrar();
-s.addEventListener("pointerdown",function(){if(s.classList.contains("sp-pisa"))return;T.forEach(clearTimeout);s.classList.add("sp-pisa");try{navigator.vibrate&&navigator.vibrate([35,50,80]);}catch(e){}setTimeout(fin,quieto?150:380);});
-var oculta=0;document.addEventListener("visibilitychange",function(){if(document.hidden){oculta=Date.now();}else if(oculta&&Date.now()-oculta>3e5){s.classList.remove("sp-out","sp-pisa");s.querySelectorAll("*").forEach(function(e){e.style.animation="none";void e.offsetWidth;e.style.animation="";});mostrar();}});})();</script>
+var fin=function(){if(s.hidden)return;T.forEach(clearTimeout);cancelAnimationFrame(raf);s.classList.add("sp-out");setTimeout(function(){s.hidden=true;s.classList.remove("sp-out","sp-pisa");},520);};
+var precio=function(y){return "$ "+(100+(90-y)*0.163).toFixed(1).replace(".",",");};
+var contar=function(){var n=document.getElementById("spNum"),t0=0,f=function(t){if(!t0)t0=t;var k=Math.min(1,(t-t0)/900);n.textContent="+"+(12.4*(1-Math.pow(1-k,3))).toFixed(1).replace(".",",")+"%";if(k<1&&!s.hidden)requestAnimationFrame(f);};requestAnimationFrame(f);};
+var terminar=function(){s.classList.add("sp-fin");vib(35);T.push(setTimeout(function(){vib([25,40,60]);},1150),setTimeout(contar,1250),setTimeout(fin,9000));};
+var armar=function(){/* 1 unidad del logo = 2,53 px en pantalla al principio; el centro del ícono está en la mitad del ancho */
+  var u0=41-Math.min(innerWidth,1500)/2/2.53-6,pts=[],n=Math.max(4,Math.round((14-u0)/13)),i,x,y;
+  for(i=0;i<=n;i++){x=u0+(14-u0)*i/n;y=i===n?84:(96-8*i/n+(i%2?-7:5)+(i%3===0?-4:0));pts.push(x.toFixed(1)+" "+y.toFixed(1));}
+  lead.setAttribute("d","M"+pts.join(" L"));};
+var dibujar=function(){var Ll=lead.getTotalLength(),Ln=N.getTotalLength(),v1=60.7/Ln,v2=117.3/Ln,ya1=0,ya2=0,t0=0,DL=1050,DN=1500;
+  lead.style.strokeDasharray=N.style.strokeDasharray=(Math.max(Ll,Ln)+2)+"";lead.style.strokeDashoffset=Ll+1;N.style.strokeDashoffset=Ln+1;dot.style.opacity=0;
+  var paso=function(t){if(!t0)t0=t;var e=t-t0-250,p,k,pt;
+    if(e<DL){k=Math.max(0,e/DL);lead.style.strokeDashoffset=Ll*(1-k);pt=lead.getPointAtLength(Ll*k);}
+    else{lead.style.strokeDashoffset=0;dot.style.opacity=1;k=Math.min(1,(e-DL)/DN);p=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;N.style.strokeDashoffset=Ln*(1-p);pt=N.getPointAtLength(Ln*p);
+      if(!ya1&&p>=v1){ya1=1;vib(18);}if(!ya2&&p>=v2){ya2=1;vib(18);}if(k>=1){cab.setAttribute("cx",pt.x);cab.setAttribute("cy",pt.y);px.textContent=precio(14);terminar();return;}}
+    cab.setAttribute("cx",pt.x);cab.setAttribute("cy",pt.y);px.textContent=precio(pt.y);raf=requestAnimationFrame(paso);};
+  raf=requestAnimationFrame(paso);};
+var mostrar=function(){s.hidden=false;T.forEach(clearTimeout);T=[];cancelAnimationFrame(raf);s.classList.remove("sp-fin","sp-out","sp-pisa");
+  if(quieto){lead.style.strokeDashoffset=N.style.strokeDashoffset=0;dot.style.opacity=1;terminar();return;}armar();dibujar();};mostrar();
+s.addEventListener("pointerdown",function(){if(s.classList.contains("sp-pisa"))return;T.forEach(clearTimeout);cancelAnimationFrame(raf);s.classList.add("sp-pisa");try{navigator.vibrate&&navigator.vibrate([35,50,80]);}catch(e){}setTimeout(fin,quieto?150:380);});
+var oculta=0;document.addEventListener("visibilitychange",function(){if(document.hidden){oculta=Date.now();}else if(oculta&&Date.now()-oculta>3e5){mostrar();}});})();</script>
 <a class="skip" href="#contenido">Saltar al contenido</a>
 <noscript><p style="padding:16px">Nasper Capital: seguí la Cartera Nasper contra el S&amp;P 500 y armá la tuya con métricas profesionales, gráficos y noticias del mercado en español. Para usar la app, activá JavaScript en tu navegador.</p></noscript>
 
@@ -529,12 +544,12 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://cocoborello.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <!-- importar, asistente, argentina y gráficos los carga app.js cuando hacen falta: la página abre más rápido -->
-<script type="module" src="app.js?v=202612031920"></script>
-<script type="module" src="auth.js?v=202612031920"></script>
+<script type="module" src="app.js?v=202612031935"></script>
+<script type="module" src="auth.js?v=202612031935"></script>
 <!-- importar, asistente, argentina y gráficos se cargan después (app.js): la página abre más rápido -->
-<script type="module" src="soporte.js?v=202612031920"></script>
-<script src="instalar.js?v=202612031920"></script>
-<script type="module" src="inicio.js?v=202612031920"></script>
+<script type="module" src="soporte.js?v=202612031935"></script>
+<script src="instalar.js?v=202612031935"></script>
+<script type="module" src="inicio.js?v=202612031935"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
