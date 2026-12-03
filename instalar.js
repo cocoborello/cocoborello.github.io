@@ -18,7 +18,7 @@
     // el botón flotante aparece en el celular siempre que se pueda instalar, y en la compu cuando Chrome/Edge permiten
     // instalarla directo con un toque (sin pasos)
     const fab = $("instFab"); if (fab) { fab.hidden = !puede || !(movil || aviso) || +(get("cc.instFab") || 0) > Date.now(); if (!fab.hidden) bar.hidden = true; }
-    const sm = document.querySelector("#instFabGo small"); if (sm) sm.textContent = ios ? "gratis · 3 pasos" : aviso ? "gratis · descarga directa" : "gratis · 1 toque";
+    const sm = document.querySelector("#instFabGo small"); if (sm) sm.textContent = ios ? "gratis · 4 pasos" : aviso ? "gratis · descarga directa" : "gratis · 1 toque";
   }
   async function instalar() {
     if (aviso) {
@@ -29,6 +29,13 @@
       mostrar(); return;
     }
     $("instIos").hidden = !ios; $("instOtro").hidden = ios;
+    if (ios) {
+      // Chrome, Firefox o Edge de iPhone: también se instala desde su botón Compartir; Instagram/Facebook: hay que pasar a Safari
+      const nav = /CriOS/.test(ua) ? "Chrome" : /FxiOS/.test(ua) ? "Firefox" : /EdgiOS/.test(ua) ? "Edge" : /Instagram/.test(ua) ? "Instagram" : /FBAN|FBAV/.test(ua) ? "Facebook" : "";
+      const p1 = $("instIosApp");
+      if (p1 && nav && /Chrome|Firefox|Edge/.test(nav)) p1.innerHTML = `Estás en <b>${nav}</b>: podés seguir acá mismo. Su botón Compartir está arriba a la derecha, en la barra de la dirección.`;
+      else if (p1 && nav) p1.innerHTML = `Estás dentro de <b>${nav}</b>: tocá <b>···</b> (arriba a la derecha) y elegí <b>"Abrir en navegador"</b> o <b>"Abrir en Safari"</b>. O copiá el link y pegalo en Safari.`;
+    }
     $("instDlg").showModal();
     if (window.__track) window.__track("instalar-pasos");
   }
@@ -40,6 +47,12 @@
     $("instGo").onclick = instalar;
     $("instMenu").onclick = () => { const pop = $("prefPop"); if (pop) pop.hidden = true; instalar(); };
     $("instFabGo").onclick = instalar;
+    const cp = $("instCopiar");
+    if (cp) cp.onclick = async () => {
+      const url = location.origin + "/";
+      try { await navigator.clipboard.writeText(url); cp.textContent = "✓ Link copiado: pegalo en Safari"; }
+      catch (e) { cp.textContent = url; }
+    };
     $("instFabX").onclick = () => { put("cc.instFab", String(Date.now() + 3 * 864e5)); $("instFab").hidden = true; };
     $("instX").onclick = () => { put("cc.instHide", String(Date.now() + 14 * 864e5)); $("instBar").hidden = true; };
     mostrar();

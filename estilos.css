@@ -1790,3 +1790,6 @@ button.per-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .ag-line span { display: none; }
 .legend i.ag-ley-pf { background: none; border-top: 2px dashed var(--pos); height: 0; align-self: center; }
 .mk-row .mk { align-content: start; }
+/* instalar en iPhone: íconos como los de Safari */
+.ic-ios { width: 20px; height: 20px; vertical-align: -4px; color: var(--accent); margin: 0 2px; }
+.ios-steps #instCopiar { margin-top: 8px; }
