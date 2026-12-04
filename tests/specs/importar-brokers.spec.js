@@ -478,6 +478,15 @@ test("bonos que vendiste no quedan en tu cartera y los bonos van dentro de Posic
   await page.click('#dMia [data-st="res"]').catch(() => {});
   await expect(page.locator(".saldo-bonos")).toContainText("Total con todo");
   await expect(page.locator(".saldo-bonos .comp-l")).toContainText("Renta fija");
+  // el número grande es el total con bonos (como el broker) y "Hoy" / "Ganancia" dicen que son de las acciones
+  const sal = page.locator('#dMia [data-k="saldo"]');
+  await expect(sal.locator(".lbl").first()).toContainText("acciones + bonos");
+  await expect(sal.locator(".saldo-d")).toContainText("Hoy de acciones");
+  const tot = await sal.locator(".saldo-bonos span").nth(2).locator("b").textContent();
+  await expect(sal.locator(".saldo-v")).toHaveText(tot);
+  // y en Inicio, "Tu cartera" también suma los bonos
+  await solapa(page, "inicio");
+  await expect(page.locator(".ini-plata .ini-saldo")).toHaveText(tot, { timeout: 15_000 });
   expect(errores).toEqual([]);
 });
 

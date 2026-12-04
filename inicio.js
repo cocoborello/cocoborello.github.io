@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612041314";
-import { abrirFicha, barras } from "./ficha.js?v=202612041314";
+import { PUSH_KEY } from "./firebase-config.js?v=202612041346";
+import { abrirFicha, barras } from "./ficha.js?v=202612041346";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -339,6 +339,18 @@ function tuPlata(d) {
       <span class="ini-ver">Ver mi cartera ›</span></button></section>`;
 }
 
+// con bonos u ON cargados, "Tu cartera" muestra el total (acciones + bonos), igual que Mi cartera y que el broker
+function sumarBonosInicio(vA) {
+  let hay = false; try { const uid = (window.__auth && window.__auth.uid) || "anon"; hay = (JSON.parse(LS.get("cc.bonos." + uid) || "[]") || []).some((b) => b && b.t && b.vn > 0); } catch (e) { hay = false; }
+  if (!hay || !window.__modulo || !(vA >= 0)) return;
+  window.__modulo("argentina.js").then(() => window.__misBonosCartera && window.__misBonosCartera()).then((r) => {
+    const el = document.querySelector(".ini-plata .ini-saldo"); if (!r || !(r.valCCL > 0) || !el) return;
+    el.textContent = window.money(vA + r.valCCL);
+    const sub = el.parentElement.querySelector(".sub"); if (sub) sub.textContent = "Tu cartera (acciones + bonos)";
+    if (!el.parentElement.querySelector(".ini-bon")) el.insertAdjacentHTML("afterend", `<span class="ini-l ini-bon">Acciones ${window.money(vA)} · bonos y ON ${window.money(r.valCCL)} · el día y el resultado son de tus acciones</span>`);
+  }).catch(() => {});
+}
+
 function movidas(d) {
   if (!d.mia || !d.mia.ab || !d.mia.ab.length) return "";
   const S = d.series, G = d.grupos(d.mia).map((g) => ({ ...g, ch: varDia(S[g.t]), px: ult(S[g.t]) })).filter((g) => g.ch != null).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch)).slice(0, 5);
@@ -565,6 +577,7 @@ function render() {
     <div class="ini-col">${accesos(d)}${pasos(d)}${avisos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
   cablear(box);
   cablearAvisos(d);
+  if (d.logged && d.pr) sumarBonosInicio(d.pr.valorHoy);
   armado = true;
   if (d.logged) setTimeout(recorrido, 600);
 }

@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041314";
-import { renderEmpresas } from "./empresas.js?v=202612041314";
-import { abrirFicha, barras } from "./ficha.js?v=202612041314";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041346";
+import { renderEmpresas } from "./empresas.js?v=202612041346";
+import { abrirFicha, barras } from "./ficha.js?v=202612041346";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -590,8 +590,9 @@ function renderDash(root, A, o) {
     if (PR_) { val = PR_.valorHoy; cost = PR_.neto / PR_.Kt; if (PR_.valorAyer != null) prev = PR_.valorAyer; } // capital aportado = lo que pusiste menos lo que sacaste vendiendo
     const dHoy = val - prev, g = val - cost;
     const como = PREF.enPesos() ? "en pesos (CEDEAR al dólar CCL), como tu broker" : PREF.brokerActivo() ? "en dólar MEP, como tu broker" : "en dólar CCL (precio en EE. UU.)";
-    sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera</div><div class="saldo-v">${usd(val)}</div><div class="saldo-c">${como} · <button type="button" class="tkl" data-cambiar-val>cambiar</button></div></div>
-      <div class="saldo-d"><span>Hoy <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small></span><span>Capital aportado <b>${usd(cost)}</b></span></div>`;
+    // con bonos u ON, el número grande pasa a ser el total (como en el broker) y estas líneas dicen "de acciones" (ver pintarBonosMia)
+    sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera<span class="sal-con"></span></div><div class="saldo-v">${usd(val)}</div><div class="saldo-c">${como} · <button type="button" class="tkl" data-cambiar-val>cambiar</button></div></div>
+      <div class="saldo-d"><span>Hoy<span class="sal-acc"></span> <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia<span class="sal-acc"></span> <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small></span><span>Capital aportado<span class="sal-acc"></span> <b>${usd(cost)}</b></span></div>`;
     sal.hidden = false; sal.dataset.v = String(val);
     const cb = sal.querySelector("[data-cambiar-val]"); if (cb) cb.onclick = () => document.getElementById("prefBtn").click();
   } else if (o.money && has && !A.pond) {
@@ -1393,7 +1394,11 @@ window.__setBonos = (docs) => {
 function renderBonosMia(pl) {
   if (!pl) return;
   const root = $("dMia"), chip = root && root.querySelector('[data-k="nab"]'), sal = root && root.querySelector('[data-k="saldo"]');
-  const limpiar = () => { const v = pl.querySelector("#miaBonos"); if (v) v.remove(); const sb = sal && sal.querySelector(".saldo-bonos"); if (sb) sb.remove(); };
+  // saldo con o sin bonos: el número grande y los rótulos "de acciones"
+  const conBonos = (tot) => { if (!sal) return; const v = sal.querySelector(".saldo-v"); if (v) v.textContent = usd(tot != null ? tot : +sal.dataset.v || 0);
+    sal.querySelectorAll(".sal-con").forEach((x) => (x.textContent = tot != null ? " (acciones + bonos)" : ""));
+    sal.querySelectorAll(".sal-acc").forEach((x) => (x.textContent = tot != null ? " de acciones" : "")); };
+  const limpiar = () => { const v = pl.querySelector("#miaBonos"); if (v) v.remove(); const sb = sal && sal.querySelector(".saldo-bonos"); if (sb) { sb.remove(); conBonos(null); } };
   let L = []; try { L = JSON.parse(localStorage.getItem("cc.bonos." + ((window.__auth && window.__auth.uid) || "anon")) || "[]"); } catch (e) { L = []; }
   if (!Array.isArray(L) || !L.some((b) => b && b.t && b.vn > 0)) { limpiar(); return; }
   modulo("argentina.js").then(() => window.__misBonosCartera && window.__misBonosCartera()).then((r) => {
@@ -1408,10 +1413,11 @@ function renderBonosMia(pl) {
     if (sal && !sal.hidden && r.valCCL > 0) {
       const vA = +sal.dataset.v || 0;
       const tot = vA + r.valCCL, pA = tot > 0 ? vA / tot : 0;
+      conBonos(tot);
       sal.insertAdjacentHTML("beforeend", `<div class="saldo-bonos"><span>Acciones y CEDEARs <b>${usd(vA)}</b></span><span>Bonos, letras y ON <b>${usd(r.valCCL)}</b></span><span>Total con todo <b>${usd(tot)}</b></span>
         <div class="comp" role="img" aria-label="Composición: ${pcu(pA)} en acciones y ${pcu(1 - pA)} en renta fija"><div class="comp-bar"><i class="comp-a" style="width:${(pA * 100).toFixed(1)}%"></i><i class="comp-b" style="width:${((1 - pA) * 100).toFixed(1)}%"></i></div>
         <div class="comp-l"><span><i class="comp-a"></i>Acciones ${pcu(pA)}</span><span><i class="comp-b"></i>Renta fija ${pcu(1 - pA)}</span></div></div>
-        <p class="note">Las métricas de rendimiento, riesgo y comparación con el S&amp;P 500 son solo de tus acciones; los bonos tienen las suyas (TIR, cobros) en Posiciones.</p></div>`);
+        <p class="note">El saldo de arriba suma acciones y bonos. "Hoy", la ganancia y las métricas de rendimiento, riesgo y comparación con el S&amp;P 500 son solo de tus acciones; los bonos tienen las suyas (TIR, cobros) en Posiciones.</p></div>`);
     }
   }).catch(() => {});
 }
