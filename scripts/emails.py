@@ -105,7 +105,27 @@ def suscripciones():
                 print(f"{viejas} suscripción(es) vieja(s) sin volver a guardar quedan afuera (desde el {CORTE_EMAIL})")
             elif hoy_ar() < CORTE_EMAIL:
                 print("Suscripciones viejas que quedarían afuera el", CORTE_EMAIL, ":", sum(1 for x in out if str(x.get("ts") or "") < REGLAS_NUEVAS))
-            return out
+            return unificar(out)
+
+
+def unificar(subs):
+    """Un solo email por dirección. Si la misma dirección quedó anotada dos veces (una suscripción vieja y la
+    nueva, o dos cuentas), se queda la que habla de la cartera del usuario: la que tiene "mi cartera" activada
+    y más activos; si empatan, la guardada más tarde. Los activos de las dos se juntan."""
+    grupos = {}
+    for s in subs:
+        grupos.setdefault(s["email"].strip().lower(), []).append(s)
+    out, repetidas = [], 0
+    for lista in grupos.values():
+        repetidas += len(lista) - 1
+        mejor = max(lista, key=lambda s: (bool(s.get("mia", True)) and bool(s.get("tickers")), len(s.get("tickers") or []), str(s.get("ts") or "")))
+        juntos = [t for s in lista if s.get("mia", True) for t in (s.get("tickers") or [])]
+        if len(lista) > 1 and juntos:
+            mejor = dict(mejor, mia=True, tickers=list(dict.fromkeys((mejor.get("tickers") or []) + juntos))[:60])
+        out.append(mejor)
+    if repetidas:
+        print(f"Direcciones anotadas más de una vez: se manda un solo email a cada una ({repetidas} repetida(s) fuera)")
+    return out
 
 
 # ---------- diseño del email ----------
@@ -339,9 +359,9 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="border-left:3px solid #2ee59d;padding:2px 0 2px 16px">{parrafos}</td></tr></table>
 </td></tr>
 {claves_html}
+{sec_mios}
 {panel_mercado(precios, mep)}
 {bloque_eventos(mios, coco_t, leer("calendario.json", {}), hoy_ar())}
-{sec_mios}
 {sec_coco}
 {sec_merc}
 
@@ -470,7 +490,8 @@ def main():
         for s in subs:
             cuerpo, texto = armar(s, res, news, coco_t, precios, mep)
             m = MIMEMultipart("alternative")
-            m["Subject"] = f"{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
+            tiene = s.get("mia", True) and s.get("tickers")
+            m["Subject"] = f"{'Tu cartera hoy · ' if tiene else ''}{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
             m["From"] = formataddr(("Nasper Capital", user))
             m["To"] = s["email"]
             m["Date"] = formatdate(localtime=False)  # fecha y un identificador único: sin ellos los filtros desconfían
