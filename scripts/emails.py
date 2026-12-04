@@ -15,14 +15,11 @@ import os
 import smtplib
 import sys
 import time
-from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
 
 import requests
-
-import pdf_cartera
 
 API_KEY = "AIzaSyCqAOEGAAnDZZcT-ACyXNYUrJZHWbK4BdI"  # clave web pública de Firebase (no es secreta) · secret-scanner: ok
 PROYECTO = "cartera-coco"
@@ -492,24 +489,9 @@ def main():
         smtp.login(user, pwd)
         for s in subs:
             cuerpo, texto = armar(s, res, news, coco_t, precios, mep)
-            alt = MIMEMultipart("alternative")
-            alt.attach(MIMEText(texto, "plain", "utf-8"))
-            alt.attach(MIMEText(cuerpo, "html", "utf-8"))
-            mios = [t for t in (s.get("tickers") or []) if t] if s.get("mia", True) else []
-            pdf = None
-            if mios:
-                try:
-                    pdf = pdf_cartera.reporte(mios, precios, news, leer("calendario.json", {}))
-                except Exception as e:  # el reporte es un extra: si falla, el email sale igual
-                    print("No se pudo armar el PDF de un suscripto:", type(e).__name__)
-            if pdf:
-                m = MIMEMultipart("mixed")
-                m.attach(alt)
-                adj = MIMEApplication(pdf, _subtype="pdf")
-                adj.add_header("Content-Disposition", "attachment", filename=f"Nasper-tu-cartera-{hoy_ar()}.pdf")
-                m.attach(adj)
-            else:
-                m = alt
+            m = MIMEMultipart("alternative")
+            m.attach(MIMEText(texto, "plain", "utf-8"))
+            m.attach(MIMEText(cuerpo, "html", "utf-8"))
             tiene = s.get("mia", True) and s.get("tickers")
             m["Subject"] = f"{'Tu cartera hoy · ' if tiene else ''}{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
             m["From"] = formataddr(("Nasper Capital", user))
