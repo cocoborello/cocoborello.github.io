@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041844";
-import { renderEmpresas } from "./empresas.js?v=202612041844";
-import { abrirFicha, barras } from "./ficha.js?v=202612041844";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041926";
+import { renderEmpresas } from "./empresas.js?v=202612041926";
+import { abrirFicha, barras } from "./ficha.js?v=202612041926";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -550,7 +550,7 @@ function dashHTML(label, subs) {
   <div data-k="extra"></div>
   <section class="card">
     <div class="card-h"><h2>Evolución</h2><div class="seg-p" role="group" aria-label="Período" data-k="per">${PERIODOS.map(([l], i) => `<button type="button" data-p="${i}" aria-pressed="${i === 5}">${l}</button>`).join("")}</div></div>
-    <div class="seg-p evm" data-k="evm" role="group" aria-label="Qué mostrar" hidden><button type="button" data-ev="plata">Saldo vs capital aportado</button><button type="button" data-ev="pct">Rendimiento %</button></div>
+    <div class="seg-p evm" data-k="evm" role="group" aria-label="Qué mostrar" hidden><button type="button" data-ev="plata">Saldo vs capital aportado</button><button type="button" data-ev="pct">Rendimiento %</button><button type="button" data-ev="inf">vs inflación</button></div>
     <div class="legend" data-k="leg"><span><i style="background:var(--accent)"></i>${esc(label)} <b data-k="lgA"></b></span><span><i style="background:var(--spy)"></i>S&amp;P 500 <b data-k="lgB"></b></span></div>
     <div class="chart" data-k="chart" tabindex="0" aria-label="Gráfico de evolución. Usá las flechas para recorrerlo."><svg role="img"></svg><div class="tip" hidden></div></div>
     <div class="sub-h"><span>Caída desde el máximo</span><span data-k="ddNow"></span></div>
@@ -736,14 +736,42 @@ function renderDash(root, A, o) {
   q("kpis").innerHTML = K.map(([l, v, h, c]) => `<div class="kpi"><small>${esc(l)}</small><b class="${c}">${esc(v)}</b><i>${esc(h)}</i></div>`).join("");
 
   // gráficos con período
-  const evm = q("evm"), modoPlata = () => !!PR_ && !PREF.ocultar && (LS.get("cc.evm") || "plata") === "plata";
+  const evm = q("evm");
+  // qué muestra el gráfico: "plata" (saldo vs capital aportado), "pct" (rendimiento %) o "inf" (vs inflación)
+  const evModo = () => { const m = LS.get("cc.evm") || "plata"; return !PR_ || PREF.ocultar ? "pct" : ["plata", "pct", "inf"].includes(m) ? m : "plata"; };
+  const modoPlata = () => evModo() === "plata", modoInf = () => evModo() === "inf";
   evm.hidden = !PR_;
-  evm.querySelectorAll("[data-ev]").forEach((b) => { b.setAttribute("aria-pressed", String((b.dataset.ev === "plata") === modoPlata())); b.onclick = () => { LS.set("cc.evm", b.dataset.ev); evm.querySelectorAll("[data-ev]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawPer(); }; });
+  const marcarEv = () => evm.querySelectorAll("[data-ev]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.ev === evModo())));
+  marcarEv();
+  evm.querySelectorAll("[data-ev]").forEach((b) => { b.onclick = () => { LS.set("cc.evm", b.dataset.ev); marcarEv(); drawPer(); }; });
   if (!root._leg0) root._leg0 = q("leg").innerHTML; // leyenda original (rendimiento %)
   const leg0 = root._leg0;
   const drawPer = () => {
     const pi = root._per, [, p] = PERIODOS[pi], n = A.dates.length;
-    if (modoPlata()) {
+    if (modoInf() && !ipcP) cargarIPC().then(() => { if (ipcDe()) drawPer(); else { LS.set("cc.evm", "plata"); marcarEv(); drawPer(); } });
+    const II = modoInf() ? ipcDe() : null;
+    if (II) {
+      const deDonde = II === IPC.ars ? "del INDEC (estás mirando en pesos)" : "de EE. UU. (estás mirando en dólares)";
+      let j0 = 0;
+      if (p === "ytd") { const y = (A.dates[n - 1] || "").slice(0, 4); j0 = Math.max(0, A.dates.findIndex((d) => d >= y + "-01-01") - 1); } else if (p) j0 = Math.max(0, n - 1 - p);
+      const fechas = A.dates.slice(j0), D = PR_.diario(fechas), L = fechas.length - 1, fI = D.infl[L];
+      const corto = (v) => { const x = v * PREF.factor(false), a = Math.abs(x), Lc = window.LOC || "es-AR"; return a >= 1e6 ? `${(x / 1e6).toLocaleString(Lc, { maximumFractionDigits: 1 })} M` : a >= 1e3 ? `${(x / 1e3).toLocaleString(Lc, { maximumFractionDigits: 1 })} mil` : `${Math.round(x)}`; };
+      if (fI == null) {
+        q("leg").innerHTML = `<span class="sub">Para comparar con la inflación hacen falta los datos del INDEC desde tu primera compra (hoy tenemos desde ${II.ini.split("-").reverse().join("/")}). Probá con un período más corto.</span>`;
+        lineChart(q("chart"), { dates: fechas, fmt: (v) => usd(v), fmtAxis: corto, emptyMsg: o.emptyMsg, series: [{ name: "Saldo", v: D.saldo, color: "var(--accent)", w: 2.5, area: true }] });
+      } else {
+        const g = D.saldo[L] - fI;
+        q("leg").innerHTML = `<span><i style="background:var(--accent)"></i>Saldo <b class="${cls(g)}">${usd(D.saldo[L])}</b></span><span><i style="background:#c084fc"></i>Tus aportes ajustados por inflación <b>${usd(fI)}</b></span><span class="ev-veredicto ${cls(g)}">${g >= 0 ? "Le ganás a la inflación" : "La inflación te gana"} por <b>${usd(Math.abs(g))}</b>${fI ? ` (${pc(g / fI)})` : ""}</span>`;
+        lineChart(q("chart"), { dates: fechas, fmt: (v) => usd(v), fmtAxis: corto, emptyMsg: o.emptyMsg,
+          series: [{ name: "Aportes ajustados por inflación", v: D.infl, color: "#c084fc", w: 2, dash: "6 5" }, { name: "Saldo", v: D.saldo, color: "var(--accent)", w: 2.5, area: true }],
+          extraTip: (i) => { const x = D.infl[i]; if (x == null) return ""; const d = D.saldo[i] - x; return `<div class="d" style="margin-top:2px">${d >= 0 ? "Le ganás a la inflación por" : "La inflación te gana por"} <b class="${cls(d)}">${usd(Math.abs(d))}</b></div>`; } });
+        q("leg").insertAdjacentHTML("beforeend", `<span class="sub ev-nota"${II.ult < today().slice(0, 7) ? ' title="Los meses que todavía no se publicaron se estiman con la última inflación conocida."' : ""}>Línea violeta: lo que pusiste, ajustado por la inflación ${deDonde}.</span>`);
+      }
+      lineChart(q("dd"), { dates: A.dates.slice(j0), fmt: (v, d) => pcu(v, d), neg: true, emptyMsg: "",
+        series: [{ name: "S&P 500", v: (A.ddB || []).slice(j0), color: "var(--spy)", w: 1.25 }, { name: o.label, v: (A.dd || []).slice(j0), color: "var(--neg)", w: 1.75, area: true }] });
+      return;
+    }
+    if (modoPlata() || modoInf()) {
       let j0 = 0;
       if (p === "ytd") { const y = (A.dates[n - 1] || "").slice(0, 4); j0 = Math.max(0, A.dates.findIndex((d) => d >= y + "-01-01") - 1); } else if (p) j0 = Math.max(0, n - 1 - p);
       const fechas = A.dates.slice(j0), D = PR_.diario(fechas), L = fechas.length - 1;
@@ -1139,6 +1167,34 @@ function Kd(d) {
   return c || (m ? m * 1.035 : PREF.tc() || 1);
 }
 const precioEn = (s, d) => { if (!s || !s.length) return null; let lo = 0, hi = s.length - 1; if (s[0][0] > d) return null; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m][0] <= d) lo = m; else hi = m - 1; } return s[lo][1]; };
+// "vs inflación" de Mi cartera. Se compara con la inflación de la moneda en la que mirás la cartera:
+// · en dólares (MEP o CCL): la inflación del dólar, el índice de precios de EE. UU. (data/inflacion-usa.json);
+// · en pesos: la del INDEC (data/arg/inflacion.json, o los últimos 24 meses de data/argentina.json).
+// Índice: se encadenan las tasas mensuales; dentro de un mes se reparte día por día. Los meses que todavía no se
+// publicaron se estiman con la última tasa conocida.
+const IPC = { usa: null, ars: null }; let ipcP = null;
+function armarIPC(s) {
+  if (!Array.isArray(s) || !s.length) return null;
+  const M = s.filter((x) => Array.isArray(x) && /^\d{4}-\d{2}/.test(x[0]) && isFinite(x[1])).map(([f, r]) => [String(f).slice(0, 7), +r / 100]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (!M.length) return null;
+  const fin = {}; let I = 1; M.forEach(([m, r]) => { I *= 1 + r; fin[m] = I; });
+  return { fin, ini: M[0][0], ult: M[M.length - 1][0], rUlt: M[M.length - 1][1], tasa: Object.fromEntries(M) };
+}
+const cargarIPC = () => ipcP || (ipcP = Promise.all([
+  getJSON("data/inflacion-usa.json").catch(() => null),
+  getJSON("data/arg/inflacion.json").catch(() => null).then((s) => (Array.isArray(s) && s.length > 24 ? s : getJSON("data/argentina.json").then((a) => a && a.inflacion).catch(() => null))),
+]).then(([u, a]) => { IPC.usa = armarIPC(u); IPC.ars = armarIPC(a); return IPC; }));
+const ipcDe = () => (PREF.mon3 && PREF.mon3() === "ars" ? IPC.ars : IPC.usa); // la inflación de la moneda que estás mirando
+const mesAnt = (m) => { let [y, n] = m.split("-").map(Number); n--; if (!n) { n = 12; y--; } return `${y}-${String(n).padStart(2, "0")}`; };
+const mesesEntre = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
+function ipcEn(I, d) {
+  if (!I || !d) return null;
+  const m = d.slice(0, 7); if (m < I.ini) return null;
+  const dim = new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate(), fr = Math.min(1, +d.slice(8, 10) / dim);
+  if (m <= I.ult) { const prev = m === I.ini ? 1 : I.fin[mesAnt(m)]; return prev * (1 + I.tasa[m]) ** fr; }
+  return I.fin[I.ult] * (1 + I.rUlt) ** (mesesEntre(I.ult, m) - 1 + fr); // estimado: meses sin dato publicado
+}
+const cclEn = (d) => (d >= today() && dolarVivo("contadoconliqui")) || atH(CCLH, d);
 // Resultado de tu plata: lo que pusiste vs lo que vale hoy, y la misma plata (mismas fechas) en el S&P 500.
 function plataReal(A) {
   if (!A.ok || !A.pond || !A.E.length) return null;
@@ -1177,10 +1233,18 @@ function plataReal(A) {
     realizado: E.filter((e) => e.fv).reduce((s2, e) => s2 + e.q * (e.pv * Kd(e.fv) - e.px * Kd(e.f)), 0) / Kt,
     valorHoy: Vh / Kt,
     diario: (fechas) => {
-      let ap = 0, k = 0, u = 0; const out = { saldo: [], aportado: [], spy: [] };
+      let ap = 0, k = 0, u = 0, real = 0, sinIPC = false; const out = { saldo: [], aportado: [], spy: [], infl: [] };
+      const I = ipcDe(), enPesos = I && I === IPC.ars;
       fechas.forEach((d) => {
-        while (k < flujos.length && flujos[k].f <= d) { ap += flujos[k].v; u += flujos[k].v / ((precioEn(spy, flujos[k].f) || 1) * Kd(flujos[k].f)); k++; }
+        while (k < flujos.length && flujos[k].f <= d) {
+          const x = flujos[k]; ap += x.v; u += x.v / ((precioEn(spy, x.f) || 1) * Kd(x.f));
+          // "vs inflación": cada aporte (o retiro) llevado a moneda de hoy con la inflación. En pesos: pasado a pesos con
+          // el CCL de ese día y ajustado por el INDEC. En dólares: ajustado por la inflación de EE. UU.
+          const i0 = ipcEn(I, x.f), c0 = enPesos ? cclEn(x.f) : 1; if (i0 && c0) real += ((x.v / Kd(x.f)) * c0) / i0; else sinIPC = true;
+          k++;
+        }
         out.saldo.push(valor(d) / Kt); out.aportado.push(ap / Kt); out.spy.push((u * (precioEn(spy, d) || 0) * Kd(d)) / Kt);
+        const i1 = ipcEn(I, d), c1 = enPesos ? cclEn(d) : 1; out.infl.push(!sinIPC && i1 && c1 ? ((real * i1) / c1) * Kd(d) / Kt : null);
       });
       return out;
     },
@@ -1248,7 +1312,7 @@ async function cargarVivo() {
     fetch("https://data912.com/live/arg_bonds", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((L) => { mepBonos(L); }).catch(() => null),
   ]);
   // CEDEARs en pesos de BYMA: con eso se valúa el saldo "como tu broker" (ver precioBroker)
-  if (Array.isArray(ce)) { const m = {}; ce.forEach((x) => { const t = String((x && x.symbol) || ""); if (/^[A-Z]{1,6}$/.test(t) && +x.c > 0) m[t] = +x.c; }); if (Object.keys(m).length) CEDV = m; }
+  if (Array.isArray(ce)) { const m = {}, vol = {}; ce.forEach((x) => { const t = String((x && x.symbol) || ""); if (/^[A-Z]{1,6}$/.test(t) && +x.c > 0) { m[t] = +x.c; if (+x.v > 0) vol[t] = +x.v * +x.c; } }); if (Object.keys(m).length) { CEDV = m; window.__cedVol = vol; } }
   // acciones argentinas en pesos: se guardan como ALUA.BA (gráficos y fundamentales de BYMA)
   if (Array.isArray(ar) && Array.isArray(d9)) ar.forEach((x) => { if (x && x.symbol) d9.push({ ...x, symbol: x.symbol + ".BA" }); });
   if (gh && gh.p && gh.fecha) vivoGH = gh;

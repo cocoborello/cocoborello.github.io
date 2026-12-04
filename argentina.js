@@ -1,9 +1,9 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612041844";
-import { abrirFicha, barras } from "./ficha.js?v=202612041844";
-import { puntaje } from "./fundamental.js?v=202612041844";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612041844";
+import { mapaCalor } from "./mapacalor.js?v=202612041926";
+import { abrirFicha, barras } from "./ficha.js?v=202612041926";
+import { puntaje } from "./fundamental.js?v=202612041926";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612041926";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -122,6 +122,62 @@ function dolares() {
     ${D.map((d) => `<tr class="rf-clk"><td><button type="button" class="tkl tkl-b" data-agf="${esc(d.casa)}">${esc(d.n)}<span aria-hidden="true">›</span></button></td><td class="n">${d.c ? pesos(d.c, 0) : "—"}</td><td class="n"><b>${pesos(d.v, 0)}</b></td><td class="n">${of && d.casa !== "oficial" ? pc(d.v / of.v - 1, 1) : "—"}</td></tr>`).join("")}</tbody></table></div>
     <h3 class="ag-h3">Cómo vino cada dólar</h3><div id="agGDol"></div></section>`;
 }
+
+// ---------- dólar CEDEAR: a qué dólar cotiza cada CEDEAR en BYMA ----------
+// Dólar implícito = precio del CEDEAR en pesos × ratio ÷ precio de la acción en Wall Street. Si un CEDEAR cotiza a un
+// dólar más bajo que el resto, comprarlo sale más barato (y venderlo, peor). Precios: los mismos en vivo que usa la app
+// (window.__vivo: CEDEARs de BYMA y acciones de EE. UU.); ratios: data/ratios.json (sale del mercado todos los días).
+let RAT = null, cedQ = "", cedAbierto = false;
+const ratiosP = () => fetch("data/ratios.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.r) || {}).catch(() => ({}));
+const ALIAS_US = { BRKB: "BRK.B", DISN: "DIS", NOKA: "NOK" };
+const CED_N = 40, CED_UMBRAL = 0.01; // promedio: los 40 más operados · "más barato / más caro": a más de 1 % del promedio
+function dolarCedear() {
+  const V = window.__vivo, ced = V && V.ced, us = V && V.p, vol = window.__cedVol || {};
+  if (!ced || !us || !RAT) return null;
+  const L = [];
+  for (const t in ced) { const r = RAT[t], u = us[ALIAS_US[t] || t], c = ced[t]; if (r > 0 && u > 0 && c > 0) L.push({ t, k: (c * r) / u, monto: vol[t] || 0 }); }
+  const liq = L.filter((x) => x.monto > 0).sort((a, b) => b.monto - a.monto).slice(0, CED_N), base = liq.length >= 10 ? liq : L;
+  if (base.length < 10) return null;
+  const ks = base.map((x) => x.k).sort((a, b) => a - b), med = ks.length % 2 ? ks[ks.length >> 1] : (ks[ks.length / 2 - 1] + ks[ks.length / 2]) / 2;
+  // lo que se aleja más de 15 % es un dato viejo o un ratio que cambió ese día: no se muestra
+  const ok = L.filter((x) => Math.abs(Math.log(x.k / med)) < 0.15); ok.forEach((x) => { x.d = x.k / med - 1; });
+  const S = new Set(ok.map((x) => x.t));
+  return { med, L: ok, top: base.filter((x) => S.has(x.t)) };
+}
+const cedTxt = (d) => (d <= -CED_UMBRAL ? ["más barato", "pos"] : d >= CED_UMBRAL ? ["más caro", "neg"] : ["en el promedio", ""]);
+function cedearHTML() {
+  return `<section class="card" id="ag-cedear" hidden><div class="card-h"><div><h2>Dólar CEDEAR</h2><span class="sub">a qué dólar cotizan en BYMA las acciones de afuera</span></div></div>
+    <div id="agCedR"></div>
+    <details class="fold" id="agCedF"${cedAbierto ? " open" : ""}><summary><span>Ver cada CEDEAR</span></summary>
+      <div class="rf-bus"><input type="search" id="agCedQ" placeholder="Buscar un CEDEAR (por ejemplo AAPL)" aria-label="Buscar un CEDEAR" value="${esc(cedQ)}" autocomplete="off"></div>
+      <div id="agCedT"></div></details></section>`;
+}
+function pintarCedear() {
+  const R = $("agCedR"); if (!R) return;
+  const D = dolarCedear(), sec = $("ag-cedear");
+  if (!D) { sec.hidden = true; return; } // sin precios todavía (o sin datos): no se muestra; aparece apenas llegan
+  sec.hidden = false;
+  const ccl = cclHoy(), dif = ccl ? D.med / ccl - 1 : null;
+  const bar = D.top.filter((x) => x.d <= -CED_UMBRAL).sort((a, b) => a.d - b.d).slice(0, 3), car = D.top.filter((x) => x.d >= CED_UMBRAL).sort((a, b) => b.d - a.d).slice(0, 3);
+  const chip = (x) => `<button type="button" class="chip ced-chip" data-cedq="${esc(x.t)}">${esc(x.t)} <b class="${cedTxt(x.d)[1]}">${pc(x.d, 1)}</b></button>`;
+  R.innerHTML = `<p class="ced-big"><b>${pesos(D.med, 0)}</b>${dif != null ? `<span class="sub">${Math.abs(dif) < 0.0005 ? "igual que el" : pc(dif, 1) + " contra el"} dólar CCL (${pesos(ccl, 0)})</span>` : ""}</p>
+    <p class="sub">Es el promedio de los ${D.top.length} CEDEARs más operados hoy. Un CEDEAR que cotiza a un dólar más bajo sale <b>más barato</b> que el resto; uno más alto, <b>más caro</b>.</p>
+    ${bar.length || car.length ? `<div class="ced-ext">${bar.length ? `<div><span class="sub">Más baratos hoy</span>${bar.map(chip).join("")}</div>` : ""}${car.length ? `<div><span class="sub">Más caros hoy</span>${car.map(chip).join("")}</div>` : ""}</div>` : ""}`;
+  R.querySelectorAll("[data-cedq]").forEach((b) => (b.onclick = () => { const f = $("agCedF"), q = $("agCedQ"); cedQ = b.dataset.cedq; cedAbierto = true; if (f) f.open = true; if (q) q.value = cedQ; cedTabla(); }));
+  cedTabla();
+}
+function cedTabla() {
+  const box = $("agCedT"), D = dolarCedear(); if (!box || !D) return;
+  const q = cedQ.trim().toUpperCase(), mias = new Set((window.__mia && window.__mia.resumenGuardado ? window.__mia.resumenGuardado().tickers : []) || []);
+  let F;
+  if (q) F = D.L.filter((x) => x.t.startsWith(q)).sort((a, b) => (a.t === q ? -1 : b.t === q ? 1 : b.monto - a.monto)).slice(0, 40);
+  else { const top = new Set(D.top.map((x) => x.t)); F = D.L.filter((x) => mias.has(x.t)).concat(D.top.filter((x) => !mias.has(x.t))).filter((x, i, a) => a.indexOf(x) === i && (top.has(x.t) || mias.has(x.t))); }
+  if (!F.length) { box.innerHTML = `<p class="sub">No encontramos ese CEDEAR, o hoy no se pudo calcular (sin precio en BYMA o en Wall Street).</p>`; return; }
+  box.innerHTML = `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Dólar de cada CEDEAR"><table class="mtab ced-tab"><thead><tr><th>CEDEAR</th><th class="n">Dólar</th><th class="n">Contra el promedio</th></tr></thead><tbody>
+    ${F.map((x) => { const [txt, c] = cedTxt(x.d); return `<tr><td><b translate="no">${esc(x.t)}</b>${mias.has(x.t) ? ` <span class="ced-mia">en tu cartera</span>` : ""}</td><td class="n">${pesos(x.k, 0)}</td><td class="n"><span class="${c}">${pc(x.d, 1)}</span> <small class="sub">${txt}</small></td></tr>`; }).join("")}</tbody></table></div>
+    ${q ? "" : `<p class="note">${mias.size ? "Primero los de tu cartera; después, " : ""}los ${D.top.length} más operados hoy. Buscá cualquier otro por su código.</p>`}`;
+}
+document.addEventListener("vivo", () => { if ($("agCedR")) pintarCedear(); });
 
 // ---------- fichas de los recuadros (dólares, riesgo país, Merval) ----------
 const QUE_DOLAR = {
@@ -870,7 +926,7 @@ function relojVivo() {
   vivoT = setInterval(async () => {
     const pan = $("p-arg"); if (!pan || pan.hidden || document.hidden || !A) return;
     const dlg = $("agDet"); if (dlg && dlg.open) return; // no mover nada mientras se mira el detalle
-    const ae = document.activeElement; if (ae && (ae.closest && (ae.closest("#ag-renta") || ae.closest("#ag-pesos") || ae.closest("#ag-mis") || ae.id === "agOnQ"))) { if (await enVivo()) { renta(); onsTabla(); letrasCalc(); misBonosCalc(); } return; }
+    const ae = document.activeElement; if (ae && (ae.closest && (ae.closest("#ag-renta") || ae.closest("#ag-pesos") || ae.closest("#ag-mis") || ae.id === "agOnQ" || ae.id === "agCedQ"))) { if (await enVivo()) { renta(); onsTabla(); letrasCalc(); misBonosCalc(); } return; }
     if (await enVivo()) render(); else { const e = $("agVivo"); if (e && VIVO) e.textContent = horaVivo(); }
   }, 60_000);
 }
@@ -894,13 +950,14 @@ async function render() {
   const box = $("agBox"); if (!box || $("p-arg").hidden) return;
   if (!A) { box.innerHTML = `<p class="sub">Cargando el mercado argentino…</p>`; await cargar(); if (A) await enVivo(); }
   relojVivo();
+  if (!RAT) RAT = await ratiosP();
   if (A && HACC) statsAcc();
   if (!A) { box.innerHTML = `<section class="card"><h2>Todavía no hay datos del mercado argentino</h2><p class="sub">Se actualizan solos durante la rueda de BYMA (de 11 a 17 h). Probá de nuevo en un rato.</p></section>`; return; }
   box.innerHTML = `<div class="ini-top"><h1>Argentina</h1><p class="sub">Dólar, riesgo país, Merval, acciones y bonos · ${VIVO ? `<span class="ag-vivo"><i aria-hidden="true"></i><span id="agVivo">${horaVivo()}</span></span>` : `actualizado ${esc(new Date(A.actualizado.replace("Z", ":00Z")).toLocaleString((window.LOC || "es-AR"), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }))} h`}</p></div>
     <nav class="subnav ag-subnav" role="tablist" aria-label="Secciones de Argentina">${AG_SUBS.map(([k, l]) => `<button type="button" role="tab" data-ags="${k}" aria-selected="${k === agSub()}">${l}</button>`).join("")}</nav>
     <div class="ag-p" data-agp="res"${agSub() === "res" ? "" : " hidden"}>${tiras()}
     <div class="ini-grid"><div class="ini-col">
-      ${dolares()}
+      ${dolares()}${cedearHTML()}
       <section class="card" id="ag-riesgo"><div class="card-h"><h2>Riesgo país</h2><span class="sub">puntos básicos (pb): cuanto más bajo, mejor</span></div><div id="agGRp"></div></section>
     </div><div class="ini-col">
       <section class="card" id="ag-merval"><div class="card-h"><h2>${A.mervalFuente === "panel" ? "Panel líder" : "Merval"}</h2><div class="seg-p" role="group" aria-label="Moneda del Merval"><button type="button" data-mm="ars" aria-pressed="${(LS.get("ag.mm") || "ars") === "ars"}">En pesos</button><button type="button" data-mm="usd" aria-pressed="${LS.get("ag.mm") === "usd"}">En dólares CCL</button></div></div><div id="agGMer"></div></section>
@@ -939,6 +996,9 @@ function cablear(box) {
   box.querySelectorAll("[data-capa]").forEach((b) => (b.onclick = () => { let on = capasOn(); on = on.includes(b.dataset.capa) ? on.filter((x) => x !== b.dataset.capa) : on.concat(b.dataset.capa); LS.set("ag.capas", JSON.stringify(on)); b.setAttribute("aria-pressed", String(on.includes(b.dataset.capa))); curva(); }));
   box.querySelectorAll("[data-ordb]").forEach((b) => (b.onclick = () => { ORDB = b.dataset.ordb; LS.set("ag.ordb", ORDB); render(); }));
   const q = $("agOnQ"); if (q) q.addEventListener("input", () => { FILTRO_ON = q.value; onsTabla(); });
+  const cq = $("agCedQ"); if (cq) cq.addEventListener("input", () => { cedQ = cq.value; cedTabla(); });
+  const cf = $("agCedF"); if (cf) cf.addEventListener("toggle", () => { cedAbierto = cf.open; });
+  pintarCedear();
   curva(); onsTabla(); rentaArmar(rentaFilas()); renta(); misBonosArmar(); misBonosCalc();
   ["agLetM", "agLetT"].forEach((id) => { const e = $(id); if (e) e.addEventListener(id === "agLetT" ? "change" : "input", letrasCalc); }); letrasCalc();
 }

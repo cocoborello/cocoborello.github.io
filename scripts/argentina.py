@@ -279,7 +279,10 @@ def main():
                          "m": rp[-1][1] - rp[-22][1] if len(rp) > 22 else None}
     else:
         out["riesgo"] = previo.get("riesgo")
-    inf = serie_indice("finanzas/indices/inflacion", n=24)
+    inf_todo = serie_indice("finanzas/indices/inflacion")
+    if inf_todo and len(inf_todo) > 24:  # serie completa: "vs inflación" de Mi cartera, desde la primera compra
+        escribir(os.path.join(ARG, "inflacion.json"), [p for p in inf_todo if p[0] >= "2015-01-01"])
+    inf = inf_todo[-24:] if inf_todo else None
     out["inflacion"] = inf or previo.get("inflacion")
     ia = serie_indice("finanzas/indices/inflacionInteranual", n=1)
     out["inflacionAnual"] = ia[-1] if ia else previo.get("inflacionAnual")

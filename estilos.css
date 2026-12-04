@@ -1927,3 +1927,13 @@ html, body { overscroll-behavior-y: contain; }
 
 /* efectivo en Posiciones */
 .av.av-e { background: color-mix(in srgb, var(--mut) 22%, transparent); color: var(--ink); font-size: 13px; }
+/* dólar CEDEAR (Argentina → Resumen) */
+.ced-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 6px; }
+.ced-big b { font-family: "Sofia Sans Extra Condensed", var(--font, sans-serif); font-size: 40px; line-height: 1; font-weight: 700; }
+.ced-ext { display: grid; gap: 8px; margin: 10px 0 4px; }
+.ced-ext > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ced-ext .sub { min-width: 112px; }
+.ced-chip { cursor: pointer; font-family: inherit; }
+.ced-chip:hover { border-color: var(--accent); }
+.ced-mia { font-size: 11px; color: var(--accent); white-space: nowrap; }
+.ced-tab td:first-child { white-space: nowrap; }
