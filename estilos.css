@@ -742,9 +742,10 @@ footer.foot { padding-bottom: 80px; }
 .filt button { flex: none; }
 
 /* ---------- importador ---------- */
-.imp-merge, .imp-pend { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; }
+.imp-merge, .imp-pend, .imp-val { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; }
 .imp-merge { background: rgba(76,141,255,.10); border: 1px solid rgba(76,141,255,.3); }
 .imp-pend { background: rgba(245,185,66,.10); border: 1px solid rgba(245,185,66,.35); }
+.imp-val { background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .ratio-in { display: inline-flex; align-items: center; gap: 3px; } .ratio-in input { width: 62px; min-height: 32px; padding: 2px 6px; text-align: right; }
 .ratio-in span { color: var(--mut); font-size: 12px; }
 #impPrev small { display: block; font-size: 11px; color: var(--mut); } #impPrev small.ok { color: var(--pos); }

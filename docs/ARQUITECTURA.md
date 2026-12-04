@@ -90,6 +90,18 @@ Preferencias `cc.*` (moneda, tema, ocultar, cartera elegida `cc.cart.<uid>`, rec
 - `proyDiv(A)`: dividendos de los próximos 12 meses con lo pagado en el último año; neto = 70 % (retención EE. UU.).
 - Importador: `fifo()` para ventas, `combinar()` (el archivo gana por lado|ticker|fecha), ratios de CEDEAR (tabla
   conocida, medida con el CCL o aprendida), `EPS = 1e-4`.
+- Importador, controles contra montos exagerados (auditoría de diciembre 2026, después de una cartera de US$ 877.000
+  por un CSV de Cocos mal leído). Todos se prueban en `importar-raros`, `importar-bancos` e `importar-azar`:
+  - el ratio del CEDEAR tiene que dar posible (1 a 650) con la moneda del archivo; si no, se prueba la otra moneda
+    (pesos rotulados "dólares", moneda elegida a mano equivocada) y, si la columna precio trae el total, se divide
+    por la cantidad;
+  - último control: ratio imposible → la fila no se carga y se avisa; costo a más de 3 veces del mercado → precio
+    de mercado de ese día y se avisa; la vista previa muestra cuánto vale hoy lo importado para compararlo antes de guardar;
+  - ratios aprendidos o escritos a mano fuera de 1–650 no se usan; números ambiguos ("18.293") se deciden con el mercado;
+  - dividendos: "AR$" es pesos; un cobro "en dólares" mayor que el 12 % de la tenencia (3 % si no hay columna de
+    moneda) y que cierra en pesos se toma en pesos; si las compras vinieron con la moneda cruzada, los dividendos también;
+  - reportes de resultados (compra y venta en la misma fila) se abren en compras y ventas; los de tenencia se avisan;
+  - brokers del exterior (columnas en inglés): sus dólares son dólares de afuera; Interactive Brokers trae secciones.
 
 ## 6. Seguridad
 - Reglas de Firestore con validación de campos y tamaños; email de suscripción = email de la cuenta.

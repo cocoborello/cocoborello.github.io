@@ -41,11 +41,17 @@ function generar(seed) {
     bom: si(0.3), comillas: si(0.5), total: si(0.3), vacias: si(0.3),
     conImporte: si(0.6), conMoneda: si(0.7), estado: si(0.25),
     sinPrecio: si(0.15), signo: si(0.15), reflejos: si(0.35),
+    // auditoría de montos exagerados: moneda mal rotulada en todo el archivo, columna precio con el total,
+    // columnas de más (comisión, saldo, liquidación), cantidades grandes (separador de miles), dólar cable, dividendos en pesos
+    malRot: si(0.12), precioTotal: si(0.12), extra: si(0.4), grande: si(0.3), cable: si(0.3), divPesos: si(0.4),
   };
   if (fmt.sinPrecio) fmt.conImporte = true;
+  if (!fmt.conMoneda) fmt.malRot = false;
+  if (!fmt.conImporte || fmt.sinPrecio) fmt.precioTotal = false;
   if (fmt.sep === "," && (fmt.num === "es" || fmt.num === "plano-coma" || fmt.num === "en")) fmt.comillas = true;
   const tks = Object.keys(CED).sort(() => R() - 0.5).slice(0, 1 + Math.floor(R() * 4)).filter((t) => PR.cierres[t]);
-  const filas = [], modelo = {}, divs = new Set();
+  const filas = [], modelo = {}, divs = new Set(), divAmt = {};
+  const G0 = (m) => m.compras.length ? Math.max(0.1, m.abierta + m.vendida) : 0; // acciones que llegó a tener
   const comision = fmt.conImporte ? 1.006 : 1;
   for (const t of tks) {
     const r = CED[t], n = 1 + Math.floor(R() * 4);
@@ -54,9 +60,11 @@ function generar(seed) {
     for (const d of ds) {
       const us = cierre(t, d); if (!(us > 0)) continue;
       const venta = tengo > 0 && si(0.3);
-      const q = venta ? Math.max(1, Math.floor(tengo * (0.3 + R() * 0.7))) : r * (1 + Math.floor(R() * 6)) + (si(0.3) ? Math.floor(R() * r) : 0);
-      const enMep = si(0.35), px = enMep ? (us * CCL[d]) / r / MEP[d] : (us * CCL[d]) / r;
-      filas.push({ d, tipo: venta ? "V" : "C", t, tkTxt: enMep && !fmt.conMoneda ? tkLocal(t) + "D" : tkLocal(t), q, px, mon: enMep ? "USD" : "ARS", imp: q * px * (venta ? 1 / comision : comision) });
+      const q = venta ? Math.max(1, Math.floor(tengo * (0.3 + R() * 0.7))) : (r * (1 + Math.floor(R() * 6)) + (si(0.3) ? Math.floor(R() * r) : 0)) * (fmt.grande ? 10 + Math.floor(R() * 40) : 1);
+      const enCable = fmt.cable && !LOCALES[t] && si(0.4), enMep = !enCable && si(0.35);
+      const px = enCable ? us / r : enMep ? (us * CCL[d]) / r / MEP[d] : (us * CCL[d]) / r;
+      const suf = enCable ? "C" : enMep ? "D" : "";
+      filas.push({ d, tipo: venta ? "V" : "C", t, tkTxt: suf && !fmt.conMoneda ? tkLocal(t) + suf : tkLocal(t), q, px, mon: enCable ? "USC" : enMep ? "USD" : "ARS", imp: q * px * (venta ? 1 / comision : comision) });
       if (fmt.reflejos) filas.push({ d: uno(fechas.filter((x) => x >= d).slice(0, 4)) || d, tipo: "X", txt: venta ? "Egreso de títulos" : "Ingreso de títulos", t: null, tkTxt: enMep && !fmt.conMoneda ? tkLocal(t) + "D" : tkLocal(t), q: venta ? -q : q, px: 0, mon: "ARS", imp: 0 });
       tengo += venta ? -q : q;
       const m = (modelo[t] = modelo[t] || { abierta: 0, vendida: 0, compras: [] });
@@ -88,8 +96,12 @@ function generar(seed) {
     bonos[clave] = (bonos[clave] || 0) + q;
   }
   // dividendos en dólares de algún activo que se tenga
-  const conAcc = Object.keys(modelo).filter((t) => modelo[t].compras.length);
-  if (conAcc.length && si(0.5)) { const t = uno(conAcc), d = uno(fechas.filter((x) => x > modelo[t].compras[0].d)) || null; if (d) { filas.push({ d, tipo: "DIV", t, tkTxt: t, q: 0, px: 0, mon: "USD", imp: Math.round(R() * 5000) / 100 + 0.5 }); divs.add(t + "|" + d); } }
+  const conAcc = Object.keys(modelo).filter((t) => modelo[t].compras.length && PR.cierres[t]);
+  if (conAcc.length && si(0.5)) { const t = uno(conAcc), d = uno(fechas.filter((x) => x > modelo[t].compras[0].d)) || null; if (d) {
+    // dividendo realista: ~0,3 % del valor de lo que se tiene (como mucho la mitad de un 1 % trimestral)
+    const acc = filas.filter((f) => f.t === t && f.d < d && (f.tipo === "C" || f.tipo === "V")).reduce((x, f) => x + (f.tipo === "C" ? 1 : -1) * f.q / CED[t], 0), usd = Math.max(0.01, Math.round(acc * cierre(t, d) * 0.003 * 100) / 100);
+    const enPesos = fmt.divPesos && MEP[d];
+    filas.push({ d, tipo: "DIV", t, tkTxt: t, q: 0, px: 0, mon: enPesos ? "ARS" : "USD", imp: enPesos ? Math.round(usd * MEP[d] * 100) / 100 : usd }); divs.add(t + "|" + d); divAmt[t + "|" + d] = usd; } }
   // ruido: lo que no es compra ni venta no tiene que contar nunca
   const ruido = [["Depósito de fondos", "", "ARS"], ["Caución colocadora", "", "ARS"], ["Suscripción FCI", "FCI PREMIER RENTA", "ARS"], ["Retención impuesto", "", "ARS"], ["Transferencia", "", "USD"], ["Rescate FCI", "FCI BALANZ AHORRO", "ARS"]];
   const nr = Math.floor(R() * 5);
@@ -97,7 +109,7 @@ function generar(seed) {
   // órdenes canceladas: no cuentan
   if (fmt.estado && tks.length && si(0.7)) { const t = uno(tks), d = uno(fechas), us = cierre(t, d); if (us > 0) filas.push({ d, tipo: "C", t, tkTxt: t, q: CED[t] * 3, px: (us * CCL[d]) / CED[t], mon: "ARS", imp: 1, cancelada: true }); }
   filas.sort((a, b) => (a.d < b.d ? -1 : 1));
-  return { fmt, filas, modelo, divs, bonos, seed };
+  return { fmt, filas, modelo, divs, divAmt, bonos, seed };
 }
 
 // ---------- escribir el archivo ----------
@@ -121,10 +133,14 @@ const COLS = {
   importe: ["Importe", "Monto", "Monto Neto", "Importe Neto", "Total"],
   moneda: ["Moneda", "Mon.", "Moneda Liquidación", "Divisa", "Moneda"],
   estado: ["Estado", "Estado Orden", "Situación", "Estado", "Status"],
+  comision: ["Comisión", "Comisiones", "Arancel", "Derechos de Mercado", "Gastos"],
+  saldo: ["Saldo", "Saldo Pesos", "Saldo Disponible", "Saldo Acumulado", "Saldo"],
+  liq: ["Fecha Liquidación", "Liquidación", "Fecha de Liquidación", "Fecha Liq.", "Fecha Liquidación"],
+  cuenta: ["Cuenta", "Comitente", "Nro. Cuenta", "Cuenta Comitente", "Titular"],
 };
 function escribir(G, R) {
   const { fmt } = G, uno = (L) => L[Math.floor(R() * L.length)];
-  const cols = ["fecha", "tipo", "ticker", "cant"].concat(fmt.sinPrecio ? [] : ["precio"], fmt.conImporte ? ["importe"] : [], fmt.conMoneda ? ["moneda"] : [], fmt.estado ? ["estado"] : []);
+  const cols = ["fecha", "tipo", "ticker", "cant"].concat(fmt.sinPrecio ? [] : ["precio"], fmt.conImporte ? ["importe"] : [], fmt.conMoneda ? ["moneda"] : [], fmt.estado ? ["estado"] : [], fmt.extra ? ["comision", "saldo", "liq", "cuenta"] : []);
   const orden = [cols[0]].concat(cols.slice(1).sort(() => R() - 0.5));
   const q = (v) => { v = String(v); return fmt.comillas || v.includes(fmt.sep) ? `"${v.replace(/"/g, '""')}"` : v; };
   const tipoTxt = (f) => f.tipo === "X" ? f.txt : fmt.signo && (f.tipo === "C" || f.tipo === "V") ? "Operación de mercado" : f.tipo === "DIV" ? uno(["Dividendo", "Dividendos en efectivo", "Pago de dividendos"]) : f.tipo === "C" ? uno(["Compra", "COMPRA", "Cpra", "Compra Contado", "Boleto de Compra"]) : uno(["Venta", "VENTA", "Vta", "Venta Contado", "Boleto de Venta"]);
@@ -135,10 +151,14 @@ function escribir(G, R) {
       fecha: fecha(f.d, fmt), tipo: tipoTxt(f), ticker: tkTxt(f),
       cant: f.q ? numero(fmt.signo && f.tipo === "V" ? -f.q : f.q, fmt, 0) : "", precio: f.px ? numero(f.px, fmt, f.px < 100 ? 4 : 2) : "",
       importe: numero(f.tipo === "V" || f.tipo === "DIV" ? f.imp : -f.imp, fmt, 2),
-      moneda: f.mon === "USD" ? uno(["Dólares", "USD", "U$S", "Dolar MEP"]) : uno(["Pesos", "ARS", "$"]),
+      moneda: ((m) => m === "USC" ? uno(["Dólar Cable", "USD Cable", "Cable", "Dólares (exterior)", "USD CCL"])
+        : m === "USD" ? uno(["Dólares", "USD", "U$S", "Dolar MEP", "Dólar MEP", "US$", "u$s", "USD MEP", "Dólar Bolsa", "Dólares MEP"])
+        : uno(["Pesos", "ARS", "$", "AR$", "$ ARS", "Peso Argentino", "Pesos Argentinos"]))(fmt.malRot && f.mon !== "USC" ? (f.mon === "USD" ? "ARS" : "USD") : f.mon),
+      comision: f.imp ? numero(f.imp * 0.005, fmt, 2) : "", saldo: numero(1e5 + R() * 9e6, fmt, 2), liq: fecha(f.d, fmt), cuenta: "Cuenta 99999",
       estado: f.cancelada ? uno(["Cancelada", "Anulada", "Rechazada"]) : "Ejecutada",
     };
     if (f.tipo === "DIV" && !fmt.conImporte) { v.cant = "1"; v.precio = numero(f.imp, fmt, 2); }
+    if (fmt.precioTotal && (f.tipo === "C" || f.tipo === "V") && f.q && f.px) v.precio = numero(f.q * f.px, fmt, 2);
     lineas.push(orden.map((c) => q(v[c])).join(fmt.sep));
     if (fmt.vacias && R() < 0.1) lineas.push("");
   }
@@ -159,7 +179,7 @@ async function subir(page, nombre, texto, modo = "agregar") {
 const estado = (page) => page.evaluate(() => {
   const o = {};
   for (const e of window.__mia.list()) { const k = e.t; o[k] = o[k] || { abierta: 0, vendida: 0, lotes: [] }; if (e.pv == null) { o[k].abierta += e.q || 0; o[k].lotes.push({ f: e.f, px: e.px }); } else o[k].vendida += e.q || 0; }
-  return { pos: o, n: window.__mia.list().length, divs: Object.keys(window.__divs || {}).length };
+  return { pos: o, n: window.__mia.list().length, divs: Object.keys(window.__divs || {}).length, divL: Object.values(window.__divs || {}) };
 });
 
 test("una compra con importe irregular (precio ×100) se avisa", async ({ page }) => {
@@ -169,7 +189,8 @@ test("una compra con importe irregular (precio ×100) se avisa", async ({ page }
   const d2 = fechas[300], px2 = (cierre("AAPL", d2) * CCL[d2]) / 20;
   const csv = `Fecha;Tipo;Ticker;Cantidad;Precio;Moneda\n${d};Compra;AAPL;40;${px.toFixed(2).replace(".", ",")};Pesos\n${d2};Compra;AAPL;40;${(px2 * 100).toFixed(2).replace(".", ",")};Pesos\n${fechas[400]};Compra;AAPL;20;${((cierre("AAPL", fechas[400]) * CCL[fechas[400]]) / 20).toFixed(2).replace(".", ",")};Pesos\n`;
   await page.setInputFiles("#impFile", { name: "raro.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  await expect(page.locator("#impSum")).toContainText(/Revisá esta compra: .*AAPL/);
+  // a más del triple del mercado: se usa el precio de mercado de ese día y se avisa
+  await expect(page.locator("#impSum")).toContainText(/Precio corregido: en AAPL/);
 });
 
 test.describe("Importador con archivos al azar", () => {
@@ -231,6 +252,8 @@ test.describe("Importador con archivos al azar", () => {
       for (const t of new Set([...Object.keys(bon), ...Object.keys(G.bonos)])) if (bon[t] !== G.bonos[t]) err(`bono ${t}: ${bon[t]} nominales y eran ${G.bonos[t]}`);
       // dividendos
       if (A.divs !== G.divs.size) err(`dividendos: ${A.divs} y eran ${G.divs.size}`);
+      if (process.env.DEBUGSUM) console.log(seed, sum.replace(/\s+/g, " ").slice(0, 1500), JSON.stringify(A.divL));
+      for (const d of A.divL) { const e = G.divAmt[d.t + "|" + d.f]; if (e != null && Math.abs(d.usd / e - 1) > 0.03 && Math.abs(d.usd - e) > 0.02) err(`dividendo ${d.t} ${d.f}: US$ ${d.usd} y era US$ ${e}`); }
       // 3) volver a importar con "Agregar" no duplica
       if (esperados.length || Object.keys(G.bonos).length) {
         await subir(page, nombre, texto).catch(() => {});

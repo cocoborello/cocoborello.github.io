@@ -141,6 +141,7 @@ function numStyle(rows, cols, delim) {
   let ar = 0, us = 0;
   rows.forEach((r) => cols.forEach((j) => { if (j == null) return; const s = String(r[j]).trim();
     if (/\d\.\d{3},\d+$|\d,\d{1,2}$|\d,\d{4,}$/.test(s)) ar++; else if (/\d,\d{3}\.\d+$|\d\.\d{1,2}$|^-?\d+\.\d{4,}$/.test(s)) us++; }));
+  numStyle.empate = ar === us;
   if (ar === us) return delim === "," ? "us" : "ar"; // si las columnas van separadas por coma, la coma no puede ser el decimal
   return ar > us ? "ar" : "us";
 }
@@ -330,6 +331,7 @@ async function handle(file) {
   $("impMsg").textContent = "Leyendo el archivo…";
   try { ROWS = await readFile(file); }
   catch (e) { $("impMsg").textContent = "No se pudo leer el archivo: " + (e.message || e) + ". Probá exportarlo como CSV."; return; }
+  ROWS = seccionesIB(ROWS);
   DET = detect(ROWS);
   if (!DET) { $("impMsg").textContent = "No encontré las columnas (fecha, especie, cantidad…). Probá con otro formato o con la planilla modelo."; $("impStep2").hidden = true; return; }
   $("impMsg").textContent = `Leí ${ROWS.length - DET.hi - 1} filas.`;
@@ -344,8 +346,53 @@ function buildMap() {
 }
 document.querySelectorAll("input[name=cur],input[name=mode]").forEach((r) => r.addEventListener("change", () => ROWS && run()));
 
+// Interactive Brokers manda un solo CSV con secciones ("Trades", "Dividends"…), cada una con su encabezado. Se deja
+// la de operaciones y los dividendos se pasan a sus columnas (si no, los dividendos se perdían).
+function seccionesIB(rows) {
+  if (!rows || rows.filter((r) => r && String(r[1]).trim() === "Header").length < 2) return rows;
+  const hT = rows.find((r) => r && /^trades$/i.test(String(r[0]).trim()) && String(r[1]).trim() === "Header");
+  if (!hT) return rows;
+  const head = hT.map((c) => norm(c)), col = (rx) => head.findIndex((h) => rx.test(h));
+  const cSym = col(/^symbol$/), cFecha = col(/^date\/time$|^date$/), cQ = col(/^quantity$/), cPx = col(/price/), cCur = col(/^currency$/);
+  const out = [hT];
+  rows.forEach((r) => {
+    if (!r || String(r[1]).trim() !== "Data") return;
+    const sec = String(r[0]).trim().toLowerCase();
+    if (sec === "trades") { out.push(r); return; }
+    if (sec === "dividends" && cSym >= 0 && cFecha >= 0 && cQ >= 0 && cPx >= 0) {
+      const [, , cur, fecha, desc, monto] = r, m = /^([A-Z][A-Z0-9.]{0,6})\s*\(/.exec(String(desc || "").trim());
+      if (!m || !fecha || /total/i.test(String(cur))) return;
+      const x = new Array(hT.length).fill(""); x[0] = "Dividends"; x[1] = "Dividend"; x[cSym] = m[1]; x[cFecha] = fecha; x[cQ] = 1; x[cPx] = monto; if (cCur >= 0) x[cCur] = cur;
+      out.push(x);
+    }
+  });
+  return out;
+}
+
+// Reportes que NO son movimientos:
+//  · de resultados o ganancias (una fila por lote, con fecha y precio de compra y de venta): cada fila se abre en una
+//    compra y, si tiene fecha de venta, una venta. Antes todo quedaba como compra y la cartera mostraba lo ya vendido.
+//  · de tenencia (lo que tenés a una fecha, sin compras ni ventas): se avisa que conviene importar los movimientos.
+function lotesRealizados(head, mp) {
+  const h = head.map((x) => norm(x)), idx = (rx) => h.findIndex((x) => rx.test(x));
+  const fc = idx(/fecha.*(compra|apertura|entrada|ingreso|adquisici)/), fv = idx(/fecha.*(venta|cierre|salida|egreso|enajenaci)/);
+  const pc = idx(/(precio|cotiz|px).*(compra|apertura|entrada|ingreso|adquisici)|^ppc$|precio promedio|costo unit/), pv = idx(/(precio|cotiz|px).*(venta|cierre|salida|egreso)/);
+  if (fc < 0 || fv < 0 || mp.tipo != null) return null;
+  return { fc, fv, pc, pv };
+}
+function expandirLotes(data, mp, L, n) {
+  const F = n, P = n + 1, T = n + 2, out = [];
+  data.forEach((r) => {
+    if (!r || !String(r[L.fc] ?? "").trim()) { out.push(r); return; }
+    const c = r.slice(); c[F] = r[L.fc]; c[P] = L.pc >= 0 ? r[L.pc] : r[mp.precio]; c[T] = "Compra"; out.push(c);
+    if (String(r[L.fv] ?? "").trim()) { const v = r.slice(); v[F] = r[L.fv]; v[P] = L.pv >= 0 ? r[L.pv] : ""; v[T] = "Venta"; out.push(v); }
+  });
+  return { data: out, mp: { ...mp, fecha: F, precio: P, tipo: T, importe: undefined } };
+}
+const esTenencia = (head, mp) => mp.tipo == null && head.some((x) => /tenencia|valuaci|valorizad|valor actual|valor de mercado|variaci|precio promedio|^ppc$|resultado no realizado|% cartera/.test(norm(x)));
+
 async function run() {
-  let S = M().series(); const mp = DET.map;
+  let S = M().series(); let mp = DET.map;
   if (M().cargarSeries && mp.ticker != null) {
     const pedir = new Set();
     ROWS.slice(DET.hi + 1).forEach((r) => { const tk = pickTicker(r[mp.ticker], S); if (tk && !S[tk.t]) { pedir.add(tk.t);
@@ -359,7 +406,7 @@ async function run() {
   const curSel = document.querySelector("input[name=cur]:checked").value;
   const miss = ["fecha", "ticker", "cant"].filter((k) => mp[k] == null);
   if (mp.precio == null && mp.importe == null) miss.push("precio o importe");
-  if (miss.length) { show(null, `Falta elegir la columna de: ${miss.join(", ")}.`); return; }
+  if (miss.length) { show(null, `Falta elegir la columna de: ${miss.join(", ")}.` + (miss.includes("fecha") && esTenencia(DET.head, mp) ? " <div class=\"imp-pend\"><b>Este archivo parece un reporte de tenencia</b> (lo que tenés hoy, sin las compras y ventas). Para que la app sepa cuánto pagaste y cuándo, exportá desde tu broker los <b>movimientos</b> u <b>operaciones</b> (en Cocos: Actividad; en Balanz: Movimientos; en IOL: Operaciones).</div>" : "")); return; }
   if (!S.SPY) { // los precios todavía no llegaron: se reintenta solo apenas estén (hasta ~1 minuto)
     run.espera = (run.espera || 0) + 1;
     show(null, run.espera < 75 ? "Cargando los precios… la vista previa aparece sola en unos segundos." : "No pude cargar los precios. Revisá tu conexión y volvé a elegir el archivo.");
@@ -368,9 +415,32 @@ async function run() {
   }
   run.espera = 0;
   const start = S.SPY[0][0], hoy = today();
-  const data = ROWS.slice(DET.hi + 1);
+  let data = ROWS.slice(DET.hi + 1);
+  const LOTES = lotesRealizados(DET.head, mp), TENENCIA = !LOTES && esTenencia(DET.head, mp);
+  // broker del exterior (Schwab, Interactive Brokers…: columnas en inglés): sus dólares son dólares de afuera (como el
+  // cable), no dólar MEP. Si no, el costo quedaba ~3 % más bajo.
+  const EXTERIOR = DET.head.some((h) => /^(symbol|quantity|qty|price|t\. price|action|date|date\/time|trade date|amount|proceeds|currency)$/.test(norm(h)))
+    && !DET.head.some((h) => /fecha|cantidad|precio|especie|operaci|moneda|importe|monto|tipo|ticker|activo|instrumento|cotizaci/.test(norm(h)));
+  if (LOTES) ({ data, mp } = expandirLotes(data, mp, LOTES, Math.max(DET.head.length, ...data.map((r) => (r ? r.length : 0)))));
   ORDEN_FECHA = ordenFechas(data.map((r) => r[mp.fecha]));
-  const style = numStyle(data, [mp.cant, mp.precio, mp.importe], ROWS.delim);
+  let style = numStyle(data, [mp.cant, mp.precio, mp.importe], ROWS.delim);
+  // Empate: los números no dicen si "18.293" es dieciocho mil o dieciocho (solo enteros con punto o coma cada 3 cifras).
+  // Se decide con el mercado: en qué lectura el precio de cada fila da el ratio conocido del CEDEAR (o uno posible).
+  if (numStyle.empate && mp.precio != null && data.some((r) => /^\d{1,3}([.,]\d{3})+$/.test(String(r[mp.precio] ?? "").trim()))) {
+    if (MEP == null) MEP = (await loadMEP()) || false;
+    if (CCL == null) CCL = (await loadCCL()) || false;
+    const APR0 = ratiosGuardados();
+    const puntos = (st) => { let p = 0; data.slice(0, 60).forEach((r) => {
+      const tk = pickTicker(r[mp.ticker], S), f = toDate(r[mp.fecha]), px = Math.abs(toNum(r[mp.precio], st)); if (!tk || !f || !(px > 0)) return;
+      const u = at(tk.t, f), c = CCL ? atSeries(CCL, f) : null, m = MEP ? atSeries(MEP, f) : null; if (!(u > 0)) return;
+      const conocido = tk.ratio || CEDEAR[tk.t] || APR0[tk.t];
+      const rs = [c ? (u * c) / px : null, c && m ? (u * c) / m / px : null, u / px].filter((x) => x > 0);
+      if (conocido && rs.some((x) => Math.abs(Math.log(x / conocido)) < 0.12)) p += 2;
+      else if (rs.some((x) => x > 0.8 && x < 1.25 || RATIOS.some((k) => Math.abs(Math.log(x / k)) < 0.04))) p += 1;
+    }); return p; };
+    const pa = puntos("ar"), pu = puntos("us");
+    if (pa !== pu) style = pa > pu ? "ar" : "us";
+  }
 
   // 1) interpretar filas
   const ops = [], divRows = [], bops = [], transfC = [], skip = { otros: 0, sinPrecio: new Map(), pend: new Set(), rentaPesos: new Set(), fecha: 0, datos: 0 };
@@ -389,8 +459,8 @@ async function run() {
       if (!(amt > 0) && mp.precio != null && mp.cant != null) amt = Math.abs(toNum(r[mp.precio], style) * toNum(r[mp.cant], style));
       if (!tk || !f || !(amt > 0)) { skip.otros++; continue; }
       const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
-      const cur = /peso|ars|^\$$/.test(monTxt) ? "ARS" : "USD";
-      divRows.push({ t: tk.t, f, amt, cur });
+      const cur = /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS" : "USD"; // mismo criterio que en las compras ("AR$" también es pesos)
+      divRows.push({ t: tk.t, f, amt, cur, mon: monTxt });
       continue;
     }
     let side = /venta|vta\b|sell|rescate/.test(tipoTxt) ? "V" : /compra|cpra\b|buy|suscrip/.test(tipoTxt) ? "C" : null;
@@ -448,11 +518,11 @@ async function run() {
     const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
     let cur = curSel !== "auto" ? curSel
       : /cable|exterior|\bext\b|\bccl\b|^c$/.test(monTxt) ? "USC" // dólar cable (afuera): ya vale como dólar CCL
-      : /dolar|usd|u\$s|us\$|mep|^d$/.test(monTxt) ? (tk.usd === "C" ? "USC" : "USD")
+      : /dolar|usd|u\$s|us\$|mep|^d$/.test(monTxt) ? (tk.usd === "C" || (EXTERIOR && !tk.usd) ? "USC" : "USD")
       : /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS"
       : tk.usd === "C" ? "USC" : tk.usd ? "USD" : null;
     const imp = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN; // con comisiones e impuestos
-    ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 ? imp : null });
+    ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 ? imp : null, mon: monTxt });
   }
   // movimientos de títulos (ingreso / egreso / transferencia): muchos brokers anotan, además del boleto, la entrada o
   // salida de los títulos de esa misma compra o venta. Ese reflejo NO es otra operación: si hay un boleto del mismo
@@ -512,8 +582,8 @@ async function run() {
   const unidas = filas - ops.length;
 
   // 2) moneda automática por comparación con el precio en EE. UU.
-  ops.forEach((o) => { if (!o.cur) { const u = at(o.t, o.f); o.cur = u && o.price / u > 2.5 ? "ARS" : "USD"; } });
-  const needMEP = ops.some((o) => o.cur === "ARS" || o.cur === "USD") || divRows.some((d) => d.cur === "ARS");
+  ops.forEach((o) => { if (!o.cur) { const u = at(o.t, o.f); o.cur = u && o.price / u > 2.5 ? "ARS" : EXTERIOR ? "USC" : "USD"; } });
+  const needMEP = ops.some((o) => o.cur === "ARS" || o.cur === "USD") || divRows.length > 0;
   if (needMEP && MEP == null) { $("impMepMsg").textContent = "Buscando el dólar MEP de cada día…"; MEP = (await loadMEP()) || false; }
   if (needMEP && CCL == null) CCL = (await loadCCL()) || false;
   const ccl = (d) => (CCL ? atSeries(CCL, d) : null);
@@ -529,20 +599,20 @@ async function run() {
     const ok = (o, r) => r != null && (r > 0.8 && r < 1.25 || !!snap(r) || (CEDEAR[o.t] && Math.abs(Math.log(r / CEDEAR[o.t])) < 0.15));
     const imposible = (r) => r != null && (r < 0.8 || r > 650);
     ops.forEach((o) => {
-      if (o.transf || o.ratio != null || o.t.endsWith(".BA")) return; // también si la moneda se eligió a mano: un ratio imposible es imposible
-      const r = rDe(o, o.cur, o.price); if (!imposible(r)) return;
-      const alt = ["ARS", "USD", "USC"].find((c) => c !== o.cur && ok(o, rDe(o, c, o.price)));
-      if (alt) { o.cur = alt; monedaCorregida.add(o.t); return; }
-      const rc = CEDEAR[o.t] || ratiosGuardados()[o.t]; // el total solo se reconoce si da justo el ratio conocido
-      if (r < 0.8 && o.q > 1 && rc && Math.abs(Math.log((r * o.q) / rc)) < 0.1) { o.price /= o.q; if (o.imp && Math.abs(o.imp / (o.price * o.q * o.q) - 1) < 0.05) o.imp /= o.q; totalCorregido.add(o.t); }
+      if (o.transf) return; // también si la moneda se eligió a mano: un ratio imposible es imposible
+      // con ratio fijo (acciones porteñas, ADR conocidos) se compara contra ese; si no, contra cualquier ratio posible
+      const fijo = o.ratio, mal = (r) => r != null && (fijo ? Math.abs(Math.log(r / fijo)) > Math.log(2.5) : imposible(r));
+      const bien = (r) => r != null && (fijo ? Math.abs(Math.log(r / fijo)) < Math.log(1.5) : ok(o, r));
+      const r = rDe(o, o.cur, o.price); if (!mal(r)) return;
+      const alt = ["ARS", "USD", "USC"].find((c) => c !== o.cur && bien(rDe(o, c, o.price)));
+      if (alt) { o.cur0 = o.cur; o.cur = alt; o.curCorr = 1; monedaCorregida.add(o.t); return; }
+      const rc = fijo || CEDEAR[o.t] || ratiosGuardados()[o.t]; // el total solo se reconoce si da justo el ratio conocido
+      if (r < rc && o.q > 1 && rc && Math.abs(Math.log((r * o.q) / rc)) < 0.1) { o.price /= o.q; if (o.imp && Math.abs(o.imp / (o.price * o.q * o.q) - 1) < 0.05) o.imp /= o.q; totalCorregido.add(o.t); }
     });
   }
   $("impMepMsg").textContent = needMEP && !MEP ? "No pude bajar el dólar MEP histórico: los CEDEARs en pesos se pasan con el precio en EE. UU. y cada compra pesa lo mismo." : "";
 
   // 2b) dividendos en US$ (los en pesos se pasan con el MEP del día); se unen los del mismo activo y día
-  const dmap = new Map(); let divSinMep = 0;
-  divRows.forEach((d) => { const usd = d.cur === "ARS" ? (mep(d.f) ? d.amt / mep(d.f) : null) : d.amt; if (usd == null) { divSinMep++; return; } const k = d.t + "|" + d.f; dmap.set(k, { t: d.t, f: d.f, usd: (dmap.get(k)?.usd || 0) + usd }); });
-  DIVRES = [...dmap.values()].map((d) => ({ ...d, usd: round(d.usd, 2) }));
 
   // 3) ratio y precio en US$ por acción de EE. UU.
   //    El ratio se calcula una vez por activo (mediana de todas sus operaciones) para que compras y ventas sean coherentes.
@@ -607,10 +677,51 @@ async function run() {
     o.qU = o.ratio ? o.q / o.ratio : null; // acciones de EE. UU. equivalentes
   }
 
+  // 3b) dividendos en US$ (los en pesos se pasan con el MEP del día); se unen los del mismo activo y día.
+  // Control: un cobro no puede ser más del 12 % de lo que valía la tenencia (ni los dividendos extraordinarios llegan); si el archivo no tiene columna de moneda, más del 3 % (un dividendo trimestral rara vez pasa el 2 %). Si el archivo no dice la moneda
+  // (o dice dólares) y el monto solo cierra en pesos, es en pesos (antes un dividendo de $ 134.000 quedaba US$ 134.000).
+  const dmap = new Map(); let divSinMep = 0; const divPesos = new Set();
+  // acciones de EE. UU. que se tenían (archivo + lo ya cargado de antes). El dividendo se paga semanas después de la
+  // fecha de corte: se toma lo máximo que se tuvo en los 90 días anteriores (aunque ya se haya vendido).
+  const restar = (f, n) => new Date(Date.parse(f) - n * 864e5).toISOString().slice(0, 10);
+  const tenencia = (t, f) => Math.max(tenencia1(t, f), tenencia1(t, restar(f, 30)), tenencia1(t, restar(f, 60)), tenencia1(t, restar(f, 90)));
+  const tenencia1 = (t, f) => {
+    let q = 0; ops.forEach((o) => { if (o.t === t && o.f < f && o.qU > 0) q += o.side === "C" ? o.qU : -o.qU; });
+    M().list().forEach((e) => { if (e.t === t && e.q > 0 && e.f < f && !(e.fv && e.fv < f)) q += e.q; });
+    return Math.max(0, q);
+  };
+  // si en las compras la columna moneda vino cruzada (dice pesos y era dólares, o al revés), en los dividendos con esa
+  // misma etiqueta también: se usa la moneda corregida cuando la mayoría de las operaciones de esa etiqueta se corrigió
+  // (se agrupa por lo que dice la etiqueta: pesos o dólares, escrito de cualquier forma)
+  const clase = (c) => (c === "USC" ? "USD" : c);
+  const etq = {}; ops.forEach((o) => { if (!o.mon || o.transf || (o.cur0 || o.cur) === "USC") return; const k = clase(o.cur0 || o.cur); const e = (etq[k] = etq[k] || { n: 0, c: {} }); e.n++; if (o.curCorr) e.c[o.cur] = (e.c[o.cur] || 0) + 1; }); // el cable va aparte
+  const etqCur = (m) => { const e = etq[m]; const [c, n] = (e ? Object.entries(e.c) : []).sort((a, b) => b[1] - a[1])[0] || []; if (c && n * 2 > e.n) return clase(c);
+    // la otra etiqueta no tiene operaciones pero ésta vino cruzada (dólares que eran pesos): las etiquetas están invertidas
+    const otra = m === "ARS" ? "USD" : "ARS", eo = etq[otra];
+    if (!e && eo && (eo.c[m] || 0) * 2 > eo.n) return otra;
+    return null; };
+  divRows.forEach((d) => {
+    let cur = d.cur;
+    const ce = d.mon ? etqCur(clase(d.cur)) : null; if (ce && ce !== cur) { cur = ce; if (ce === "ARS") divPesos.add(d.t); }
+    if (cur !== "ARS" && !ce) { const u = at(d.t, d.f), q = tenencia(d.t, d.f), m = mep(d.f); if (u > 0 && q > 0 && m && d.amt > (d.mon ? 0.12 : 0.03) * q * u && (d.amt / m <= 0.05 * q * u || d.amt > 20 * q * u)) { cur = "ARS"; divPesos.add(d.t); } }
+    const usd = cur === "ARS" ? (mep(d.f) ? d.amt / mep(d.f) : null) : d.amt; if (usd == null) { divSinMep++; return; } const k = d.t + "|" + d.f; dmap.set(k, { t: d.t, f: d.f, usd: (dmap.get(k)?.usd || 0) + usd }); });
+  DIVRES = [...dmap.values()].map((d) => ({ ...d, usd: round(d.usd, 2) }));
+
   // 4) operaciones normalizadas en acciones de EE. UU. y US$ (compras: precio de compra; ventas: precio de venta)
   const nuevas = [];
   let viejas = 0;
+  // ÚLTIMO CONTROL antes de cargar nada (que no se repita lo de una cartera de US$ 877.000 por un archivo mal leído):
+  //  · ratio imposible (menos de 1 CEDEAR por acción o más de 650): la cantidad saldría inventada → no se carga y se avisa;
+  //  · costo a más de 3 veces (o menos de un tercio) del precio de mercado de ese día: ninguna operación real pasa a
+  //    ese precio → se usa el precio de mercado de ese día y se avisa.
+  const bloqueadas = [], aMercado = [];
   for (const o of ops) {
+    if (o.transf || o.qU == null) continue;
+    if (!ratioPosible(o.ratio)) { o.bloq = 1; bloqueadas.push(`${o.t} el ${fd(o.f)}`); continue; }
+    if (mode === "mep" && o.us > 0 && o.usd > 0 && Math.abs(Math.log(o.usd / o.us)) > Math.log(3)) { o.usd = o.us; aMercado.push(`${o.t} el ${fd(o.f)}`); }
+  }
+  for (const o of ops) {
+    if (o.bloq) continue;
     const px = o.side === "C" ? o.usd : (mode === "mep" && o.usd ? o.usd : at(o.t, o.f));
     if (!px || !o.us) { if (o.side === "C" && o.f < start) viejas++; continue; }
     if (o.side === "C" && o.f < start) { viejas++; continue; }
@@ -628,6 +739,7 @@ async function run() {
   let txt = `Encontré ${nC} ${nC === 1 ? "compra" : "compras"} y ${nV} ${nV === 1 ? "venta" : "ventas"}${unidas ? ` (uní ${filas} boletos partidos en ${ops.length} operaciones: mismo activo y mismo día)` : ""}. Quedan <b>${nAct} ${nAct === 1 ? "activo" : "activos"} en cartera</b>${ab > nAct ? ` (${ab} compras)` : ""} y <b>${ce} ${ce === 1 ? "venta" : "ventas"}</b> registradas.`;
   if (viejas) txt += ` ${viejas} compra(s) anteriores al ${fd(start)} no se pueden seguir todavía y quedan afuera.`;
   if (DIVRES.length) txt += ` También encontré <b>${DIVRES.length} ${DIVRES.length === 1 ? "cobro de dividendos" : "cobros de dividendos"}</b> por <b>US$ ${DIVRES.reduce((s2, d) => s2 + d.usd, 0).toLocaleString((window.LOC || "es-AR"), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>.`;
+  if (divPesos.size) txt += ` <span class="sub">Los dividendos de ${esc([...divPesos].join(", "))} los tomé en pesos (en dólares daban más que lo que valía la tenencia).</span>`;
   if (divSinMep) txt += ` ${divSinMep} dividendo(s) en pesos no se pudieron pasar a dólares (falta el MEP de ese día).`;
   const ya = new Set(M().list().map((e) => e.t));
   const abM = MERGED.entries.filter((e) => e.pv == null), actM = new Set(abM.map((e) => e.t)).size;
@@ -638,8 +750,15 @@ async function run() {
   if (PEND.length) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa (ni en EE. UU. ni en BYMA). Revisá que el código esté bien escrito; si es un activo nuevo, lo anotamos para sumarlo y podés volver a importar el archivo más adelante con <b>"Agregar"</b> (no se duplica nada).</div>`;
   // control de importes: una compra que quedó lejos del precio de mercado de ese día suele ser un error del archivo
   // (precio por 100 nominales, moneda equivocada, ratio que cambió). No se toca: se avisa para revisarla.
-  const raros = mode === "mep" ? ops.filter((o) => o.side === "C" && o.us > 0 && o.usd > 0 && Math.abs(Math.log(o.usd / o.us)) > Math.log(1.35)) : [];
+  const raros = mode === "mep" ? ops.filter((o) => o.side === "C" && !o.bloq && o.us > 0 && o.usd > 0 && Math.abs(Math.log(o.usd / o.us)) > Math.log(1.35)) : [];
   if (raros.length) txt += `<div class="imp-pend"><b>Revisá ${raros.length === 1 ? "esta compra" : "estas compras"}:</b> el costo quedó muy distinto del precio de ese día. ${raros.slice(0, 5).map((o) => `${esc(o.t)} el ${fd(o.f)}: te quedó a US$ ${o.usd.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 2 })} por acción y ese día cotizaba US$ ${o.us.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 2 })}`).join("; ")}${raros.length > 5 ? "…" : ""}. Si el ratio del CEDEAR no es el correcto, corregilo en la tabla de abajo.</div>`;
+  // cuánto vale hoy lo que queda en cartera y cuánto costó: para comparar con el broker ANTES de guardar
+  { let vh = 0, kt = 0, ok = true; RESULT.filter((e) => e.pv == null && e.q > 0).forEach((e) => { const u = at(e.t, hoy); if (u > 0) vh += e.q * u; else ok = false; kt += e.q * e.px; });
+    if (vh > 0) txt += `<div class="imp-val">Lo que queda en cartera vale hoy <b>US$ ${vh.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}</b>${ok ? "" : " (sin contar activos sin precio)"} y costó US$ ${kt.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}. <b>Comparalo con tu broker antes de guardar</b>: si no se parece, no lo guardes y avisanos con el botón de abajo.</div>`; }
+  if (LOTES) txt += ` <span class="sub">El archivo es un reporte de resultados (cada fila con su compra y su venta): lo abrí en compras y ventas.</span>`;
+  if (TENENCIA) txt += `<div class="imp-pend"><b>Este archivo parece un reporte de tenencia</b> (lo que tenés a una fecha), no tus movimientos: cada fila queda como una compra de esa fecha a ese precio, así que no vas a ver tu ganancia real. Para eso exportá los <b>movimientos</b> u <b>operaciones</b> de tu broker.</div>`;
+  if (bloqueadas.length) txt += `<div class="imp-pend"><b>No cargué ${bloqueadas.length === 1 ? "esta operación" : "estas operaciones"}:</b> ${esc(bloqueadas.slice(0, 6).join(", "))}${bloqueadas.length > 6 ? "…" : ""}. Con el precio y la moneda del archivo la cantidad de acciones no cierra con el mercado de ese día (suele ser la moneda o el precio mal exportados). Revisá esas filas o cargalas a mano.</div>`;
+  if (aMercado.length) txt += `<div class="imp-pend"><b>Precio corregido:</b> en ${esc(aMercado.slice(0, 6).join(", "))}${aMercado.length > 6 ? "…" : ""} el precio del archivo estaba a más del triple (o menos de un tercio) del mercado de ese día. Usé el precio de mercado de ese día; si pagaste otro, editalo en Mi cartera.</div>`;
   // ¿qué período cubre el archivo? Si termina hace rato, seguro faltan movimientos (por ejemplo, ventas posteriores)
   { const fs2 = ops.map((o) => o.f).concat(divRows.map((d2) => d2.f)).sort(), f1 = fs2[fs2.length - 1];
     if (f1) { const dias = (new Date(hoy) - new Date(f1)) / 864e5;
@@ -711,8 +830,11 @@ window.__huellaArchivo = huellaArchivo;
 const RKEY = () => "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");
 // ratio de CEDEAR conocido (tabla o aprendido de tus importaciones), para la calculadora de Gráficos
 window.__ratioCedear = (t) => { const a = ratiosGuardados(); return a[t] || CEDEAR[t] || null; };
-function ratiosGuardados() { try { return JSON.parse(localStorage.getItem(RKEY()) || "{}"); } catch (e) { return {}; } }
-function guardarRatios() { try { const R = ratiosGuardados(); for (const t in RINFO_G) if (RINFO_G[t].r) R[t] = RINFO_G[t].r; localStorage.setItem(RKEY(), JSON.stringify(R)); } catch (e) { /* sin almacenamiento */ } }
+// un ratio de CEDEAR va de 1 a 650 (1 = la acción misma). Lo guardado fuera de eso viene de una importación con la
+// moneda o el precio mal leídos y no se vuelve a usar (si no, el error se repetiría en cada archivo nuevo).
+const ratioPosible = (r) => typeof r === "number" && isFinite(r) && r >= 0.8 && r <= 650;
+function ratiosGuardados() { try { const R = JSON.parse(localStorage.getItem(RKEY()) || "{}"), out = {}; for (const t in R) if (ratioPosible(R[t])) out[t] = R[t]; return out; } catch (e) { return {}; } }
+function guardarRatios() { try { const R = ratiosGuardados(); for (const t in RINFO_G) if (ratioPosible(RINFO_G[t].r)) R[t] = RINFO_G[t].r; localStorage.setItem(RKEY(), JSON.stringify(R)); } catch (e) { /* sin almacenamiento */ } }
 
 // Ventas contra compras más viejas (FIFO), en acciones de EE. UU. Devuelve las posiciones como se guardan en la cartera.
 const EPS = 1e-4; // restos de redondeo (menos de una diezmilésima de acción) no son posiciones
@@ -828,9 +950,9 @@ function show(list, html) {
   const rows = [...g.values()].sort((a, b) => b.na - a.na || (a.t < b.t ? -1 : 1));
   const hayR = Object.keys(RINFO_G).length;
   $("impPrev").innerHTML = `<table><thead><tr><th>Ticker</th>${hayR ? "<th>Ratio CEDEAR</th>" : ""}<th>Acciones abiertas</th><th>Costo prom. US$</th><th>Compras</th><th>Vendidas</th></tr></thead><tbody>${rows.map((o) => { const R = RINFO_G[o.t];
-    return `<tr><td><b>${esc(o.t)}</b></td>${hayR ? `<td>${R ? `<label class="ratio-in" title="Cuántos CEDEAR equivalen a 1 acción de EE. UU."><input type="number" min="1" step="any" inputmode="decimal" data-ratio="${esc(o.t)}" value="${R.r || ""}" aria-label="Ratio de ${esc(o.t)}"><span>:1</span></label>${R.ovr ? `<small class="ok">corregido</small>` : R.apr ? `<small class="ok">el que usaste antes</small>` : R.conocido ? `<small class="ok">verificado</small>` : `<small>calculado</small>`}` : "—"}</td>` : ""}<td>${o.na ? (o.qok ? nf(o.qa) : `${o.na} compra(s)`) : "—"}</td><td>${o.na ? p2(o.qok && o.qa ? o.ca / o.qa : o.ca / o.na) : "—"}</td><td>${o.na}</td><td>${o.nc || "—"}</td></tr>`; }).join("")}</tbody></table>
+    return `<tr><td><b>${esc(o.t)}</b></td>${hayR ? `<td>${R ? `<label class="ratio-in" title="Cuántos CEDEAR equivalen a 1 acción de EE. UU."><input type="number" min="1" max="650" step="any" inputmode="decimal" data-ratio="${esc(o.t)}" value="${R.r || ""}" aria-label="Ratio de ${esc(o.t)}"><span>:1</span></label>${R.ovr ? `<small class="ok">corregido</small>` : R.apr ? `<small class="ok">el que usaste antes</small>` : R.conocido ? `<small class="ok">verificado</small>` : `<small>calculado</small>`}` : "—"}</td>` : ""}<td>${o.na ? (o.qok ? nf(o.qa) : `${o.na} compra(s)`) : "—"}</td><td>${o.na ? p2(o.qok && o.qa ? o.ca / o.qa : o.ca / o.na) : "—"}</td><td>${o.na}</td><td>${o.nc || "—"}</td></tr>`; }).join("")}</tbody></table>
     ${hayR ? `<p class="note">El <b>ratio</b> es cuántos CEDEAR equivalen a 1 acción de EE. UU. (en tu broker figura como "1 VN = 50 CEDEAR"). Si alguno no coincide, corregilo acá y se recalcula todo.</p>` : ""}`;
-  document.querySelectorAll("[data-ratio]").forEach((i) => (i.onchange = () => { const v = +String(i.value).replace(",", "."); if (v > 0) RATIO_OVR[i.dataset.ratio] = v; else delete RATIO_OVR[i.dataset.ratio]; run(); }));
+  document.querySelectorAll("[data-ratio]").forEach((i) => (i.onchange = () => { const v = +String(i.value).replace(",", "."); if (ratioPosible(v)) RATIO_OVR[i.dataset.ratio] = v; else { delete RATIO_OVR[i.dataset.ratio]; if (i.value !== "") { i.setCustomValidity("El ratio va de 1 a 650"); i.reportValidity(); setTimeout(() => i.setCustomValidity(""), 3000); return; } } run(); }));
 }
 
 // guardar y avisar con lo que confirmó la nube

@@ -12,7 +12,7 @@ Todo en **español rioplatense neutro**, para inversores no expertos. Arquitectu
 - **Probar antes de publicar:** `cd tests && npx playwright test` (Playwright 1.63, celular + compu, axe WCAG 2.1 AA).
   Para mirar la app: `python3 -m http.server 8790` en la raíz y Playwright contra `http://localhost:8790/`
   (cortar los hosts externos con `page.route`). Modo demo sin cuenta: `?demo`.
-- **No romper:** importador de Balanz (CSV/XLSX), saldo "como el broker" (MEP), accesibilidad (0 errores axe), modo
+- **No romper:** importador de brokers (CSV/XLSX) y sus controles contra montos exagerados (`docs/ARQUITECTURA.md`, sección 5), saldo "como el broker" (MEP), accesibilidad (0 errores axe), modo
   sin conexión (service worker), datos de usuarios (Firestore).
 - **Política de seguridad (CSP) en `index.html`:** el código solo puede venir de la app y de Firebase, TradingView y el contador.
   Nada de `onclick="..."` en el HTML. `scripts/version.py` recalcula las huellas de los `<script>` de la página; `tests/specs/seguridad.spec.js` lo verifica.

@@ -70,6 +70,7 @@ const fecha = (d) => new Date(d + "T00:00:00Z");
 CASOS.push(
   ["Cocos: monto bruto, comisión, monto neto y AR$", `Fecha Concertación,Fecha Liquidación,Tipo de Operación,Instrumento,Cantidad,Precio,Monto Bruto,Comisión,Monto Neto,Moneda\n${F.iso(D)},${F.iso(D)},Compra,AAPL - Apple Inc. CEDEAR,40,"${en(pxD)}","${en(pxD * 40)}",${en(pxD * 0.2)},"${en(pxD * 40.2)}",AR$\n${F.iso(D2)},${F.iso(D2)},Venta,AAPL - Apple Inc. CEDEAR,-20,"${en(pxD2)}","${en(pxD2 * 20)}",${en(pxD2 * 0.1)},"${en(pxD2 * 19.9)}",AR$\n`],
   ["precio en pesos con la moneda rotulada en dólares", `Fecha;Tipo;Ticker;Cantidad;Precio;Moneda\n${F.dma(D)};Compra;AAPL;40;${ar(pxD)};Dólares\n${F.dma(D2)};Venta;AAPL;20;${ar(pxD2)};Dólares\n`],
+  ["reporte de resultados o ganancias (cada lote con su compra y su venta)", `Especie;Cantidad;Fecha Compra;Precio Compra;Fecha Venta;Precio Venta;Resultado Neto;Moneda\n AAPL - CEDEAR;20;${F.dma(D)};${ar(pxD)};${F.dma(D2)};${ar(pxD2)};${ar((pxD2 - pxD) * 20)};Pesos\nAAPL - CEDEAR;20;${F.dma(D)};${ar(pxD)};;;;Pesos\n`],
   ["la columna precio trae el total de la operación", `Fecha;Tipo;Ticker;Cantidad;Precio;Importe\n${F.dma(D)};Compra;AAPL;40;${ar(pxD * 40)};${ar(pxD * 40)}\n${F.dma(D2)};Venta;AAPL;20;${ar(pxD2 * 20)};${ar(pxD2 * 20)}\n`],
 );
 CASOS.push(
@@ -104,4 +105,73 @@ test.describe("Importar: archivos con formatos raros", () => {
       expect(errores).toEqual([]);
     });
   }
+});
+
+// Auditoría de montos exagerados (diciembre 2026): ninguna de estas situaciones puede inflar la cartera
+test.describe("Importar: nunca montos exagerados", () => {
+  const subir = async (page, csv, antes) => {
+    await abrir(page); await sesion(page);
+    if (antes) await page.evaluate(antes);
+    await solapa(page, "mia"); await page.click('#dMia [data-st="more"]').catch(() => {});
+    await page.setInputFiles("#impFile", { name: "raro.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+    await page.waitForFunction(() => !document.getElementById("impAdd").disabled || /No encontré|Falta elegir|No cargué/.test(document.getElementById("impSum").textContent), null, { timeout: 20_000 });
+    return (await page.locator("#impSum").textContent()).replace(/\s+/g, " ");
+  };
+  const csvBase = `Fecha;Tipo;Ticker;Cantidad;Precio;Moneda\n${F.dma(D)};Compra;AAPL;40;${ar(pxD)};Pesos\n`;
+  const guardarY = async (page) => { await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || "")); return page.evaluate(() => window.__mia.list().filter((e) => e.t === "AAPL" && e.fv == null).reduce((s, e) => s + e.q, 0)); };
+
+  test("un ratio mal aprendido de una importación anterior no se vuelve a usar", async ({ page }) => {
+    test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+    const sum = await subir(page, csvBase, () => { for (const k of Object.keys(localStorage)) if (k.startsWith("cc.ratios.")) localStorage.setItem(k, JSON.stringify({ AAPL: 0.0007 })); localStorage.setItem("cc.ratios.prueba", JSON.stringify({ AAPL: 0.0007 })); });
+    expect(await guardarY(page), sum).toBeCloseTo(2, 6);
+  });
+
+  test("moneda elegida a mano equivocada (dólares con precios en pesos): se corrige sola", async ({ page }) => {
+    test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+    await abrir(page); await sesion(page);
+    await solapa(page, "mia"); await page.click('#dMia [data-st="more"]').catch(() => {});
+    await page.evaluate(() => { const r = document.querySelector("input[name=cur][value=USD]"); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); });
+    await page.setInputFiles("#impFile", { name: "raro.csv", mimeType: "text/csv", buffer: Buffer.from(csvBase.replace(";Pesos", ";"), "utf8") });
+    await page.waitForFunction(() => !document.getElementById("impAdd").disabled, null, { timeout: 20_000 });
+    const sum = (await page.locator("#impSum").textContent()).replace(/\s+/g, " ");
+    expect(sum).toMatch(/el archivo dice una moneda pero el precio es de otra/);
+    expect(await guardarY(page), sum).toBeCloseTo(2, 6);
+  });
+
+  test("precio imposible en cualquier moneda: esa fila no se carga y se avisa", async ({ page }) => {
+    test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+    const sum = await subir(page, `Fecha;Tipo;Ticker;Cantidad;Precio;Moneda\n${F.dma(D)};Compra;AAPL;40;0,0003;Pesos\n${F.dma(D)};Compra;MSFT;30;${ar((PR.cierres.MSFT[PR.fechas.indexOf(D)] * CCL[D]) / 30)};Pesos\n`);
+    expect(sum).toMatch(/No cargué esta operación: AAPL/);
+    expect(sum).toMatch(/vale hoy US\$/);
+    await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
+    const L = await page.evaluate(() => window.__mia.list().map((e) => e.t));
+    expect(L).toEqual(["MSFT"]);
+  });
+
+  for (const [nombre, sep, miles] of [["separado por comas con miles con punto (1.000 = mil)", ",", "."], ["separado por punto y coma con miles con coma (1,000 = mil)", ";", ","]]) {
+    test(`números ambiguos ${nombre}: se decide con el precio de mercado`, async ({ page }) => {
+      test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+      const ent = (x) => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, miles);
+      const sum = await subir(page, `Fecha${sep}Tipo${sep}Ticker${sep}Cantidad${sep}Precio\n${F.dma(D)}${sep}Compra${sep}AAPL${sep}${ent(1000)}${sep}${ent(pxD)}\n`);
+      expect(await guardarY(page), sum).toBeCloseTo(50, 6);
+    });
+  }
+
+  test("reporte de tenencia (sin fechas): explica que hay que exportar los movimientos", async ({ page }) => {
+    test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+    const sum = await subir(page, `Especie;Cantidad;Precio;Valorizado;Variación %\nAAPL;40;${ar(pxD)};${ar(pxD * 40)};3,5\n`);
+    expect(sum).toMatch(/parece un reporte de tenencia/);
+    expect(await page.locator("#impAdd").isDisabled()).toBe(true);
+  });
+
+  test("dividendo en pesos sin columna de moneda: no se toma como dólares", async ({ page }) => {
+    test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+    const divArs = 0.25 * MEP[D2] * 2; // US$ 0,50 en pesos (2 acciones de AAPL)
+    const sum = await subir(page, `Fecha;Tipo;Ticker;Cantidad;Precio;Importe\n${F.dma(D)};Compra;AAPL;40;${ar(pxD)};-${ar(pxD * 40)}\n${F.dma(D2)};Dividendo;AAPL;;;${ar(divArs)}\n`, () => { window.__divs = {}; window.__auth.putDiv = async (id, o) => { window.__divs[id] = o; }; });
+    expect(sum).toMatch(/Los dividendos de AAPL los tomé en pesos/);
+    await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
+    const d = await page.evaluate(() => Object.values(window.__divs));
+    expect(d.length).toBe(1);
+    expect(d[0].usd).toBeCloseTo(0.5, 1);
+  });
 });
