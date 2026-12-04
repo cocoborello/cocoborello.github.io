@@ -42,7 +42,7 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['mon', 'monto', 'c', 'h'])
         && request.resource.data.mon in ['ARS', 'USD']
-        && request.resource.data.monto is number && request.resource.data.monto >= 0 && request.resource.data.monto < 1e13
+        && request.resource.data.monto is number && request.resource.data.monto >= 0 && request.resource.data.monto < 10000000000000
         && (!('h' in request.resource.data) || (request.resource.data.h is map && request.resource.data.h.size() <= 150))
         && (('c' in request.resource.data)
               ? (request.resource.data.c is string && request.resource.data.c.size() > 0 && request.resource.data.c.size() <= 80

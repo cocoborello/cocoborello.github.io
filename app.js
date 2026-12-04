@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041556";
-import { renderEmpresas } from "./empresas.js?v=202612041556";
-import { abrirFicha, barras } from "./ficha.js?v=202612041556";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041623";
+import { renderEmpresas } from "./empresas.js?v=202612041623";
+import { abrirFicha, barras } from "./ficha.js?v=202612041623";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1488,17 +1488,26 @@ window.__efectivoGuardar = (o, c) => {
   x.ARS = E.ARS; x.USD = E.USD; x.h = x.h || {}; x.h[efHoy()] = [E.ARS, E.USD];
   const ks = Object.keys(x.h).sort(); while (ks.length > 120) delete x.h[ks.shift()]; // con 120 registros alcanza para años
   T.carts[c] = x; efGrabar(T);
-  const Au = window.__auth;
-  if (Au && Au.putEf) ["ARS", "USD"].forEach((mon) => {
-    const h = {}; for (const d in x.h) h[d] = x.h[d][mon === "ARS" ? 0 : 1];
-    const doc = { mon, monto: E[mon], h }; if (c !== "Principal") doc.c = c;
-    Au.putEf(c === "Principal" ? mon : encodeURIComponent(c) + "~" + mon, doc).catch(() => {});
-  });
+  efSubir(c, x);
   if (D) renderMia();
   return E;
 };
+// sube a la cuenta el efectivo de una cartera tal como está en el dispositivo (monto e historial)
+function efSubir(c, x) {
+  const Au = window.__auth; if (!Au || !Au.putEf || !x) return;
+  ["ARS", "USD"].forEach((mon) => {
+    const h = {}; for (const d in x.h || {}) h[d] = x.h[d][mon === "ARS" ? 0 : 1];
+    const doc = { mon, monto: efNum(x[mon]), h }; if (c !== "Principal") doc.c = c;
+    Au.putEf(c === "Principal" ? mon : encodeURIComponent(c) + "~" + mon, doc).catch(() => {});
+  });
+}
 window.__setEfectivo = (docs) => {
-  if (!docs || !docs.length) return; // la cuenta todavía no tiene: queda lo del dispositivo
+  // lo que está en el dispositivo y todavía no llegó a la cuenta (por ejemplo, cargado antes de que las reglas lo
+  // permitieran, o sin conexión) se sube; lo que ya está en la cuenta manda
+  const enCuenta = new Set((docs || []).map((d) => (d && typeof d.c === "string" && d.c ? d.c : "Principal")));
+  const L = efTodo().carts;
+  for (const c in L) if (!enCuenta.has(c) && (efNum(L[c].ARS) > 0 || efNum(L[c].USD) > 0)) efSubir(c, L[c]);
+  if (!docs || !docs.length) return; // la cuenta todavía no tiene: queda lo del dispositivo (y se acaba de subir)
   const T = { carts: {} };
   docs.forEach((d) => {
     if (!d || (d.mon !== "ARS" && d.mon !== "USD")) return;
@@ -1507,6 +1516,7 @@ window.__setEfectivo = (docs) => {
     if (d.h && typeof d.h === "object") for (const f in d.h) { if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) continue; const r = x.h[f] || (x.h[f] = [0, 0]); r[i] = efNum(d.h[f]); }
   });
   const prev = JSON.stringify(efTodo());
+  for (const c in L) if (!T.carts[c] && (efNum(L[c].ARS) > 0 || efNum(L[c].USD) > 0)) T.carts[c] = L[c]; // recién subido: se conserva
   efGrabar(T);
   if (D && prev !== JSON.stringify(T)) renderMia();
 };

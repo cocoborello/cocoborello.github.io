@@ -48,12 +48,34 @@ test("las ganancias de las filas más lo ganado en ventas dan la ganancia del sa
 
 test("valuación al 31/12: suma el efectivo que tenías cargado a esa fecha", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-31T18:00:00Z"));
-  await abrir(page, { ls: { "cc.ef.prueba": JSON.stringify({ carts: { Principal: { ARS: 999, USD: 0, h: { "2026-12-01": [175000, 100], "2027-01-05": [999, 0] } } } }) } });
-  await sesion(page);
+  await abrir(page); await sesion(page);
   await importar(page, "movimientos-ejemplo.csv");
+  // el historial llega de la cuenta: el 01/12 tenía $ 175.000 y US$ 100; lo del 05/01 es de después del 31/12
+  await page.evaluate(() => window.__setEfectivo([{ mon: "ARS", monto: 999, h: { "2026-12-01": 175000, "2027-01-05": 999 } }, { mon: "USD", monto: 0, h: { "2026-12-01": 100, "2027-01-05": 0 } }]));
   await page.click('#dMia [data-st="ana"]').catch(() => {});
   const v = page.locator('#dMia [data-k="val31"]');
   await expect(v).toContainText("Efectivo en pesos", { timeout: 10_000 });
   await expect(v).toContainText("$ 175.000");
   await expect(v).toContainText("US$ 100");
+});
+
+test("el efectivo del paso de importar queda en la cuenta, y lo que estaba solo en el dispositivo se sube solo", async ({ page }) => {
+  await abrir(page); await sesion(page);
+  await page.evaluate(() => { window.__subidos = []; window.__auth.putEf = async (id, o) => { window.__subidos.push([id, o.monto, o.c || ""]); }; });
+  await solapa(page, "mia"); await page.click('#dMia [data-st="more"]').catch(() => {});
+  await page.setInputFiles("#impFile", require("path").join(__dirname, "..", "fixtures", "movimientos-ejemplo.csv"));
+  await page.waitForFunction(() => !document.getElementById("impNext").disabled, null, { timeout: 20_000 });
+  await page.click("#impNext"); await page.fill('#impEf [data-imp-ef="ARS"]', "13688.80");
+  await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
+  expect(await page.evaluate(() => window.__subidos)).toEqual([["ARS", 13688.8, ""], ["USD", 0, ""]]);
+  // volver a importar dejando el mismo monto: se vuelve a guardar igual (queda en la cuenta con la fecha de hoy)
+  await page.evaluate(() => { window.__subidos = []; });
+  await page.setInputFiles("#impFile", require("path").join(__dirname, "..", "fixtures", "movimientos-ejemplo.csv"));
+  await page.waitForFunction(() => !document.getElementById("impNext").disabled, null, { timeout: 20_000 });
+  await page.click("#impNext"); await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
+  expect(await page.evaluate(() => window.__subidos.length)).toBe(2);
+  // la cuenta llega vacía (efectivo cargado antes de que las reglas lo permitieran): se sube lo del dispositivo
+  await page.evaluate(() => { window.__subidos = []; window.__setEfectivo([]); });
+  expect(await page.evaluate(() => window.__subidos)).toEqual([["ARS", 13688.8, ""], ["USD", 0, ""]]);
+  expect(await page.evaluate(() => window.__efectivoLeer())).toEqual({ ARS: 13688.8, USD: 0 });
 });

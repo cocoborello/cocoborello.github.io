@@ -1134,7 +1134,8 @@ function guardarEfectivo() {
   const ins = document.querySelectorAll("#impEf [data-imp-ef]"); if (!ins.length || !window.__efectivoGuardar) return;
   const o = {}; ins.forEach((x) => { const n = +String(x.value).replace(",", "."); o[x.dataset.impEf] = isFinite(n) && n > 0 ? n : 0; });
   const dest = window.__efectivoDestino ? window.__efectivoDestino() : undefined, a = (window.__efectivoLeer && window.__efectivoLeer(dest)) || {};
-  if (o.ARS !== (+a.ARS || 0) || o.USD !== (+a.USD || 0)) window.__efectivoGuardar(o, dest);
+  // siempre se guarda (aunque no haya cambiado): así queda en la cuenta desde la importación, con la fecha de hoy en el historial
+  void a; window.__efectivoGuardar(o, dest);
 }
 
 // guardar y avisar con lo que confirmó la nube
