@@ -44,6 +44,8 @@ function generar(seed) {
     // auditoría de montos exagerados: moneda mal rotulada en todo el archivo, columna precio con el total,
     // columnas de más (comisión, saldo, liquidación), cantidades grandes (separador de miles), dólar cable, dividendos en pesos
     malRot: si(0.12), precioTotal: si(0.12), extra: si(0.4), grande: si(0.3), cable: si(0.3), divPesos: si(0.4),
+    // aprendizaje automático: nombres de columna desconocidos o archivo sin encabezado
+    raros: si(0.12), sinEnc: si(0.06),
   };
   if (fmt.sinPrecio) fmt.conImporte = true;
   if (!fmt.conMoneda) fmt.malRot = false;
@@ -124,6 +126,12 @@ function fecha(d, fmt) {
   const [a, m, di] = d.split("-");
   return { "d/m/a": `${di}/${m}/${a}`, "a-m-d": d, "d/m/aa": `${+di}/${+m}/${a.slice(2)}`, "d-m-a": `${di}-${m}-${a}`, "d/m/a h": `${di}/${m}/${a} 11:32` }[fmt.fecha];
 }
+// nombres que ninguna regla conoce: solo el modelo (importar-ml.js) los puede reconocer por su contenido
+const RAROS = {
+  fecha: ["Día", "When", "F."], tipo: ["Qué", "Mov", "Clase"], ticker: ["Papel", "Asset", "Esp."], cant: ["Q", "Nro tít.", "Unid"],
+  precio: ["Valor", "PU", "Px unit"], importe: ["$ Total", "Bruto $", "Tot."], moneda: ["Mda", "Div.", "Curr"], estado: ["Est.", "Sit."],
+  comision: ["Com.", "Arancel"], saldo: ["Disp.", "Saldo"], liq: ["F. Liq", "Liq."], cuenta: ["Cta", "Comit."],
+};
 const COLS = {
   fecha: ["Fecha", "Fecha Concertación", "Fecha de operación", "Concertación", "Fecha Operación"],
   tipo: ["Tipo", "Tipo de Operación", "Operación", "Tipo Operación", "Movimiento"],
@@ -145,7 +153,7 @@ function escribir(G, R) {
   const q = (v) => { v = String(v); return fmt.comillas || v.includes(fmt.sep) ? `"${v.replace(/"/g, '""')}"` : v; };
   const tipoTxt = (f) => f.tipo === "X" ? f.txt : fmt.signo && (f.tipo === "C" || f.tipo === "V") ? "Operación de mercado" : f.tipo === "DIV" ? uno(["Dividendo", "Dividendos en efectivo", "Pago de dividendos"]) : f.tipo === "C" ? uno(["Compra", "COMPRA", "Cpra", "Compra Contado", "Boleto de Compra"]) : uno(["Venta", "VENTA", "Vta", "Venta Contado", "Boleto de Venta"]);
   const tkTxt = (f) => !f.t || f.t !== f.tkTxt.replace(/D$/, "") && f.t !== f.tkTxt ? f.tkTxt : uno([f.tkTxt, f.tkTxt, `${f.tkTxt} - CEDEAR`, `CEDEAR (${f.tkTxt})`]);
-  const lineas = [orden.map((c) => q(uno(COLS[c]))).join(fmt.sep)];
+  const lineas = fmt.sinEnc ? [] : [orden.map((c) => q(uno(fmt.raros ? RAROS[c] : COLS[c]))).join(fmt.sep)];
   for (const f of G.filas) {
     const v = {
       fecha: fecha(f.d, fmt), tipo: tipoTxt(f), ticker: tkTxt(f),
@@ -252,7 +260,7 @@ test.describe("Importador con archivos al azar", () => {
       for (const t of new Set([...Object.keys(bon), ...Object.keys(G.bonos)])) if (bon[t] !== G.bonos[t]) err(`bono ${t}: ${bon[t]} nominales y eran ${G.bonos[t]}`);
       // dividendos
       if (A.divs !== G.divs.size) err(`dividendos: ${A.divs} y eran ${G.divs.size}`);
-      if (process.env.DEBUGSUM) console.log(seed, sum.replace(/\s+/g, " ").slice(0, 1500), JSON.stringify(A.divL));
+      if (process.env.DEBUGSUM) console.log(seed, JSON.stringify(await page.evaluate(() => window.__impDet())), sum.replace(/\s+/g, " ").slice(0, 1500), JSON.stringify(A.divL));
       for (const d of A.divL) { const e = G.divAmt[d.t + "|" + d.f]; if (e != null && Math.abs(d.usd / e - 1) > 0.03 && Math.abs(d.usd - e) > 0.02) err(`dividendo ${d.t} ${d.f}: US$ ${d.usd} y era US$ ${e}`); }
       // 3) volver a importar con "Agregar" no duplica
       if (esperados.length || Object.keys(G.bonos).length) {

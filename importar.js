@@ -1,5 +1,6 @@
 // Importar movimientos del broker (CSV / Excel) a "Mi cartera".
 // Todo se procesa en el navegador: el archivo no se sube a ningún servidor.
+import { predecir } from "./importar-ml.js?v=202612041214";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -111,13 +112,54 @@ const FIELDS = [
 ];
 const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
+// ---------- aprendizaje automático: qué es cada columna (importar-ml.js) ----------
+// probabilidades del modelo para cada columna, mirando el nombre y hasta 300 valores
+const CAMPOS_ML = ["fecha", "ticker", "tipo", "cant", "precio", "moneda", "importe"];
+function probColumnas(rows, hi, head) {
+  const datos = rows.slice(hi + 1, hi + 301);
+  return head.map((h, j) => predecir(h, datos.map((r) => (r ? r[j] : ""))));
+}
+// archivos sin encabezado reconocible (nombres raros o ninguno): el modelo elige el renglón de encabezado
+// (o ninguno) y las columnas, por cómo son los valores
+function detectML(rows) {
+  let mejor = null;
+  for (let hi = -1; hi < Math.min(rows.length - 2, 10); hi++) {
+    const ancho = Math.max(...rows.slice(hi + 1, hi + 40).map((r) => (r ? r.length : 0)));
+    if (ancho < 3) continue;
+    // un encabezado es texto: si el renglón trae fechas o varios números, es un dato (y no se puede perder)
+    if (hi >= 0) { const r = rows[hi] || [], llenas = r.filter((c) => String(c ?? "").trim()), nums = llenas.filter((c) => typeof c === "number" || /^[-$(]*[\d.,]+\)?$/.test(String(c).trim()));
+      if (llenas.length < 3 || nums.length > 1 || llenas.some((c) => /^\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}/.test(String(c).trim()))) continue; }
+    const head = Array.from({ length: ancho }, (_, j) => (hi >= 0 && String(rows[hi][j] ?? "").trim()) || "Columna " + (j + 1));
+    const P = probColumnas(rows, hi, head); if (P.some((p) => !p)) return null;
+    const map = asignarML(P, {}, new Set(), 0.3);
+    if (map.fecha == null || map.ticker == null || map.cant == null || (map.precio == null && map.importe == null)) continue;
+    const punt = Object.entries(map).reduce((a, [k, j]) => a + P[j][k], 0);
+    if (!mejor || punt > mejor.punt) mejor = { hi, head, map, punt, P };
+  }
+  if (!mejor) return null;
+  return { hi: mejor.hi, head: mejor.head, map: mejor.map, ml: { completadas: Object.keys(mejor.map), corregidas: [], sinEncabezado: true } };
+}
+// asigna a cada campo la columna libre más probable (de la más segura a la menos), con un mínimo de confianza
+function asignarML(P, map, usadas, minimo) {
+  const c = [];
+  CAMPOS_ML.forEach((k) => { if (map[k] != null) return; P.forEach((p, j) => { if (!usadas.has(j) && p[k] >= minimo) c.push([p[k], k, j]); }); });
+  c.sort((a, b) => b[0] - a[0]);
+  for (const [, k, j] of c) if (map[k] == null && !usadas.has(j)) { map[k] = j; usadas.add(j); }
+  return map;
+}
+// formatos que la persona ya corrigió a mano en este dispositivo (mismos nombres de columna → misma asignación)
+const FKEY = "cc.formatos";
+const firma = (head) => head.map((h) => norm(h)).join("|");
+function formatosGuardados() { try { return JSON.parse(localStorage.getItem(FKEY) || "{}"); } catch (e) { return {}; } }
+function recordarFormato(head, map) { try { const F = formatosGuardados(), m = {}; for (const k in map) if (map[k] != null) m[k] = map[k]; F[firma(head)] = m; const ks = Object.keys(F); if (ks.length > 30) delete F[ks[0]]; localStorage.setItem(FKEY, JSON.stringify(F)); } catch (e) { /* sin almacenamiento */ } }
+
 function detect(rows) {
   let hi = -1, hs = 0;
   for (let i = 0; i < Math.min(rows.length, 40); i++) {
     const s = rows[i].reduce((a, c) => a + (FIELDS.some(([, , , rx]) => rx.some(([r]) => r.test(norm(c)))) ? 1 : 0), 0);
     if (s > hs) { hs = s; hi = i; }
   }
-  if (hs < 2) return null;
+  if (hs < 2) return detectML(rows);
   const head = rows[hi].map((c, j) => String(c).trim() || "Columna " + (j + 1));
   const map = {}, used = new Set();
   const scores = [];
@@ -133,7 +175,26 @@ function detect(rows) {
       map.importe = j;
     }
   }
-  return { hi, head, map };
+  // 1) si la persona ya corrigió este mismo formato, se usa su corrección
+  const guardado = formatosGuardados()[firma(head)];
+  if (guardado && Object.values(guardado).every((j) => j < head.length)) return { hi, head, map: { ...guardado }, ml: { recordado: true, completadas: [], corregidas: [] } };
+  // 2) el modelo revisa lo que encontraron las reglas por el nombre:
+  //    · corrige un campo cuando los VALORES de su columna no tienen nada que ver (ej.: "Precio" con fechas) y hay otra
+  //      columna libre que el modelo reconoce con mucha seguridad;
+  //    · completa los campos que las reglas no encontraron (columnas con nombres que no conocían).
+  const ml = { completadas: [], corregidas: [] };
+  const P = probColumnas(rows, hi, head);
+  if (P.every(Boolean)) {
+    for (const k of CAMPOS_ML) {
+      const j = map[k]; if (j == null || P[j][k] >= 0.03) continue;
+      let j2 = -1, pm = 0.9; P.forEach((p, x) => { if (!used.has(x) && p[k] > pm) { pm = p[k]; j2 = x; } });
+      if (j2 >= 0) { used.delete(j); map[k] = j2; used.add(j2); ml.corregidas.push(k); }
+    }
+    const antes = new Set(Object.keys(map));
+    asignarML(P, map, used, 0.8);
+    for (const k of Object.keys(map)) if (!antes.has(k)) ml.completadas.push(k);
+  }
+  return { hi, head, map, ml };
 }
 
 // ---------- números y fechas ----------
@@ -342,7 +403,7 @@ async function handle(file) {
 
 function buildMap() {
   $("impMap").innerHTML = FIELDS.map(([k, label, req]) => `<label>${esc(label)}${req ? "" : " (opcional)"}<select data-map="${k}"><option value="">— no está —</option>${DET.head.map((h, j) => `<option value="${j}"${DET.map[k] === j ? " selected" : ""}>${esc(h)}</option>`).join("")}</select></label>`).join("");
-  document.querySelectorAll("[data-map]").forEach((s) => s.onchange = () => { DET.map[s.dataset.map] = s.value === "" ? undefined : +s.value; run(); });
+  document.querySelectorAll("[data-map]").forEach((s) => s.onchange = () => { DET.map[s.dataset.map] = s.value === "" ? undefined : +s.value; recordarFormato(DET.head, DET.map); run(); });
 }
 document.querySelectorAll("input[name=cur],input[name=mode]").forEach((r) => r.addEventListener("change", () => ROWS && run()));
 
@@ -755,6 +816,11 @@ async function run() {
   // cuánto vale hoy lo que queda en cartera y cuánto costó: para comparar con el broker ANTES de guardar
   { let vh = 0, kt = 0, ok = true; RESULT.filter((e) => e.pv == null && e.q > 0).forEach((e) => { const u = at(e.t, hoy); if (u > 0) vh += e.q * u; else ok = false; kt += e.q * e.px; });
     if (vh > 0) txt += `<div class="imp-val">Lo que queda en cartera vale hoy <b>US$ ${vh.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}</b>${ok ? "" : " (sin contar activos sin precio)"} y costó US$ ${kt.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}. <b>Comparalo con tu broker antes de guardar</b>: si no se parece, no lo guardes y avisanos con el botón de abajo.</div>`; }
+  { const NOM = { fecha: "fecha", ticker: "especie", tipo: "tipo de operación", cant: "cantidad", precio: "precio", moneda: "moneda", importe: "importe" }, ml = DET.ml || {}, lis = (L) => L.map((k) => NOM[k] || k).join(", ");
+    if (ml.sinEncabezado) txt += ` <span class="sub">El archivo no tiene nombres de columna que conozca: reconocí cada columna por su contenido (${lis(ml.completadas)}). Revisalo abajo en "Columnas".</span>`;
+    else if (ml.completadas && ml.completadas.length) txt += ` <span class="sub">Reconocí por su contenido la columna de ${lis(ml.completadas)}.</span>`;
+    if (ml.corregidas && ml.corregidas.length) txt += ` <span class="sub">La columna de ${lis(ml.corregidas)} tenía otra cosa adentro: usé la que corresponde por su contenido.</span>`;
+    if (ml.recordado) txt += ` <span class="sub">Usé las columnas que elegiste la última vez para este formato.</span>`; }
   if (LOTES) txt += ` <span class="sub">El archivo es un reporte de resultados (cada fila con su compra y su venta): lo abrí en compras y ventas.</span>`;
   if (TENENCIA) txt += `<div class="imp-pend"><b>Este archivo parece un reporte de tenencia</b> (lo que tenés a una fecha), no tus movimientos: cada fila queda como una compra de esa fecha a ese precio, así que no vas a ver tu ganancia real. Para eso exportá los <b>movimientos</b> u <b>operaciones</b> de tu broker.</div>`;
   if (bloqueadas.length) txt += `<div class="imp-pend"><b>No cargué ${bloqueadas.length === 1 ? "esta operación" : "estas operaciones"}:</b> ${esc(bloqueadas.slice(0, 6).join(", "))}${bloqueadas.length > 6 ? "…" : ""}. Con el precio y la moneda del archivo la cantidad de acciones no cierra con el mercado de ese día (suele ser la moneda o el precio mal exportados). Revisá esas filas o cargalas a mano.</div>`;
@@ -796,7 +862,7 @@ function huellaArchivo() {
   };
   const datos = ROWS.slice(DET.hi + 1), muestra = datos.length > 30 ? datos.slice(0, 26).concat([["…"]], datos.slice(-3)) : datos;
   const lineas = [
-    `Archivo: ${ROWS.delim ? "CSV/texto, separador " + JSON.stringify(ROWS.delim) : "Excel"} · ${datos.length} renglones de datos · ${DET.hi} renglones antes del encabezado (no se envían)`,
+    `Archivo: ${ROWS.delim ? "CSV/texto, separador " + JSON.stringify(ROWS.delim) : "Excel"} · ${datos.length} renglones de datos · ${Math.max(0, DET.hi)} renglones antes del encabezado (no se envían)`,
     `Fechas leídas como: ${ORDEN_FECHA === "md" ? "mes/día" : "día/mes"}`,
     `Columnas: ${DET.head.map((h, j) => `[${j + 1}] ${String(h).slice(0, 40)}${rol[j] ? " → " + rol[j] : ""}`).join(" | ")}`,
     "",
@@ -825,6 +891,7 @@ function iniciarMal() {
 }
 iniciarMal();
 window.__huellaArchivo = huellaArchivo;
+window.__impDet = () => DET && { head: DET.head, map: { ...DET.map }, ml: DET.ml, hi: DET.hi }; // para pruebas y soporte
 
 // ratios de CEDEAR que ya usó este usuario (se guardan en el dispositivo al confirmar una importación)
 const RKEY = () => "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");

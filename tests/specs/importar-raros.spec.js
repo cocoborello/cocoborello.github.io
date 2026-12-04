@@ -71,6 +71,10 @@ CASOS.push(
   ["Cocos: monto bruto, comisión, monto neto y AR$", `Fecha Concertación,Fecha Liquidación,Tipo de Operación,Instrumento,Cantidad,Precio,Monto Bruto,Comisión,Monto Neto,Moneda\n${F.iso(D)},${F.iso(D)},Compra,AAPL - Apple Inc. CEDEAR,40,"${en(pxD)}","${en(pxD * 40)}",${en(pxD * 0.2)},"${en(pxD * 40.2)}",AR$\n${F.iso(D2)},${F.iso(D2)},Venta,AAPL - Apple Inc. CEDEAR,-20,"${en(pxD2)}","${en(pxD2 * 20)}",${en(pxD2 * 0.1)},"${en(pxD2 * 19.9)}",AR$\n`],
   ["precio en pesos con la moneda rotulada en dólares", `Fecha;Tipo;Ticker;Cantidad;Precio;Moneda\n${F.dma(D)};Compra;AAPL;40;${ar(pxD)};Dólares\n${F.dma(D2)};Venta;AAPL;20;${ar(pxD2)};Dólares\n`],
   ["reporte de resultados o ganancias (cada lote con su compra y su venta)", `Especie;Cantidad;Fecha Compra;Precio Compra;Fecha Venta;Precio Venta;Resultado Neto;Moneda\n AAPL - CEDEAR;20;${F.dma(D)};${ar(pxD)};${F.dma(D2)};${ar(pxD2)};${ar((pxD2 - pxD) * 20)};Pesos\nAAPL - CEDEAR;20;${F.dma(D)};${ar(pxD)};;;;Pesos\n`],
+  // aprendizaje automático (importar-ml.js): columnas reconocidas por su contenido
+  ["sin renglón de encabezado (solo datos)", `${F.dma(D)};Compra;AAPL;40;${ar(pxD)};Pesos\n${F.dma(D2)};Venta;AAPL;20;${ar(pxD2)};Pesos\n`],
+  ["nombres de columna que la app no conoce", `Día;Qué;Papel;Q;Valor;Mda\n${F.dma(D)};Compra;AAPL;40;${ar(pxD)};Pesos\n${F.dma(D2)};Venta;AAPL;20;${ar(pxD2)};Pesos\n`],
+  ["nombres en otro idioma y columnas de más", `Datum,Aktion,Wertpapier,Stück,Kurs,Konto,Gebühr\n${F.dma(D)},Compra,AAPL,40,"${ar(pxD)}",99999,"1,50"\n${F.dma(D2)},Venta,AAPL,20,"${ar(pxD2)}",99999,"1,50"\n`],
   ["la columna precio trae el total de la operación", `Fecha;Tipo;Ticker;Cantidad;Precio;Importe\n${F.dma(D)};Compra;AAPL;40;${ar(pxD * 40)};${ar(pxD * 40)}\n${F.dma(D2)};Venta;AAPL;20;${ar(pxD2 * 20)};${ar(pxD2 * 20)}\n`],
 );
 CASOS.push(
