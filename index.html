@@ -44,9 +44,9 @@
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 </style>
-<link rel="stylesheet" href="estilos.css?v=202612040209">
-<script src="idioma.js?v=202612040209"></script>
-<script src="prefs.js?v=202612040209"></script>
+<link rel="stylesheet" href="estilos.css?v=202612040227">
+<script src="idioma.js?v=202612040227"></script>
+<script src="prefs.js?v=202612040227"></script>
 </head>
 <body>
 <!-- Animación de apertura (del gráfico al logo): ~5 s, entra al tocar o sola a los 9 s; vibra en los quiebres de la N -->
@@ -96,7 +96,7 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="./" id="brandHome" aria-label="Nasper Capital, inversiones y mercados: ir al inicio">
+    <a class="brand" href="./" id="brandHome" aria-label="Nasper Capital Inversiones y mercados (ir al inicio)">
       <img src="logo-128.webp" alt="" width="40" height="40">
       <div><b>Nasper Capital</b><span>Inversiones y mercados</span></div>
     </a>
@@ -537,7 +537,7 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 <div id="lock" hidden><div class="lockin"><img src="logo-192.webp" alt="" width="96" height="96" loading="lazy"><h2>Nasper Capital</h2><p class="sub" id="lockTxt">Desbloqueá con tu huella, la cara o el bloqueo de tu celular (PIN o patrón).</p><button class="btn primary" id="lockGo" type="button">Desbloquear</button><button class="btn link" id="lockOut" type="button">Entrar con mi contraseña</button></div></div>
 
 <div class="inst-fab" id="instFab" hidden><button type="button" class="inst-fab-b" id="instFabGo"><img src="icon-96.webp" alt="" width="30" height="30"><span><b>Instalar app</b><small>gratis · 1 toque</small></span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></button><button type="button" class="inst-fab-x" id="instFabX" aria-label="Ocultar">×</button></div>
-<button class="as-fab" id="asFab" type="button" aria-expanded="false" aria-controls="asPanel" aria-label="Abrir el asistente"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg><span>Asistente</span></button>
+<button class="as-fab" id="asFab" type="button" aria-expanded="false" aria-controls="asPanel" aria-label="Asistente"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg><span>Asistente</span></button>
 <section class="as-panel" id="asPanel" hidden role="dialog" aria-modal="false" aria-labelledby="asT">
   <div class="as-h"><div class="as-av" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z"/></svg></div><div><b id="asT">Asistente</b><span>Tu cartera, el mercado y la app</span></div><button class="x" type="button" id="asX" aria-label="Cerrar el asistente">×</button></div>
   <div class="as-log" id="asLog" aria-live="polite"></div>
@@ -561,12 +561,12 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://naspercapital.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <!-- importar, asistente, argentina y gráficos los carga app.js cuando hacen falta: la página abre más rápido -->
-<script type="module" src="app.js?v=202612040209"></script>
-<script type="module" src="auth.js?v=202612040209"></script>
+<script type="module" src="app.js?v=202612040227"></script>
+<script type="module" src="auth.js?v=202612040227"></script>
 <!-- importar, asistente, argentina y gráficos se cargan después (app.js): la página abre más rápido -->
-<script type="module" src="soporte.js?v=202612040209"></script>
-<script src="instalar.js?v=202612040209"></script>
-<script type="module" src="inicio.js?v=202612040209"></script>
+<script type="module" src="soporte.js?v=202612040227"></script>
+<script src="instalar.js?v=202612040227"></script>
+<script type="module" src="inicio.js?v=202612040227"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
