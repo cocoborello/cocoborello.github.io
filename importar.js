@@ -36,6 +36,8 @@ const CEDEAR = { AAPL: 20, MSFT: 30, GOOGL: 58, AMZN: 144, META: 24, NVDA: 24, M
 for (const k in ALIAS) { const [t, r] = ALIAS[k]; if (r && !CEDEAR[t]) CEDEAR[t] = r; } // ratios de referencia de las acciones argentinas con ADR
 // ratios de TODOS los CEDEARs de BYMA, calculados cada día con el mercado (scripts/ratios_cedear.py → data/ratios.json).
 // Incluye los programas "al revés" (1 CEDEAR = varias acciones: ABEV 1/3, ARCO 1/2, CAAP 1/4…).
+// mercados de afuera (cuenta internacional): sus dólares son dólares de afuera, no MEP
+const FUERA = /^(nyse|nasdaq|nyse arca|nysearca|arca|amex|nyse american|otc|otc markets|bats|cboe|pershing|exterior|mercado exterior|internacional|cuenta internacional|usa|eeuu|ee\.? ?uu\.?|estados unidos|us)$/;
 const FRAC = [0.1, 0.125, 0.2, 0.25, 1 / 3, 0.5];
 const RATP = fetch("data/ratios.json").then((r) => (r.ok ? r.json() : null)).then((j) => { const R = (j && j.r) || {}; for (const t in R) { const v = +R[t]; if (!CEDEAR[t] && v > 0 && v <= 1100 && (v >= 1 || FRAC.some((f) => Math.abs(v / f - 1) < 0.01))) CEDEAR[t] = v; } }).catch(() => {});
 // un ratio menor que 1 solo vale si es el del programa de ese CEDEAR (tabla del mercado)
@@ -629,15 +631,17 @@ async function run() {
     }
     if (!(q > 0) || !(price > 0)) { skip.datos++; continue; }
     const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
+    // cuenta internacional del mismo broker (Balanz, Cocos…): la fila dice el mercado de afuera (NYSE, NASDAQ, Exterior)
+    const afuera = !tk.usd && r.some((c) => FUERA.test(norm(String(c == null ? "" : c)).trim()));
     let cur = curSel !== "auto" ? curSel
       : /cable|exterior|\bext\b|\bccl\b|^c$/.test(monTxt) ? "USC" // dólar cable (afuera): ya vale como dólar CCL
-      : /dolar|usd|u\$s|us\$|mep|^d$/.test(monTxt) ? (tk.usd === "C" || (EXTERIOR && !tk.usd) ? "USC" : "USD")
+      : /dolar|usd|u\$s|us\$|mep|^d$/.test(monTxt) ? (tk.usd === "C" || ((EXTERIOR || afuera) && !tk.usd) ? "USC" : "USD")
       : /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS"
-      : tk.usd === "C" ? "USC" : tk.usd ? "USD" : null;
+      : tk.usd === "C" ? "USC" : tk.usd ? "USD" : afuera ? "USC" : null;
     const imp = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN; // con comisiones e impuestos
     // bonos y ON cotizan cada 100 nominales: el importe da cantidad × precio ÷ 100. Una acción nunca: se decide con el mercado
     const por100 = imp > 0 && Math.abs(Math.log(imp / ((q * price) / 100))) < Math.log(1.04);
-    ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 && !por100 ? imp : null, mon: monTxt, por100, txt: String(r[mp.ticker] || "") });
+    ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 && !por100 ? imp : null, mon: monTxt, por100, txt: String(r[mp.ticker] || ""), tkUsd: tk.usd || null });
   }
   // movimientos de títulos (ingreso / egreso / transferencia): muchos brokers anotan, además del boleto, la entrada o
   // salida de los títulos de esa misma compra o venta. Ese reflejo NO es otra operación: si hay un boleto del mismo
@@ -704,6 +708,13 @@ async function run() {
   if (needMEP && CCL == null) CCL = (await loadCCL()) || false;
   const ccl = (d) => (CCL ? atSeries(CCL, d) : null);
   const mep = (d) => (MEP ? atSeries(MEP, d) : null);
+  // "Dólares" sin decir el mercado: si el precio es justo el de Wall Street ese día (y no ~5 % arriba, como cotiza en
+  // dólar MEP un CEDEAR 1:1), la compra se hizo afuera, en dólares de afuera. Como MEP, el costo quedaba ~5 % bajo.
+  ops.forEach((o) => {
+    if (o.cur !== "USD" || o.tkUsd || o.transf || curSel !== "auto") return;
+    const u = at(o.t, o.f), k = ccl(o.f) && mep(o.f) ? ccl(o.f) / mep(o.f) : null;
+    if (u > 0 && k && Math.abs(Math.log(k)) > 0.03 && Math.abs(Math.log(o.price / u)) < 0.03 && Math.abs(Math.log(o.price / u)) + 0.01 < Math.abs(Math.log(o.price / (u * k)))) o.cur = "USC";
+  });
   // red de seguridad contra montos exagerados: con la moneda del archivo, el ratio del CEDEAR (cuántos CEDEAR hacen
   // una acción de afuera) tiene que dar un valor posible (de 1 a 500). Si da menos de 1, el precio es demasiado alto
   // para esa moneda: pasó con precios en pesos rotulados "dólares" (cada CEDEAR quedaba como 1.400 acciones) y con

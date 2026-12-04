@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041719";
-import { renderEmpresas } from "./empresas.js?v=202612041719";
-import { abrirFicha, barras } from "./ficha.js?v=202612041719";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041732";
+import { renderEmpresas } from "./empresas.js?v=202612041732";
+import { abrirFicha, barras } from "./ficha.js?v=202612041732";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -920,6 +920,13 @@ window.__universo = () => universoAmplio(); // para el Inicio: lista del S&P 500
 // La serie es plana (sin historia): alcanza para cargarlo y valuarlo hoy, en vez de decir "no encontré su precio".
 let CEDHOY = null; const SIN_HIST = new Set();
 window.__sinHistorial = (t) => SIN_HIST.has(t);
+// historial de cualquier acción o ETF de EE. UU. (data912 usa_stocks: {ticker, dates, prices}); BRK.B va como BRK-B
+const usaHist = (t) => fetch(D912 + "usa_stocks/" + encodeURIComponent(t.replace(".", "-"))).then((r) => (r.ok ? r.json() : null)).then((v) => {
+  if (!v || !Array.isArray(v.dates) || !Array.isArray(v.prices) || v.dates.length < 6) return null;
+  const ini = PR && PR.fechas ? PR.fechas[0] : "2023-01-01", out = [];
+  v.dates.forEach((d, i) => { const c = +v.prices[i]; if (d >= ini && c > 0) out.push([String(d).slice(0, 10), c]); });
+  return out.length > 5 ? out : null;
+}).catch(() => null);
 // precio de hoy de todo BYMA (CEDEARs y acciones), una vez por visita
 const vivoBYMA = () => CEDHOY || (CEDHOY = Promise.all(["arg_cedears", "arg_stocks"].map((x) => fetch("https://data912.com/live/" + x).then((r) => (r.ok ? r.json() : [])).catch(() => []))).then(([C, A]) => ({ c: Object.fromEntries((Array.isArray(C) ? C : []).filter((x) => x && x.symbol && x.c > 0).map((x) => [x.symbol, +x.c])), a: Object.fromEntries((Array.isArray(A) ? A : []).filter((x) => x && x.symbol && x.c > 0).map((x) => [x.symbol + ".BA", +x.c])) })));
 async function ultimoRecurso(t) {
@@ -960,7 +967,12 @@ function cargarExtra(ts) {
           const out = local ? enUSD(v.t, v.c) : v.t.map((d, i) => [d, v.c[i]]).filter(([d, c]) => d >= ini() && c > 0);
           if (out.length > 5) { EXTRA[t] = out; return; }
         }
-        if (!/^[A-Z0-9]{1,6}(\.BA|\.[A-Z])?$/.test(t) || !(CCLH && CCLH.length)) return; // AKO.B: clase B
+        if (!/^[A-Z0-9]{1,6}(\.BA|\.[A-Z])?$/.test(t)) return; // AKO.B: clase B
+        // acción o ETF de EE. UU. que no está en la base (VT, JEPI, VXUS…: lo que se compra en una cuenta internacional):
+        // historial diario de data912, en dólares por acción, sin pasar por el CCL
+        // (no si el código es una acción porteña sin CEDEAR: AGRO es Agrometal en BYMA y Adecoagro en Nueva York)
+        if (!local) { const B = await vivoBYMA(), soloLocal = !!B.a[t + ".BA"] && !B.c[t]; if (!soloLocal) { const u = await usaHist(t); if (u) { EXTRA[t] = u; return; } } }
+        if (!(CCLH && CCLH.length)) return;
         // no está en la base: se busca al instante en data912
         if (local) { const h = await d912("stocks", t.slice(0, -3)); if (h) { const out = enUSD(h.map((x) => x.date), h.map((x) => x.c)); if (out.length > 5) EXTRA[t] = out; } return EXTRA[t] ? undefined : ultimoRecurso(t); }
         const h = await d912("cedears", t); if (!h) return ultimoRecurso(t);

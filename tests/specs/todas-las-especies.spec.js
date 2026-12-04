@@ -31,3 +31,25 @@ test("CEDEARs sin historial, al revés y de Brasil entran con su precio", async 
   expect(costo).toBeGreaterThan((147450 / 1747) * 0.9);
   expect(costo).toBeLessThan((147450 / 1747) * 1.1);
 });
+
+// Cuenta internacional del mismo broker (Balanz, Cocos…): acciones y ETF comprados directo en EE. UU. Tienen que entrar
+// aunque no estén en la base de la app (historial a pedido de data912) y con su costo en dólares de afuera, no MEP
+// (si no, el costo quedaba ~5 % más bajo: una ganancia inventada).
+test("cuenta internacional: ETF de EE. UU. fuera de la base entran, en dólares de afuera", async ({ page }) => {
+  const hist = (p) => ({ ticker: "X", dates: dias(30), prices: dias(30).map(() => p) });
+  await abrir(page, { rutas: async (p) => {
+    await p.route("https://data912.com/historical/usa_stocks/VT", json(hist(152.25)));
+    await p.route("https://data912.com/historical/usa_stocks/JEPI", json(hist(56.79)));
+    await p.route("https://data912.com/historical/**", (r) => (/usa_stocks\/(VT|JEPI)$/.test(r.request().url()) ? r.fallback() : json({ detail: "Ticker no encontrado" }, 404)(r)));
+    await p.route("https://data912.com/live/**", json([]));
+    await p.route(/raw\.githubusercontent\.com\/.*universo\.json/, json({ t: [], p: [] }));
+  } });
+  await sesion(page);
+  await importar(page, "brokers/cuenta-internacional.csv");
+  const L = await page.evaluate(() => window.__mia.list());
+  const vt = L.filter((e) => e.t === "VT"), jp = L.filter((e) => e.t === "JEPI");
+  expect(vt.reduce((s, e) => s + e.q, 0)).toBeCloseTo(10, 4);
+  expect(vt[0].px).toBeCloseTo(152.25, 2); // lo que pagó, sin pasar por el MEP
+  expect(jp.reduce((s, e) => s + e.q, 0)).toBeCloseTo(4, 4);
+  expect(jp[0].px).toBeCloseTo(56.79, 2);
+});

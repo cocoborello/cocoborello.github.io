@@ -1,0 +1,3 @@
+nroTicket;nroComprobante;fechaEjecucion;fechaLiquidacion;tipoOperacion;instrumento;moneda;mercado;cantidad;precio;montoBruto;comision;ddmm;iva;otros;total
+1;1;01-12-2026;02-12-2026;Compra;VT;USD;NYSE;10;152,25;-1.522,50;0;0;0;0;-1.522,50
+2;2;01-12-2026;02-12-2026;Compra;JEPI;Dólares;Exterior;4;56,79;-227,16;0;0;0;0;-227,16
