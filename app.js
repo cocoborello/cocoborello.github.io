@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041509";
-import { renderEmpresas } from "./empresas.js?v=202612041509";
-import { abrirFicha, barras } from "./ficha.js?v=202612041509";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041518";
+import { renderEmpresas } from "./empresas.js?v=202612041518";
+import { abrirFicha, barras } from "./ficha.js?v=202612041518";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1132,6 +1132,38 @@ document.addEventListener("visibilitychange", async () => {
   if (await cargarVivo()) { LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); }
 });
 setInterval(() => { if (!document.hidden && PR && Date.now() - ultCarga > 30 * 60e3) { ultCarga = Date.now(); load(); } }, 5 * 60e3);
+// ---------- deslizar hacia abajo para actualizar ----------
+// El gesto del navegador recargaba toda la página (y volvía la animación de apertura). Ahora se frena con CSS
+// (overscroll-behavior) y el mismo gesto vuelve a bajar precios, dólar y datos sin recargar nada.
+let actualizando = false;
+window.__actualizar = async () => {
+  if (actualizando || !PR) return false; actualizando = true;
+  try { ultCarga = Date.now(); await load(); await cargarVivo(); LAST.mia = null; LAST.coco = null; renderCoco(); renderMia(); reIni(); document.dispatchEvent(new CustomEvent("actualizado")); return true; }
+  catch (e) { return false; } finally { actualizando = false; }
+};
+(() => {
+  const el = document.createElement("div"); el.className = "ptr"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); el.innerHTML = '<i aria-hidden="true"></i><span></span>';
+  document.body.appendChild(el);
+  const txt = el.querySelector("span"), UMBRAL = 80;
+  let y0 = null, dy = 0;
+  const pinta = (d) => { const k = Math.min(1, d / UMBRAL); el.classList.toggle("ver", d > 8); el.style.transform = `translate(-50%, ${Math.round(-60 + 76 * k)}px)`; txt.textContent = d >= UMBRAL ? "Soltá para actualizar" : "Deslizá para actualizar"; };
+  const ocultar = () => { el.classList.remove("ver", "carga"); el.style.transform = ""; };
+  addEventListener("touchstart", (e) => {
+    y0 = null; dy = 0;
+    if (actualizando || e.touches.length !== 1 || window.scrollY > 0 || document.querySelector("dialog[open]")) return;
+    if (e.target.closest && e.target.closest("canvas, .tv-lightweight-charts, input, textarea, select, [data-no-ptr], .splash")) return;
+    y0 = e.touches[0].clientY;
+  }, { passive: true });
+  addEventListener("touchmove", (e) => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy <= 0 || window.scrollY > 0) { y0 = null; ocultar(); return; } pinta(dy * 0.6); }, { passive: true });
+  addEventListener("touchend", async () => {
+    if (y0 == null) return; const d = dy * 0.6; y0 = null;
+    if (d < UMBRAL) { ocultar(); return; }
+    el.classList.add("carga"); el.style.transform = "translate(-50%, 16px)"; txt.textContent = "Actualizando precios…";
+    const ok = await window.__actualizar();
+    txt.textContent = ok ? "✓ Precios al día" : "No se pudo actualizar"; el.classList.remove("carga");
+    setTimeout(ocultar, 1100);
+  }, { passive: true });
+})();
 function nombre(t) { return (PR && PR.nombres && PR.nombres[t]) || (AMP && AMP.nombres && AMP.nombres[t]) || ""; }
 
 // ---------- Cartera Nasper ----------

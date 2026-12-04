@@ -1,9 +1,9 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612041509";
-import { abrirFicha, barras } from "./ficha.js?v=202612041509";
-import { puntaje } from "./fundamental.js?v=202612041509";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612041509";
+import { mapaCalor } from "./mapacalor.js?v=202612041518";
+import { abrirFicha, barras } from "./ficha.js?v=202612041518";
+import { puntaje } from "./fundamental.js?v=202612041518";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612041518";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -874,6 +874,8 @@ function relojVivo() {
     if (await enVivo()) render(); else { const e = $("agVivo"); if (e && VIVO) e.textContent = horaVivo(); }
   }, 60_000);
 }
+// "deslizar hacia abajo para actualizar" (app.js): con la solapa abierta, también se piden ya los datos de Argentina
+document.addEventListener("actualizado", async () => { const pan = $("p-arg"); if (!pan || pan.hidden || !A) return; if (await enVivo()) render(); });
 const horaVivo = () => `en vivo · ${VIVO.toLocaleTimeString((window.LOC || "es-AR"), { hour: "2-digit", minute: "2-digit", hour12: false })} h`;
 
 // ---------- armado ----------

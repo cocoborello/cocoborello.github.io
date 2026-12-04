@@ -117,7 +117,10 @@ test.describe("animación de apertura", () => {
     await page.locator("#splash").click();
     await expect(page.locator("#splash")).toBeHidden({ timeout: 1500 }); // al tocar: pisa, vibra y entra
     expect(await page.evaluate(() => (window.__vibs || []).length)).toBeGreaterThan(0);
-    await page.reload();
+    await page.reload(); // recargar (deslizar hacia abajo, F5) no repite la animación
+    await page.waitForFunction(() => window.__mia);
+    await expect(page.locator("#splash")).toHaveCount(0);
+    await page.goto("/index.html"); // volver a abrir la app sí
     await expect(page.locator("#splash")).toBeVisible();
     await expect(page.locator("#splash")).toBeHidden({ timeout: 15000 }); // sin tocar, entra sola a los ~12 s
     const antes = await page.evaluate(() => (window.__vibs || []).length);
@@ -183,4 +186,18 @@ test("la app siempre abre en Inicio, aunque la última vez hayas estado en otra 
   // un acceso directo del ícono (./#mia) sí abre directo en esa solapa
   await page.goto("/index.html#mia"); await page.reload(); // abrir la app desde el acceso directo (carga nueva)
   await expect(page.locator("#p-mia")).toBeVisible();
+});
+
+test("deslizar hacia abajo arriba de todo actualiza precios y datos sin recargar la página", async ({ page }) => {
+  test.skip(test.info().project.name !== "celular", "gesto táctil");
+  await abrir(page);
+  await page.waitForFunction(() => window.__actualizar && window.__datos && window.__datos());
+  await page.evaluate(() => { window.__sinRecargar = 1; let n = 0; window.__nAct = () => n; const f = window.__actualizar; window.__actualizar = async () => { n++; return f(); }; window.scrollTo(0, 0); });
+  const tactil = (tipo, y) => page.evaluate(([tipo, y]) => { const t = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: y }); document.body.dispatchEvent(new TouchEvent(tipo, { touches: tipo === "touchend" ? [] : [t], changedTouches: [t], bubbles: true })); }, [tipo, y]);
+  await tactil("touchstart", 150); await tactil("touchmove", 250); await tactil("touchmove", 330);
+  await expect(page.locator(".ptr")).toContainText("Soltá para actualizar");
+  await tactil("touchend", 330);
+  await expect(page.locator(".ptr")).toContainText(/Precios al día|No se pudo/, { timeout: 15000 });
+  expect(await page.evaluate(() => [window.__nAct(), window.__sinRecargar])).toEqual([1, 1]); // se actualizó y la página no se recargó
+  expect(await page.evaluate(() => getComputedStyle(document.body).overscrollBehaviorY)).toBe("contain");
 });

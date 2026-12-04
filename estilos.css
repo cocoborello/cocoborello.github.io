@@ -1880,3 +1880,12 @@ tr.rf-clk:hover .tkl-b span { transform: translateX(2px); }
 .imp-det .sub { margin-top: 8px; }
 #impPaso3 h3 { margin-top: 4px; }
 #impPaso3 h3:focus { outline: none; }
+
+/* deslizar hacia abajo arriba de todo: actualiza precios y datos sin recargar la página (sin animación de apertura) */
+html, body { overscroll-behavior-y: contain; }
+.ptr { position: fixed; left: 50%; top: 0; z-index: 90; transform: translate(-50%, -60px); display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--card, #16233a); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.25); font-size: 14px; pointer-events: none; transition: transform .2s, opacity .2s; opacity: 0; }
+.ptr.ver { opacity: 1; }
+.ptr i { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; }
+.ptr.carga i { animation: ptrGira .8s linear infinite; }
+@keyframes ptrGira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ptr.carga i { animation: none; } }
