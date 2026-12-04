@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041534";
-import { renderEmpresas } from "./empresas.js?v=202612041534";
-import { abrirFicha, barras } from "./ficha.js?v=202612041534";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041556";
+import { renderEmpresas } from "./empresas.js?v=202612041556";
+import { abrirFicha, barras } from "./ficha.js?v=202612041556";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -592,7 +592,7 @@ function renderDash(root, A, o) {
     const como = PREF.enPesos() ? "en pesos (CEDEAR al dólar CCL), como tu broker" : PREF.brokerActivo() ? "en dólar MEP, como tu broker" : "en dólar CCL (precio en EE. UU.)";
     // con bonos u ON, el número grande pasa a ser el total (como en el broker) y estas líneas dicen "de acciones" (ver pintarBonosMia)
     sal.innerHTML = `<div><div class="lbl">Saldo de tu cartera<span class="sal-con"></span></div><div class="saldo-v">${usd(val)}</div><div class="saldo-c">${como} · <button type="button" class="tkl" data-cambiar-val>cambiar</button></div></div>
-      <div class="saldo-d"><span>Hoy<span class="sal-acc"></span> <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia<span class="sal-acc"></span> <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small></span><span>Capital aportado<span class="sal-acc"></span> <b>${usd(cost)}</b></span></div>`;
+      <div class="saldo-d"><span>Hoy<span class="sal-acc"></span> <b class="${cls(dHoy)}">${usdS(dHoy)}</b> <small class="${cls(dHoy)}">${prev ? pc(dHoy / prev) : ""}</small></span><span>Ganancia<span class="sal-acc"></span> <b class="${cls(g)}">${usdS(g)}</b> <small class="${cls(g)}">${cost ? pc(g / cost) : ""}</small>${PR_ && Math.abs(PR_.realizado) >= 0.5 ? ` <small class="sal-real">(${usdS(PR_.realizado)} de ventas ya hechas; el resto, de lo que tenés)</small>` : ""}</span><span>Capital aportado<span class="sal-acc"></span> <b>${usd(cost)}</b></span></div>`;
     sal.hidden = false; sal.dataset.v = String(val);
     const cb = sal.querySelector("[data-cambiar-val]"); if (cb) cb.onclick = () => document.getElementById("prefBtn").click();
   } else if (o.money && has && !A.pond) {
@@ -675,12 +675,16 @@ function renderDash(root, A, o) {
     // cada posición: lo que vale y cuánto ganás o perdés (grande), y debajo el detalle
     // en Mi cartera "como tu broker" (MEP o pesos), cada fila con el mismo precio que el saldo: el del CEDEAR en BYMA
     const vB = g.v != null && o.money && (PREF.brokerActivo() || PREF.enPesos()) ? precioBroker(g.t, g.v) || g.v : g.v;
-    const val = g.qty != null && vB != null ? g.qty * vB : null, gan = val != null && g.avg ? g.qty * (vB - g.avg) : null;
+    // la ganancia de cada fila en la MISMA base que el saldo: cada compra con el dólar de ese día (ver plataReal). Así las
+    // filas suman la ganancia de lo que tenés, y con lo ya ganado por ventas da la "Ganancia" de arriba.
+    const cG = PR_ && g.qty != null ? g.lots.reduce((s2, x) => s2 + x.e.q * x.e.px * Kd(x.e.f), 0) / PR_.Kt : null;
+    const val = g.qty != null && vB != null ? g.qty * vB : null, gan = val != null && cG ? val - cG : val != null && g.avg ? g.qty * (vB - g.avg) : null;
+    const rF = cG && gan != null ? gan / cG : g.r;
     const V = VIVO, pa = V && V.a && V.a[g.t], hoyR = pa > 0 && g.v != null && V.fecha >= (A.dates[A.dates.length - 1] || "") ? g.v / pa - 1 : null;
     const dif = g.r != null && g.rs != null ? g.r - g.rs : null, btc = g.qty > 0 && BTC_ETF[g.t] ? btcPorAccion(g.t) : null;
-    return `<div class="prow pc ${g.r > 0 ? "gana" : g.r < 0 ? "pierde" : ""}"><div class="av">${esc(g.t.replace(/\..*/, "").slice(0, 4))}</div>
+    return `<div class="prow pc ${rF > 0 ? "gana" : rF < 0 ? "pierde" : ""}"><div class="av">${esc(g.t.replace(/\..*/, "").slice(0, 4))}</div>
       <div><button type="button" class="ptk tkl" data-fund="${esc(g.t)}" title="Ver el análisis fundamental de ${esc(g.t)}">${esc(g.t)} <span class="tkl-i">›</span></button><div class="pnm">${esc(g.n)}${SECT[g.t] ? " · " + esc(SECT[g.t]) : ""}</div></div>
-      <div class="pc-v">${val != null ? `<b class="pc-val">${usd(val)}</b>` : ""}<span class="pc-g ${cls(g.r)}">${gan != null ? `${usdS(gan)} · ` : ""}${pc(g.r)}</span></div>
+      <div class="pc-v">${val != null ? `<b class="pc-val">${usd(val)}</b>` : ""}<span class="pc-g ${cls(rF)}">${gan != null ? `${usdS(gan)} · ` : ""}${pc(rF)}</span></div>
       <div class="pc-info">
         ${g.qty != null ? `<span class="pc-chip"><b>${nq(g.qty)}</b> acc.</span>` : ""}${btc ? `<span class="pc-chip btc-eq" title="Cada acción de ${esc(g.t)} respalda ≈ ${nfAR(btc, 0, 6)} BTC">₿ <b>${btcTxt(g.qty * btc)}</b></span>` : ""}<span class="pc-chip">Peso <b>${pcu(g.w)}</b></span>${hoyR != null ? `<span class="pc-chip ${cls(hoyR)}">Hoy <b>${pc(hoyR)}</b></span>` : ""}
       </div>
@@ -1449,24 +1453,62 @@ window.__setBonos = (docs) => {
 // Se valúan con los precios de la solapa Argentina; solo se carga ese módulo si hay bonos.
 // ---------- efectivo en la cuenta del broker (pesos y dólares) ----------
 // Lo escribe el usuario al importar (o la app lo toma del archivo, si trae el saldo) y lo puede corregir en Mi cartera.
-// Se guarda en el dispositivo (cc.ef.<uid>) y en la cuenta (users/<uid>/efectivo/{ARS|USD}).
+// Es POR CARTERA (cada broker tiene su efectivo); "Todas" los suma. Además se lleva un historial con fecha (el último
+// monto de cada día) para la valuación al 31/12 de Bienes Personales.
+// En el dispositivo: cc.ef.<uid> = { carts: { Principal: { ARS, USD, h: { "aaaa-mm-dd": [ARS, USD] } }, … } }.
+// En la cuenta: users/<uid>/efectivo/{ARS|USD} para la Principal y {cartera}~{ARS|USD} para las otras: { mon, monto, c?, h? }.
 const EK = () => "cc.ef." + ((window.__auth && window.__auth.uid) || "anon");
-const efLimpio = (o) => ({ ARS: Math.max(0, +(o && o.ARS) || 0), USD: Math.max(0, +(o && o.USD) || 0) });
-window.__efectivoLeer = () => { try { return efLimpio(JSON.parse(localStorage.getItem(EK()) || "null")); } catch (e) { return efLimpio(null); } };
-window.__efectivoGuardar = (o) => {
-  const E = efLimpio(o);
-  try { localStorage.setItem(EK(), JSON.stringify(E)); } catch (e) { /* sin almacenamiento */ }
+const efNum = (x) => Math.max(0, +x || 0);
+const efLimpio = (o) => ({ ARS: efNum(o && o.ARS), USD: efNum(o && o.USD) });
+function efTodo() {
+  let o = null; try { o = JSON.parse(localStorage.getItem(EK()) || "null"); } catch (e) { o = null; }
+  if (o && !o.carts && ("ARS" in o || "USD" in o)) o = { carts: { Principal: { ...efLimpio(o), h: {} } } }; // formato viejo: todo era de la Principal
+  return o && o.carts ? o : { carts: {} };
+}
+const efGrabar = (T) => { try { localStorage.setItem(EK(), JSON.stringify(T)); } catch (e) { /* sin almacenamiento */ } };
+// a qué cartera va lo que se carga ahora (con "Todas" elegida, a la Principal, como las operaciones importadas)
+window.__efectivoDestino = () => cartSel() || "Principal";
+window.__efectivoTodo = () => efTodo(); // para "descargar mis datos"
+// cuánto efectivo hay: de una cartera, o de las que se están mirando (con "Todas", la suma)
+window.__efectivoLeer = (c) => {
+  const T = efTodo().carts, L = c ? [c] : cartSel() ? [cartSel()] : Object.keys(T), E = { ARS: 0, USD: 0 };
+  L.forEach((k) => { const x = T[k]; if (x) { E.ARS += efNum(x.ARS); E.USD += efNum(x.USD); } });
+  return E;
+};
+// el efectivo que había a una fecha (el último registro hasta ese día), para la valuación al 31/12
+window.__efectivoAl = (F) => {
+  const T = efTodo().carts, L = cartSel() ? [cartSel()] : Object.keys(T), E = { ARS: 0, USD: 0, hay: false };
+  L.forEach((k) => { const h = (T[k] && T[k].h) || {}, f = Object.keys(h).filter((d) => d <= F).sort().pop(); if (f) { E.ARS += efNum(h[f][0]); E.USD += efNum(h[f][1]); E.hay = true; } });
+  return E;
+};
+const efHoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+window.__efectivoGuardar = (o, c) => {
+  c = c || window.__efectivoDestino();
+  const E = efLimpio(o), T = efTodo(), x = T.carts[c] || { h: {} };
+  x.ARS = E.ARS; x.USD = E.USD; x.h = x.h || {}; x.h[efHoy()] = [E.ARS, E.USD];
+  const ks = Object.keys(x.h).sort(); while (ks.length > 120) delete x.h[ks.shift()]; // con 120 registros alcanza para años
+  T.carts[c] = x; efGrabar(T);
   const Au = window.__auth;
-  if (Au && Au.putEf) ["ARS", "USD"].forEach((mon) => Au.putEf(mon, { mon, monto: E[mon] }).catch(() => {}));
+  if (Au && Au.putEf) ["ARS", "USD"].forEach((mon) => {
+    const h = {}; for (const d in x.h) h[d] = x.h[d][mon === "ARS" ? 0 : 1];
+    const doc = { mon, monto: E[mon], h }; if (c !== "Principal") doc.c = c;
+    Au.putEf(c === "Principal" ? mon : encodeURIComponent(c) + "~" + mon, doc).catch(() => {});
+  });
   if (D) renderMia();
   return E;
 };
 window.__setEfectivo = (docs) => {
   if (!docs || !docs.length) return; // la cuenta todavía no tiene: queda lo del dispositivo
-  const E = efLimpio(null); docs.forEach((d) => { if (d && (d.mon === "ARS" || d.mon === "USD")) E[d.mon] = Math.max(0, +d.monto || 0); });
-  const prev = JSON.stringify(window.__efectivoLeer());
-  try { localStorage.setItem(EK(), JSON.stringify(E)); } catch (e) { /* nada */ }
-  if (D && prev !== JSON.stringify(E)) renderMia();
+  const T = { carts: {} };
+  docs.forEach((d) => {
+    if (!d || (d.mon !== "ARS" && d.mon !== "USD")) return;
+    const c = typeof d.c === "string" && d.c ? d.c : "Principal", x = T.carts[c] || (T.carts[c] = { ARS: 0, USD: 0, h: {} }), i = d.mon === "ARS" ? 0 : 1;
+    x[d.mon] = efNum(d.monto);
+    if (d.h && typeof d.h === "object") for (const f in d.h) { if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) continue; const r = x.h[f] || (x.h[f] = [0, 0]); r[i] = efNum(d.h[f]); }
+  });
+  const prev = JSON.stringify(efTodo());
+  efGrabar(T);
+  if (D && prev !== JSON.stringify(T)) renderMia();
 };
 // efectivo en la base de la app (dólar CCL): pesos ÷ CCL de hoy; dólares MEP × MEP ÷ CCL
 function efectivoCCL() {
@@ -1539,8 +1581,12 @@ function renderBonosMia(pl) {
 }
 // cambiar el efectivo desde Mi cartera (la misma ficha que al importar)
 function editarEfectivo() {
-  const E = window.__efectivoLeer();
+  const c = window.__efectivoDestino(), E = window.__efectivoLeer(c);
   const d = abrirFichaEf();
+  // con varias carteras, la ficha dice de cuál es (con "Todas" elegida se edita la Principal)
+  const varias = carteras().length > 1;
+  d.querySelector("#efTit").textContent = varias ? `Efectivo de la cartera ${c}` : "Efectivo en tu cuenta del broker";
+  d.dataset.cart = c;
   d.querySelector("[data-ef-ars]").value = E.ARS ? String(E.ARS) : "";
   d.querySelector("[data-ef-usd]").value = E.USD ? String(E.USD) : "";
 }
@@ -1553,7 +1599,7 @@ function abrirFichaEf() {
       <label>Dólares (US$)<input type="number" inputmode="decimal" min="0" step="any" data-ef-usd placeholder="0"></label></div>
       <div class="row-btns"><button type="submit" class="btn primary" value="ok">Guardar</button><button type="submit" class="btn ghost" value="no">Cancelar</button></div></form></dialog>`);
     d = document.getElementById("efDlg");
-    d.addEventListener("close", () => { if (d.returnValue !== "ok") return; window.__efectivoGuardar({ ARS: parseFloat(d.querySelector("[data-ef-ars]").value) || 0, USD: parseFloat(d.querySelector("[data-ef-usd]").value) || 0 }); });
+    d.addEventListener("close", () => { if (d.returnValue !== "ok") return; window.__efectivoGuardar({ ARS: parseFloat(d.querySelector("[data-ef-ars]").value) || 0, USD: parseFloat(d.querySelector("[data-ef-usd]").value) || 0 }, d.dataset.cart || undefined); });
   }
   d.returnValue = ""; d.showModal();
   return d;

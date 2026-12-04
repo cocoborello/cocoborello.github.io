@@ -35,14 +35,19 @@ service cloud.firestore {
         && (!('mon' in request.resource.data) || request.resource.data.mon in ['ARS', 'USD'])
         && (!('imp' in request.resource.data) || request.resource.data.imp is number);
     }
-    // Efectivo disponible en la cuenta del broker (lo escribe el usuario): un documento por moneda (ARS / USD).
-    match /users/{uid}/efectivo/{mon} {
+    // efectivo en el broker, por cartera: {ARS|USD} para la Principal y {cartera}~{ARS|USD} para las otras.
+    // h = historial { "aaaa-mm-dd": monto } para la valuación al 31/12 (hasta 150 fechas).
+    match /users/{uid}/efectivo/{id} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && mon in ['ARS', 'USD']
-        && request.resource.data.keys().hasOnly(['mon', 'monto'])
-        && request.resource.data.mon == mon
-        && request.resource.data.monto is number && request.resource.data.monto >= 0 && request.resource.data.monto < 1e13;
+        && request.resource.data.keys().hasOnly(['mon', 'monto', 'c', 'h'])
+        && request.resource.data.mon in ['ARS', 'USD']
+        && request.resource.data.monto is number && request.resource.data.monto >= 0 && request.resource.data.monto < 1e13
+        && (!('h' in request.resource.data) || (request.resource.data.h is map && request.resource.data.h.size() <= 150))
+        && (('c' in request.resource.data)
+              ? (request.resource.data.c is string && request.resource.data.c.size() > 0 && request.resource.data.c.size() <= 80
+                 && id.size() <= 300 && id.matches('^.+~' + request.resource.data.mon + '$'))
+              : id == request.resource.data.mon);
     }
     // Suscripción al resumen diario por email. La lee solo la cuenta bot que manda los emails
     // (verificada, con el email del dueño + "bot").

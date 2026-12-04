@@ -72,7 +72,8 @@ Atributos de navegación: cualquier elemento con `data-graf="TICKER"` abre el gr
 ### Firestore
 - `users/{uid}/posiciones/{id}`: `t, f, px, q?, fv?, pv?, c?` (c = cartera; sin c = "Principal").
 - `users/{uid}/dividendos/{id}`: `t, f, usd`.
-- `users/{uid}/efectivo/{ARS|USD}`: `mon, monto` (plata sin invertir en el broker; se suma al saldo de Mi cartera. Se completa en el cuadro del importador, solo si el archivo trae una columna de saldo o la tenencia trae la fila de pesos o dólares, y se cambia en Mi cartera).
+- `users/{uid}/efectivo/{ARS|USD}` (cartera Principal) y `{cartera}~{ARS|USD}` (las otras): `mon, monto, c?, h?` (h = historial fecha → monto, para la valuación al 31/12). Plata sin invertir en el broker, por cartera; "Todas" la suma. Se completa en el paso "Efectivo y guardar" del importador (solo, si el archivo trae saldo) y se cambia en Mi cartera (saldo o Posiciones).
+- Ganancia de cada fila de Posiciones: precio de hoy (el del broker) menos cada compra al dólar de ese día (`Kd`), igual que el saldo: la suma de las filas más lo ganado en ventas (`plataReal().realizado`) da la "Ganancia" de arriba.
 - `suscripciones/{uid}`: `email` (= email de la cuenta), `on, mia, tickers[], ts`.
 - `push/{uid}`: `sub{endpoint,p256dh,auth}, op{coco,mov,div,alerta}, tickers[], alertas[], ts`.
 - Cada usuario lee/escribe lo suyo; la cuenta bot (`...+bot@gmail.com`, verificada) solo lee suscripciones y push.

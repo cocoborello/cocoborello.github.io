@@ -1120,7 +1120,7 @@ function efectivoDelArchivo() {
   return de ? { ARS: out.ARS, USD: out.USD, de } : null;
 }
 function cajaEfectivo() {
-  const act = (window.__efectivoLeer && window.__efectivoLeer()) || { ARS: 0, USD: 0 }, arch = efectivoDelArchivo();
+  const dest = window.__efectivoDestino ? window.__efectivoDestino() : undefined, act = (window.__efectivoLeer && window.__efectivoLeer(dest)) || { ARS: 0, USD: 0 }, arch = efectivoDelArchivo();
   const v = (m) => (EF_USR && EF_USR[m] != null ? EF_USR[m] : arch && arch[m] != null ? arch[m] : act[m] || "");
   const val = (x) => (x === "" || x == null ? "" : String(Math.round(+x * 100) / 100));
   return `<div class="imp-ef">
@@ -1133,8 +1133,8 @@ $("impEf").addEventListener("input", (e) => { const i = e.target.closest && e.ta
 function guardarEfectivo() {
   const ins = document.querySelectorAll("#impEf [data-imp-ef]"); if (!ins.length || !window.__efectivoGuardar) return;
   const o = {}; ins.forEach((x) => { const n = +String(x.value).replace(",", "."); o[x.dataset.impEf] = isFinite(n) && n > 0 ? n : 0; });
-  const a = (window.__efectivoLeer && window.__efectivoLeer()) || {};
-  if (o.ARS !== (+a.ARS || 0) || o.USD !== (+a.USD || 0)) window.__efectivoGuardar(o);
+  const dest = window.__efectivoDestino ? window.__efectivoDestino() : undefined, a = (window.__efectivoLeer && window.__efectivoLeer(dest)) || {};
+  if (o.ARS !== (+a.ARS || 0) || o.USD !== (+a.USD || 0)) window.__efectivoGuardar(o, dest);
 }
 
 // guardar y avisar con lo que confirmó la nube

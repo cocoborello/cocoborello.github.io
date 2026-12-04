@@ -1,8 +1,8 @@
 // Funciones profesionales del tablero: mapa de calor, calendario de resultados y dividendos,
 // objetivo y rebalanceo, alertas de precio propias, riesgo por activo, valuación al 31/12 y reporte en PDF.
 // Todo se calcula en el navegador; el objetivo y las alertas se guardan en este dispositivo.
-import { renderAnalisis } from "./analisis.js?v=202612041534";
-import { mapaCalor } from "./mapacalor.js?v=202612041534";
+import { renderAnalisis } from "./analisis.js?v=202612041556";
+import { mapaCalor } from "./mapacalor.js?v=202612041556";
 
 const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } } };
 const nf = (x, d = 1) => nfAR(Number(x), d, d);
@@ -264,24 +264,36 @@ function valuacion(el, A, X) {
   const tot = filas.reduce((s, f) => s + (f.v || 0), 0);
   const fmtQ = (q) => (window.PREF && window.PREF.ocultar ? "••" : nfAR(Number(q), 0, 4));
   el.innerHTML = `<section class="card"><div class="card-h"><h2>Valuación al 31/12</h2>${anios.length > 1 ? `<div class="seg-p" role="group" aria-label="Año">${anios.slice(0, 4).map((a) => `<button type="button" data-va="${a}" aria-pressed="${a === y}">${a}</button>`).join("")}</div>` : `<span class="sub">${y}</span>`}</div>
-    <div class="vs2"><div><div class="lbl">Total en dólares</div><div class="mid">${X.usd(tot)}</div></div><div><div class="lbl">En pesos para Bienes Personales</div><div class="mid" id="v31ars">…</div><div class="sub" id="v31mep"></div></div></div>
+    <div class="vs2"><div><div class="lbl">Total en dólares</div><div class="mid" id="v31usd">${X.usd(tot)}</div></div><div><div class="lbl">En pesos para Bienes Personales</div><div class="mid" id="v31ars">…</div><div class="sub" id="v31mep"></div></div></div>
     <div class="row-btns"><button type="button" class="btn sm" id="v31csv">Descargar para el contador (Excel/CSV)</button></div>
-    <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">CEDEAR</th><th class="n">Acciones EE. UU.</th><th class="n">Valor</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Activo</th><th class="n">CEDEAR</th><th class="n">Acciones EE. UU.</th><th class="n">Valor</th></tr></thead><tbody id="v31tb">
     ${filas.map((f) => { const r = window.__ratioCedear ? window.__ratioCedear(f.t) : null; return `<tr><td><b>${X.esc(f.t)}</b><span class="h">precio 31/12: ${f.p == null ? "—" : "US$ " + nf(f.p, 2)}${r ? ` · ratio ${r}:1` : ""}</span></td><td class="n">${r ? fmtQ(Math.round(f.q * r)) : "—"}</td><td class="n">${fmtQ(f.q)}</td><td class="n">${f.v == null ? "—" : X.usd(f.v)}</td></tr>`; }).join("")}</tbody></table></div>
-    <p class="note">Ayuda para la declaración de Bienes Personales: posiciones que tenías al cierre del ${X.fd(F)} valuadas al último precio en EE. UU. de ese año. Para CEDEARs, la valuación oficial es su cotización en pesos al 31/12, que puede diferir algo de esta estimación con el MEP. No es asesoramiento impositivo: consultalo con tu contador.</p></section>`;
+    <p class="note">Ayuda para la declaración de Bienes Personales: posiciones que tenías al cierre del ${X.fd(F)} valuadas al último precio en EE. UU. de ese año, más el efectivo que tenías cargado a esa fecha (los pesos por su valor; los dólares al MEP) y, si la valuación es de hoy, tus bonos. Para CEDEARs, la valuación oficial es su cotización en pesos al 31/12, que puede diferir algo de esta estimación con el MEP. No es asesoramiento impositivo: consultalo con tu contador.</p></section>`;
   el.querySelectorAll("[data-va]").forEach((b) => (b.onclick = () => { LS.set("cc.val31", b.dataset.va); valuacion(el, A, X); }));
   // Los CEDEAR se valúan a su cotización en pesos al 31/12, que equivale a su valor en dólares por el CCL de ese día
-  cclSerie().then((C) => {
-    const m = [...C].reverse().find((x) => x.fecha <= F), a = el.querySelector("#v31ars"); if (!a) return;
+  // Bonos y efectivo: el efectivo, con lo que tenías cargado a esa fecha (la app guarda un registro cada vez que lo
+  // cambiás); los bonos, solo si la valuación es de hoy (la app no tiene la fecha en que compraste cada bono).
+  const EF = window.__efectivoAl ? window.__efectivoAl(F) : { hay: false }, deHoy = F === X.today;
+  Promise.all([cclSerie(), mepSerie(), deHoy && window.__misBonosCartera ? window.__misBonosCartera().catch(() => null) : null]).then(([C, MP, BN]) => {
+    const m = [...C].reverse().find((x) => x.fecha <= F), mp = [...(MP || [])].reverse().find((x) => x.fecha <= F && x.venta > 0), a = el.querySelector("#v31ars"); if (!a) return;
     if (!m) { a.textContent = "—"; return; }
-    a.textContent = window.PREF && window.PREF.ocultar ? "$ ••••" : "$ " + nf(tot * m.venta, 0);
+    const tb = el.querySelector("#v31tb"), oc = window.PREF && window.PREF.ocultar, extra = [];
+    const mepF = mp ? mp.venta : m.venta / 1.035;
+    if (EF.hay && EF.ARS > 0) extra.push({ t: "Efectivo en pesos", d: "$ " + nf(EF.ARS, 2), usd: EF.ARS / m.venta, ars: EF.ARS });
+    if (EF.hay && EF.USD > 0) extra.push({ t: "Efectivo en dólares", d: "US$ " + nf(EF.USD, 2) + " · MEP $ " + nf(mepF, 2), usd: (EF.USD * mepF) / m.venta, ars: EF.USD * mepF });
+    if (BN && BN.valCCL > 0) extra.push({ t: `Bonos, letras y ON (${BN.n})`, d: "a precio de hoy", usd: BN.valCCL, ars: BN.valCCL * m.venta });
+    if (tb && extra.length) tb.insertAdjacentHTML("beforeend", extra.map((x) => `<tr><td><b>${X.esc(x.t)}</b><span class="h">${oc ? "••" : x.d}</span></td><td class="n">—</td><td class="n">—</td><td class="n">${X.usd(x.usd)}</td></tr>`).join(""));
+    const totU = tot + extra.reduce((s2, x) => s2 + x.usd, 0), totA = tot * m.venta + extra.reduce((s2, x) => s2 + x.ars, 0);
+    if (extra.length) { const u = el.querySelector("#v31usd"); if (u) u.textContent = X.usd(totU); }
+    a.textContent = oc ? "$ ••••" : "$ " + nf(totA, 0);
     el.querySelector("#v31mep").textContent = `aprox. con el CCL del ${X.fd(m.fecha)}: $ ${nf(m.venta, 2)}`;
     const b = el.querySelector("#v31csv");
     if (b) b.onclick = () => {
       const n2 = (x, d) => (x == null ? "" : Number(x).toFixed(d).replace(".", ","));
       const L = [["Especie", "Cantidad de CEDEAR", "Ratio", "Acciones EE. UU. equivalentes", "Precio en EE. UU. al " + X.fd(F) + " (US$)", "Valor en US$", "CCL al " + X.fd(m.fecha), "Valor aprox. en $"]];
       filas.forEach((f) => { const r = window.__ratioCedear ? window.__ratioCedear(f.t) : null; L.push([f.t, r ? Math.round(f.q * r) : "", r || "", n2(f.q, 4), n2(f.p, 2), n2(f.v, 2), n2(m.venta, 2), n2(f.v == null ? null : f.v * m.venta, 2)]); });
-      L.push(["Total", "", "", "", "", n2(tot, 2), n2(m.venta, 2), n2(tot * m.venta, 2)]);
+      extra.forEach((x) => L.push([x.t + " (" + x.d + ")", "", "", "", "", n2(x.usd, 2), n2(m.venta, 2), n2(x.ars, 2)]));
+      L.push(["Total", "", "", "", "", n2(totU, 2), n2(m.venta, 2), n2(totA, 2)]);
       L.push([]); L.push(["Valuación aproximada para Bienes Personales. Verificá con la constancia de saldos de tu broker al 31/12 (la cotización oficial de cada CEDEAR en pesos)."]);
       const csv = "\ufeff" + L.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
       const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));

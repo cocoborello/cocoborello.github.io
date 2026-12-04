@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612041534";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612041556";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -275,7 +275,7 @@ async function start() {
     const np = $("cuNuevaOk"); if (np) np.onclick = async () => { const pw = $("cuNuevaP").value; if (pw.length < 6) return r("La contraseña tiene que tener al menos 6 caracteres."); try { await A.linkWithCredential(u, A.EmailAuthProvider.credential(u.email, pw)); r("Listo: ya podés entrar también con tu email y esa contraseña."); cuentaPintar(); } catch (e) { r(e.code === "auth/requires-recent-login" ? "Por seguridad, salí y volvé a entrar, y probá de nuevo." : ERR[e.code] || "No se pudo: " + e.code); } };
     $("cuDesc").onclick = () => {
       const datos = { app: "Nasper Capital", fecha: new Date().toISOString(), cuenta: { nombre: u.displayName || "", email: u.email || "", creada: u.metadata.creationTime },
-        operaciones: window.__mia ? window.__mia.list().map(({ id, ...x }) => x) : [], bonos: window.__bonosLeer ? window.__bonosLeer() : [], efectivo: window.__efectivoLeer ? window.__efectivoLeer() : null };
+        operaciones: window.__mia ? window.__mia.list().map(({ id, ...x }) => x) : [], bonos: window.__bonosLeer ? window.__bonosLeer() : [], efectivo: window.__efectivoTodo ? window.__efectivoTodo() : null };
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" })); a.download = "mis-datos-coco-borello-capital.json"; document.body.appendChild(a); a.click(); a.remove();
       r("Listo: se descargó el archivo con tus datos.");
     };
