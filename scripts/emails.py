@@ -316,7 +316,7 @@ def bloque_impacto(titulo, tickers, precios, res, quien):
             f'<div style="font:12px {FONT};color:{MUT};margin:10px 4px 0">Promedio simple de la variación de hoy de cada activo.</div></td></tr></table></td></tr>')
 
 
-def armar(sub, res, news, coco_t, precios=None, mep=None):
+def armar(sub, res, news, coco_t, precios=None, mep=None, con_pdf=False):
     precios, mep = precios or {}, mep or []
     por_t = news.get("tickers", {})
     top = lambda t: (sorted(por_t.get(t, []), key=lambda n: n.get("f", ""), reverse=True) or [None])[0]
@@ -334,9 +334,11 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
                        f'<tr><td style="padding:14px 18px"><div style="font:800 12px {FONT};color:{ACC};letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Claves del día</div>'
                        f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{items}</table></td></tr></table></td></tr>')
     imp = res.get("impacto") or {}
-    sec_mios = (bloque_impacto("Cómo afecta a tu cartera", mios, precios, res, "Tu cartera")
-                + titulo_seccion("Tu cartera, activo por activo", "Qué pasó hoy y la noticia más importante de cada uno")
-                + "".join(fila_activo(t, var_dia(precios, t), top(t), imp.get(t)) for t in mios)) if mios else ""
+    # la cartera del suscripto no va en el cuerpo: va en el reporte PDF adjunto; acá solo el aviso
+    sec_mios = (f'<tr><td style="padding:22px 24px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f8fc;border:1px solid {LINE};border-radius:14px">'
+                f'<tr><td style="padding:14px 18px"><div style="font:800 15px {FONT};color:{INK}">📎 Tu cartera, en el PDF adjunto</div>'
+                f'<div style="font:14px/1.5 {FONT};color:{SUB};margin-top:4px">Cómo les fue hoy a tus {len(mios)} activo{"s" if len(mios) != 1 else ""}, en la semana, el mes y el año, '
+                f'sus próximos resultados y dividendos, y la última noticia de cada uno.</div></td></tr></table></td></tr>') if mios and con_pdf else ""
     sec_coco = (bloque_impacto("Cómo le fue a la Cartera Nasper", coco_t, precios, res, "Cartera Nasper")
                 + titulo_seccion("Cartera Nasper, activo por activo", "Las posiciones abiertas de la Cartera Nasper")
                 + "".join(fila_activo(t, var_dia(precios, t), top(t), imp.get(t)) for t in coco_t)) if coco_t else ""
@@ -362,9 +364,9 @@ def armar(sub, res, news, coco_t, precios=None, mep=None):
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="border-left:3px solid #2ee59d;padding:2px 0 2px 16px">{parrafos}</td></tr></table>
 </td></tr>
 {claves_html}
-{sec_mios}
 {panel_mercado(precios, mep)}
-{bloque_eventos(mios, coco_t, leer("calendario.json", {}), hoy_ar())}
+{sec_mios}
+{bloque_eventos([], coco_t, leer("calendario.json", {}), hoy_ar())}
 {sec_coco}
 {sec_merc}
 
@@ -491,10 +493,6 @@ def main():
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=60) as smtp:
         smtp.login(user, pwd)
         for s in subs:
-            cuerpo, texto = armar(s, res, news, coco_t, precios, mep)
-            alt = MIMEMultipart("alternative")
-            alt.attach(MIMEText(texto, "plain", "utf-8"))
-            alt.attach(MIMEText(cuerpo, "html", "utf-8"))
             mios = [t for t in (s.get("tickers") or []) if t] if s.get("mia", True) else []
             pdf = None
             if mios:
@@ -502,6 +500,12 @@ def main():
                     pdf = pdf_cartera.reporte(mios, precios, news, leer("calendario.json", {}))
                 except Exception as e:  # el reporte es un extra: si falla, el email sale igual
                     print("No se pudo armar el PDF de un suscripto:", type(e).__name__)
+            cuerpo, texto = armar(s, res, news, coco_t, precios, mep, con_pdf=bool(pdf))
+            if pdf:
+                texto += "\n\nTu cartera va en el PDF adjunto."
+            alt = MIMEMultipart("alternative")
+            alt.attach(MIMEText(texto, "plain", "utf-8"))
+            alt.attach(MIMEText(cuerpo, "html", "utf-8"))
             if pdf:
                 m = MIMEMultipart("mixed")
                 m.attach(alt)
@@ -510,8 +514,7 @@ def main():
                 m.attach(adj)
             else:
                 m = alt
-            tiene = s.get("mia", True) and s.get("tickers")
-            m["Subject"] = f"{'Tu cartera hoy · ' if tiene else ''}{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
+            m["Subject"] = f"{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
             m["From"] = formataddr(("Nasper Capital", user))
             m["To"] = s["email"]
             m["Date"] = formatdate(localtime=False)  # fecha y un identificador único: sin ellos los filtros desconfían
