@@ -151,23 +151,23 @@ test("Argentina: los recuadros y la tabla de dólares abren su ficha con gráfic
   expect(errores).toEqual([]);
 });
 
-test("donaciones: monto libre con alias para copiar, Mercado Pago y link internacional; nada si no hay datos", async ({ page, context }) => {
+test("donaciones: alias en pesos y en dólares para copiar, links opcionales; nada si no hay datos", async ({ page, context }) => {
   // sin datos: no se ve nada
   let errores = await abrir(page, { rutas: (p) => p.route("**/data/donar.json*", (r) => r.fulfill({ contentType: "application/json", body: "{}" })) });
   await expect(page.locator("#donarIni .don-card")).toHaveCount(0);
   await expect(page.locator(".don-foot [data-donar]")).toBeHidden();
   // con alias y links: los que no son de Mercado Pago / Ko-fi / PayPal se ignoran
-  const cfg = { alias: "prueba.alias.mp", mp: "https://link.mercadopago.com.ar/prueba", intl: "https://otro-sitio.com/x" };
+  const cfg = { alias: "prueba.alias.mp", aliasUsd: "prueba.alias.usd", mp: "https://link.mercadopago.com.ar/prueba", intl: "https://otro-sitio.com/x" };
   errores = await abrir(page, { rutas: (p) => p.route("**/data/donar.json*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(cfg) })) });
   await page.locator("#donarIni [data-donar]").click();
   const d = page.locator("#fichaDlg");
   await expect(d.locator("h2")).toHaveText("Apoyá Nasper Capital");
-  await expect(d.locator(".don-alias b")).toHaveText("prueba.alias.mp");
+  await expect(d.locator(".don-alias b")).toHaveText(["prueba.alias.mp", "prueba.alias.usd"]);
   await expect(d.locator("a.don-op")).toHaveCount(1);
   await expect(d.locator("a.don-op")).toHaveAttribute("href", cfg.mp);
   await expect(d.locator("a.don-op")).toHaveAttribute("rel", /noopener/);
-  await d.locator("[data-copiar-alias]").click();
-  await expect(d.locator("[data-don-msg]")).not.toBeEmpty();
+  await d.locator("[data-copiar-alias]").nth(1).click();
+  await expect(d.locator("[data-don-msg]")).toContainText("prueba.alias.usd");
   await page.addScriptTag({ content: AXE });
   const r = await page.evaluate(() => window.axe.run(document.querySelector("#fichaDlg"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
   expect(r.violations.map((x) => `${x.id} ${x.nodes[0] && x.nodes[0].target}`)).toEqual([]);

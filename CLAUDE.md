@@ -25,7 +25,7 @@ Todo en **español rioplatense neutro**, para inversores no expertos. Arquitectu
   Sofia Sans + Sofia Sans Extra Condensed para cifras, etiquetas sin mayúsculas, fondo de curvas de nivel.
   Tokens en `:root` de `estilos.css` (modo noche por defecto, día con `[data-theme="light"]`).
 
-- **Cobros:** hoy solo donaciones (`donar.js` + `data/donar.json`, link de Mercado Pago). Plan premium: ver `docs/PREMIUM.md`.
+- **Cobros:** hoy solo donaciones por transferencia (`donar.js` + `data/donar.json`: alias en pesos y en dólares, sin comisión; el link de Mercado Pago se sacó porque cobraba 8 %). Plan premium: ver `docs/PREMIUM.md`.
 
 - **Videos:** la voz de los spots es la **voz D** (elegida por el dueño). Para videos nuevos usar `video/voz/`
   (`LEEME.md`, `tomas.py`, `elegir.py`, `referencia-voz-d.wav`); los spots de diciembre 2026 están en `video/spots/`.
