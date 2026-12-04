@@ -42,6 +42,8 @@ Descartados por no aplicar a esta app (vanilla JS, sin React/Next/Tailwind): los
 ## De colecciones de terceros indexadas por aitmpl.com (262 repositorios; se revisaron las 11 más grandes o relevantes, ~10.600 componentes)
 - `skills/stock-analysis` (alirezarezvani/claude-skills, MIT): análisis fundamental con datos verificados, ratios, señales de alerta contable y valuación; scripts locales de Python sin red. Para mejorar `fundamental.js`.
 - `skills/pricing-strategy`, `skills/paywall-upgrade-cro`, `skills/onboarding-cro` (alirezarezvani/claude-skills, MIT): precio y escalones del plan premium, pantalla de "pasate a premium" y primera experiencia después de registrarse. Scripts locales sin red.
-- **Mercado Pago** (mercadopago/mercadopago-claude-marketplace, oficial, Apache 2.0): no se copia suelto porque depende de sus scripts y de su servidor MCP. Cuando se haga el plan premium, instalar el plugin oficial completo
-  (`/plugin marketplace add mercadopago/mercadopago-claude-marketplace`); trae `mp-integrate` (suscripciones), `mp-webhooks`, `mp-review` y `mp-test-setup`.
+- **Mercado Pago** (mercadopago/mercadopago-claude-marketplace, oficial, Apache 2.0): plugin completo activado en `settings.json`
+  (`extraKnownMarketplaces` + `enabledPlugins`; Claude Code lo instala al abrir el repositorio). Trae `mp-integrate`, `mp-webhooks`, `mp-review` y `mp-test-setup`.
+  Sus hooks (revisados) solo avisan de versiones nuevas y frenan si se intenta escribir una clave de Mercado Pago en un archivo; no usan la red.
+  Hoy se usa para **donaciones** con links de pago (sin clave en la app). Para el plan premium: suscripciones con `mp-integrate`, que necesita un backend.
   El token de Mercado Pago va solo en un backend o en GitHub Secrets, nunca en la página.

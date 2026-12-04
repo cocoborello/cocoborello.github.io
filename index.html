@@ -44,9 +44,9 @@
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 </style>
-<link rel="stylesheet" href="estilos.css?v=202612040233">
-<script src="idioma.js?v=202612040233"></script>
-<script src="prefs.js?v=202612040233"></script>
+<link rel="stylesheet" href="estilos.css?v=202612040243">
+<script src="idioma.js?v=202612040243"></script>
+<script src="prefs.js?v=202612040243"></script>
 </head>
 <body>
 <!-- Animación de apertura (del gráfico al logo): ~5 s, entra al tocar o sola a los 9 s; vibra en los quiebres de la N -->
@@ -172,6 +172,7 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
   <script>try { if (Object.keys(localStorage).some(function (k) { return k.indexOf("firebase:authUser:") === 0; })) document.getElementById("iniTop").innerHTML = '<div class="ini-top"><h1>Hola</h1><p class="sub">Cargando tu cartera…</p></div>'; } catch (e) {}</script>
   <div class="wrap ini" id="iniLive"></div>
   <div class="wrap ini" id="ini"><p class="sub">Cargando…</p></div>
+  <div class="wrap" id="donarIni"></div>
 </section>
 <section id="p-coco" class="panel" role="tabpanel" aria-labelledby="t-coco" hidden>
   <div class="wrap">
@@ -551,6 +552,7 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
   <ul id="buscaR" class="busca-r" role="listbox" aria-label="Resultados"></ul></div>
 </dialog>
 <footer class="foot"><div class="wrap">
+  <p class="don-foot"><button type="button" class="btn ghost sm" data-donar hidden>♥ Apoyá el proyecto con una donación</button></p>
   <p>Es información, no una recomendación de compra o venta: Nasper Capital no es asesor registrado en la CNV y las opiniones de la app salen de reglas automáticas iguales para todos, que no conocen tu situación. La Cartera Nasper tiene las acciones de la Cartera Nasper. Rendimientos pasados no garantizan resultados futuros. <a href="privacidad.html">Privacidad</a> · <a href="#" id="helpFoot">Ayuda y soporte</a>.</p>
   <details class="foot-more"><summary>Cómo se calcula y cuándo se actualiza</summary>
     <p><b>Cuándo se actualiza:</b> de lunes a viernes después del cierre de Wall Street. Antes de esa hora ves los precios del cierre anterior. Las compras y ventas de la Cartera Nasper y las noticias se suman a las 19 h.</p>
@@ -561,12 +563,13 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://naspercapital.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <!-- importar, asistente, argentina y gráficos los carga app.js cuando hacen falta: la página abre más rápido -->
-<script type="module" src="app.js?v=202612040233"></script>
-<script type="module" src="auth.js?v=202612040233"></script>
+<script type="module" src="app.js?v=202612040243"></script>
+<script type="module" src="auth.js?v=202612040243"></script>
 <!-- importar, asistente, argentina y gráficos se cargan después (app.js): la página abre más rápido -->
-<script type="module" src="soporte.js?v=202612040233"></script>
-<script src="instalar.js?v=202612040233"></script>
-<script type="module" src="inicio.js?v=202612040233"></script>
+<script type="module" src="soporte.js?v=202612040243"></script>
+<script type="module" src="donar.js?v=202612040243"></script>
+<script src="instalar.js?v=202612040243"></script>
+<script type="module" src="inicio.js?v=202612040243"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

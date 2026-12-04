@@ -150,3 +150,22 @@ test("Argentina: los recuadros y la tabla de dólares abren su ficha con gráfic
   await expect(d).not.toBeVisible();
   expect(errores).toEqual([]);
 });
+
+test("donaciones: sin links no aparece nada; con un link de Mercado Pago se abre la ficha para donar", async ({ page }) => {
+  // sin links (como está publicado hasta que el dueño cree el link): no se ve el botón
+  let errores = await abrir(page);
+  await expect(page.locator("#donarIni .don-card")).toHaveCount(0);
+  await expect(page.locator(".don-foot [data-donar]")).toBeHidden();
+  // con un link: aparece en Inicio y en el pie; un link que no es de Mercado Pago se ignora
+  errores = await abrir(page, { rutas: (p) => p.route("**/data/donar.json*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ links: [{ monto: "$ 5.000", url: "https://mpago.la/prueba" }, { monto: "$ 1", url: "https://otro-sitio.com/x" }] }) })) });
+  await page.locator("#donarIni [data-donar]").click();
+  const d = page.locator("#fichaDlg");
+  await expect(d.locator("h2")).toHaveText("Apoyá Nasper Capital");
+  await expect(d.locator(".don-op")).toHaveCount(1);
+  await expect(d.locator(".don-op")).toHaveAttribute("href", "https://mpago.la/prueba");
+  await expect(d.locator(".don-op")).toHaveAttribute("rel", /noopener/);
+  await page.addScriptTag({ content: AXE });
+  const r = await page.evaluate(() => window.axe.run(document.querySelector("#fichaDlg"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+  expect(r.violations.map((x) => `${x.id} ${x.nodes[0] && x.nodes[0].target}`)).toEqual([]);
+  expect(errores).toEqual([]);
+});
