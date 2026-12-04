@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041817";
-import { renderEmpresas } from "./empresas.js?v=202612041817";
-import { abrirFicha, barras } from "./ficha.js?v=202612041817";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041835";
+import { renderEmpresas } from "./empresas.js?v=202612041835";
+import { abrirFicha, barras } from "./ficha.js?v=202612041835";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -287,7 +287,7 @@ function niceStep(range, n) { const raw = range / n, mag = 10 ** Math.floor(Math
 function lineChart(box, cfg) {
   // cfg: {dates, series:[{name,v,color,w,area}], fmt, emptyMsg, neg}
   // otro período (otras fechas): se vuelve a ver todo; si solo se actualizaron los precios, el zoom queda
-  const ant = box._cfg; if (!ant || ant.dates.length !== cfg.dates.length || ant.dates[0] !== cfg.dates[0]) box._view = null;
+  const ant = box._cfg; if (!ant || ant.dates.length !== cfg.dates.length || ant.dates[0] !== cfg.dates[0]) { box._view = null; box._yv = null; }
   box._cfg = cfg;
   if (!box._wired) wireTip(box);
   drawChart(box);
@@ -300,8 +300,8 @@ function drawChart(box) {
   const N = cfg0.dates.length; let [a, b] = box._view || [0, N - 1]; a = Math.max(0, a); b = Math.min(N - 1, b);
   const zoom = N > 1 && (a > 0 || b < N - 1);
   const cfg = !zoom ? cfg0 : { ...cfg0, dates: cfg0.dates.slice(a, b + 1), series: cfg0.series.map((s) => ({ ...s, v: s.v.slice(a, b + 1) })), extraTip: cfg0.extraTip ? (i) => cfg0.extraTip(i + a) : null };
-  box._cfgV = cfg; box._a = zoom ? a : 0; box.classList.toggle("zoom", zoom);
-  const zr = box.querySelector(".ch-zoom [data-z='0']"); if (zr) zr.hidden = !zoom;
+  box._cfgV = cfg; box._a = zoom ? a : 0; box.classList.toggle("zoom", zoom || !!box._yv);
+  const zr = box.querySelector(".ch-zoom [data-z='0']"); if (zr) zr.hidden = !zoom && !box._yv;
   const zc = box.querySelector(".ch-zoom"); if (zc) zc.hidden = N < 8;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   if (!svg.getAttribute("aria-label")) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", box.getAttribute("aria-label") || "Gráfico"); }
@@ -315,6 +315,8 @@ function drawChart(box) {
   let lo = zoom && !cfg.neg ? Math.min(...all) : Math.min(0, ...all), hi = zoom && !cfg.neg ? Math.max(...all) : Math.max(0, ...all);
   if (cfg.neg) hi = 0;
   const pad = Math.max(zoom ? Math.abs(hi) * 0.002 : 0.005, (hi - lo) * 0.08); lo -= pad; if (!cfg.neg) hi += pad;
+  if (box._yv) [lo, hi] = box._yv; // escala vertical movida o estirada a mano (arrastrando el gráfico o el eje)
+  box._lo = lo; box._hi = hi;
   const x = (i) => m.l + (i / (n - 1)) * (W - m.l - m.r), y = (v) => m.t + ((hi - v) / (hi - lo)) * (H - m.t - m.b);
   box._x = x; box._y = y; box._m = m; box._W = W; box._H = H;
   let g = "";
@@ -384,43 +386,84 @@ function wireTip(box) {
   };
   const zoomEn = (f, k) => { const [a, b] = vista(), w = b - a, nw = w / k, c = a + f * w; poner(c - f * nw, c - f * nw + nw); };
   const zc = document.createElement("div"); zc.className = "ch-zoom";
-  zc.innerHTML = `<button type="button" data-z="+" aria-label="Acercar el gráfico">+</button><button type="button" data-z="-" aria-label="Alejar el gráfico">−</button><button type="button" data-z="0" aria-label="Ver todo el período" hidden>↺</button>`;
+  zc.innerHTML = `<button type="button" data-z="+" aria-label="Acercar el gráfico">+</button><button type="button" data-z="-" aria-label="Alejar el gráfico">−</button><button type="button" data-z="0" aria-label="Ver todo el período" hidden>↺</button><span class="ch-ayuda" aria-hidden="true"><span class="fino">Rueda: zoom · arrastrá para mover · arrastrá los ejes para estirar · doble clic: volver</span><span class="tactil">Pellizcá para zoom · doble toque: volver</span></span>`;
   zc.addEventListener("pointerdown", (e) => e.stopPropagation());
-  zc.querySelectorAll("button").forEach((bt) => (bt.onclick = (e) => { e.stopPropagation(); const z = bt.dataset.z; if (z === "0") poner(0, total() - 1); else zoomEn(1, z === "+" ? 2 : 0.5); }));
+  zc.querySelectorAll("button").forEach((bt) => (bt.onclick = (e) => { e.stopPropagation(); const z = bt.dataset.z; if (z === "0") { box._yv = null; poner(0, total() - 1); drawChart(box); } else zoomEn(1, z === "+" ? 2 : 0.5); }));
   box.appendChild(zc);
   const P = new Map(); let gest = null, ultToque = 0;
+  const reset = () => { box._yv = null; poner(0, total() - 1); drawChart(box); };
+  // ¿dónde se tocó? eje de precios (derecha), eje de fechas (abajo) o el gráfico
+  const zona = (ev) => { const r = box.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, m = box._m || { r: 50, b: 22 }; return x > (box._W || r.width) - m.r ? "ejeY" : y > (box._H || r.height) - m.b ? "ejeX" : "plot"; };
+  const altoPlot = () => (box._H || 1) - (box._m ? box._m.t + box._m.b : 0), anchoP = () => (box._W || 1) - (box._m ? box._m.l + box._m.r : 0);
   box.addEventListener("pointerdown", (ev) => {
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
+    if (ev.target.closest(".ch-zoom, .ch-alto")) return;
     P.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    if (P.size === 2) { const [p1, p2] = [...P.values()]; const [a, b] = vista(); gest = { tipo: "pinza", d0: Math.abs(p1.x - p2.x) || 1, f: fraccion((p1.x + p2.x) / 2), c0: (p1.x + p2.x) / 2, a, b }; hide(); }
-    else if (P.size === 1 && box._view) { const [a, b] = vista(); gest = { tipo: "mover", x0: ev.clientX, a, b, movio: false }; }
-    if (ev.pointerType !== "mouse") { const t = Date.now(); if (t - ultToque < 300 && P.size === 1 && box._view) { poner(0, total() - 1); gest = null; } ultToque = t; }
+    const [a, b] = vista(), z = zona(ev);
+    if (P.size === 2) { const [p1, p2] = [...P.values()]; gest = { tipo: "pinza", d0: Math.abs(p1.x - p2.x) || 1, f: fraccion((p1.x + p2.x) / 2), c0: (p1.x + p2.x) / 2, a, b }; hide(); }
+    // con el mouse se arrastra siempre (como en TradingView); con el dedo, solo con zoom (si no, el dedo hace scroll de la página)
+    else if (P.size === 1 && (ev.pointerType === "mouse" || box._view || box._yv)) {
+      gest = { tipo: z === "plot" ? "mover" : z, x0: ev.clientX, y0: ev.clientY, a, b, lo: box._lo, hi: box._hi, movio: false };
+      try { box.setPointerCapture(ev.pointerId); } catch (e) { /* nada */ }
+    }
+    if (ev.pointerType !== "mouse") { const t = Date.now(); if (t - ultToque < 300 && P.size === 1 && (box._view || box._yv)) { reset(); gest = null; } ultToque = t; }
   });
-  const fin = (ev) => { P.delete(ev.pointerId); if (P.size < 2 && gest && gest.tipo === "pinza") gest = null; if (!P.size) gest = null; };
+  const fin = (ev) => { P.delete(ev.pointerId); if (P.size < 2 && gest && gest.tipo === "pinza") gest = null; if (!P.size) { gest = null; box.classList.remove("arrastra"); } };
   box.addEventListener("pointerup", fin); box.addEventListener("pointercancel", fin);
-  box.addEventListener("dblclick", () => { if (box._view) poner(0, total() - 1); });
+  box.addEventListener("dblclick", (ev) => { if (!ev.target.closest(".ch-zoom, .ch-alto")) reset(); });
   box.addEventListener("pointermove", (ev) => {
     if (P.has(ev.pointerId)) P.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    const anchoPlot = (box._W || 1) - (box._m ? box._m.l + box._m.r : 0);
     if (gest && gest.tipo === "pinza" && P.size === 2) {
       const [p1, p2] = [...P.values()], k = (Math.abs(p1.x - p2.x) || 1) / gest.d0, w = gest.b - gest.a, nw = w / k;
-      const corr = -(((p1.x + p2.x) / 2 - gest.c0) / anchoPlot) * nw, c = gest.a + gest.f * w;
+      const corr = -(((p1.x + p2.x) / 2 - gest.c0) / anchoP()) * nw, c = gest.a + gest.f * w;
       poner(c - gest.f * nw + corr, c - gest.f * nw + corr + nw); ev.preventDefault(); return;
     }
-    if (gest && gest.tipo === "mover" && P.size === 1) {
-      const dx = ev.clientX - gest.x0; if (Math.abs(dx) > 4) gest.movio = true;
-      if (gest.movio) { const w = gest.b - gest.a, di = (-dx / anchoPlot) * w; poner(gest.a + di, gest.b + di); box.classList.add("arrastra"); ev.preventDefault(); return; }
+    if (gest && P.size === 1) {
+      const dx = ev.clientX - gest.x0, dy = ev.clientY - gest.y0; if (Math.abs(dx) > 3 || Math.abs(dy) > 3) gest.movio = true;
+      if (gest.movio) {
+        ev.preventDefault(); box.classList.add("arrastra"); hide();
+        if (gest.tipo === "mover") {
+          const w = gest.b - gest.a; if (box._view) { const di = (-dx / anchoP()) * w; poner(gest.a + di, gest.b + di); }
+          if (Math.abs(dy) > 3 && gest.lo != null) { const dv = (dy / altoPlot()) * (gest.hi - gest.lo); box._yv = [gest.lo + dv, gest.hi + dv]; drawChart(box); }
+        } else if (gest.tipo === "ejeY" && gest.lo != null) { // arrastrar el eje de precios: arriba estira, abajo achica
+          const k = Math.exp(dy / 160), c = (gest.lo + gest.hi) / 2, h = ((gest.hi - gest.lo) / 2) * k; box._yv = [c - h, c + h]; drawChart(box);
+        } else if (gest.tipo === "ejeX") { // arrastrar el eje de fechas: a la derecha acerca, a la izquierda aleja (anclado a la derecha)
+          const w = (gest.b - gest.a) / Math.exp(dx / 160); poner(gest.b - w, gest.b);
+        }
+        return;
+      }
     }
     box.classList.remove("arrastra");
     const cfg = box._cfgV || box._cfg; if (!cfg || !box._x) return;
     const r = box.getBoundingClientRect(), n = cfg.dates.length;
+    box.dataset.zona = zona(ev);
     const fx = (ev.clientX - r.left - box._m.l) / (box._W - box._m.l - box._m.r);
     show(Math.round(fx * (n - 1)));
   });
+  // rueda: zoom directo (como en TradingView); rueda de costado o Shift + rueda: moverse en el tiempo
   box.addEventListener("wheel", (ev) => {
-    if (ev.ctrlKey || ev.metaKey) { ev.preventDefault(); zoomEn(fraccion(ev.clientX), Math.exp(-ev.deltaY * 0.01)); return; }
-    if (box._view && Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { ev.preventDefault(); const [a, b] = vista(); const di = (ev.deltaX / ((box._W || 1))) * (b - a); poner(a + di, b + di); }
+    if (total() < 8) return;
+    const lado = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.shiftKey ? ev.deltaY : 0;
+    if (lado) { if (!box._view) return; ev.preventDefault(); const [a, b] = vista(); const di = (lado / (box._W || 1)) * (b - a); poner(a + di, b + di); return; }
+    const [a, b] = vista(); if (ev.deltaY > 0 && !box._view && !box._yv) return; // ya se ve todo: la página sigue bajando
+    ev.preventDefault();
+    if (zona(ev) === "ejeY" && box._lo != null) { const k = Math.exp(ev.deltaY * 0.002), c = (box._lo + box._hi) / 2, h = ((box._hi - box._lo) / 2) * k; box._yv = [c - h, c + h]; drawChart(box); return; }
+    zoomEn(fraccion(ev.clientX), Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0025)));
+    if (b - a === vista()[1] - vista()[0] && ev.deltaY > 0 && box._yv) { box._yv = null; drawChart(box); }
   }, { passive: false });
+  // agarradera de abajo: el panel se hace más alto o más bajo (se recuerda)
+  const kAlto = "cc.chAlto." + (box.dataset.k || box.id || "g");
+  try { const h0 = +localStorage.getItem(kAlto); if (h0 >= 120 && h0 <= 900) box.style.height = h0 + "px"; } catch (e) { /* sin almacenamiento */ }
+  const ag = document.createElement("div"); ag.className = "ch-alto"; ag.tabIndex = 0; ag.setAttribute("role", "separator"); ag.setAttribute("aria-orientation", "horizontal"); ag.setAttribute("aria-label", "Alto del gráfico: arrastrá o usá las flechas arriba y abajo");
+  ag.setAttribute("aria-valuemin", "120"); ag.setAttribute("aria-valuemax", "900");
+  const marcar = () => ag.setAttribute("aria-valuenow", String(Math.round(box.clientHeight) || 240)); marcar();
+  const alto = (h) => { h = Math.max(120, Math.min(900, Math.round(h))); box.style.height = h + "px"; marcar(); try { localStorage.setItem(kAlto, String(h)); } catch (e) { /* nada */ } drawChart(box); };
+  ag.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); ev.preventDefault(); const y0 = ev.clientY, h0 = box.clientHeight; ag.setPointerCapture(ev.pointerId);
+    const mv = (e) => alto(h0 + e.clientY - y0), up = () => { ag.removeEventListener("pointermove", mv); ag.removeEventListener("pointerup", up); ag.removeEventListener("pointercancel", up); };
+    ag.addEventListener("pointermove", mv); ag.addEventListener("pointerup", up); ag.addEventListener("pointercancel", up); });
+  ag.addEventListener("keydown", (ev) => { if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); ev.stopPropagation(); alto(box.clientHeight + (ev.key === "ArrowDown" ? 30 : -30)); } });
+  ag.addEventListener("dblclick", (ev) => { ev.stopPropagation(); box.style.height = ""; marcar(); try { localStorage.removeItem(kAlto); } catch (e) { /* nada */ } drawChart(box); });
+  box.appendChild(ag);
   box.addEventListener("pointerleave", (ev) => { if (!P.size) hide(); });
   box.addEventListener("pointercancel", hide);
   box.addEventListener("focus", () => { const c = box._cfgV || box._cfg; show(c ? c.dates.length - 1 : 0); });
@@ -428,7 +471,7 @@ function wireTip(box) {
   box.addEventListener("keydown", (ev) => {
     if (ev.key === "+" || ev.key === "=") { ev.preventDefault(); zoomEn(0.5, 1.5); return; }
     if (ev.key === "-" || ev.key === "_") { ev.preventDefault(); zoomEn(0.5, 1 / 1.5); return; }
-    if (ev.key === "0" || ev.key === "Escape") { if (box._view) { ev.preventDefault(); poner(0, total() - 1); } return; }
+    if (ev.key === "0" || ev.key === "Escape") { if (box._view || box._yv) { ev.preventDefault(); box._yv = null; poner(0, total() - 1); drawChart(box); } return; }
     if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
     ev.preventDefault(); show((box._i ?? 0) + (ev.key === "ArrowRight" ? 1 : -1));
   });
