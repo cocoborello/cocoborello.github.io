@@ -1833,3 +1833,15 @@ tr.rf-clk:hover .tkl-b span { transform: translateX(2px); }
 .sp-ew .sp-e { animation-name: spEwTxt; } @keyframes spEwTxt { to { opacity: 1; } }
 .sp-fin .sp-ew { animation: spFadeOut .35s .35s forwards; }
 @media (prefers-reduced-motion: reduce) { .sp-ew { display: none; } }
+
+/* Argentina: recuadros que abren su ficha */
+.ag-mk .mk { position: relative; }
+.ag-mk .mk-ir { position: absolute; top: 6px; right: 12px; font-size: 26px; font-weight: 700; line-height: 1; color: var(--accent); opacity: .8; }
+.ag-mk .mk:hover .mk-ir, .ag-mk .mk:focus-visible .mk-ir { opacity: 1; transform: translateX(2px); }
+.ag-hint { margin: 0 0 8px; }
+.ag-fg { min-height: 180px; }
+.ag-rgo { display: grid; gap: 6px; }
+.ag-rgo-t { position: relative; height: 8px; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 25%, transparent), color-mix(in srgb, var(--accent) 70%, transparent)); }
+.ag-rgo-t i { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--ink); border: 3px solid var(--accent); }
+.ag-rgo-l { display: flex; justify-content: space-between; font-size: 13px; color: var(--mut); }
+@media (prefers-reduced-motion: reduce) { .ag-mk .mk:hover .mk-ir { transform: none; } }

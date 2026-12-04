@@ -1,8 +1,9 @@
 // Solapa Argentina: lo que más mira el inversor local, con gráficos interactivos.
 // Datos en data/argentina.json y data/arg/*.json (los arma el GitHub Action "Argentina", scripts/argentina.py).
-import { mapaCalor } from "./mapacalor.js?v=202612040047";
-import { puntaje } from "./fundamental.js?v=202612040047";
-import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612040047";
+import { mapaCalor } from "./mapacalor.js?v=202612040148";
+import { abrirFicha, barras } from "./ficha.js?v=202612040148";
+import { puntaje } from "./fundamental.js?v=202612040148";
+import { analizar, precioA, tirCartera, liquidacion, leyDe, registrarON, BOPREAL, letra, flujos } from "./bonos.js?v=202612040148";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -102,23 +103,107 @@ function dolar(casa) { return (A.dolares || []).find((d) => d.casa === casa); }
 function tiras() {
   const m = A.merval || {}, r = A.riesgo || {}, of = dolar("oficial"), bl = dolar("blue"), mep = dolar("bolsa"), ccl = dolar("contadoconliqui");
   const T = [
-    m.v && [A.mervalFuente === "panel" ? "Panel líder (índice)" : "Merval", nf(m.v, 0), pc(m.ch), cls(m.ch), "merval"],
+    m.v && [A.mervalFuente === "panel" ? "Panel líder (índice)" : "Merval", nf(m.v, A.mervalFuente === "panel" ? 2 : 0), pc(m.ch), cls(m.ch), "merval"],
     m.usd && ["Merval en dólares", "US$ " + nf(m.usd, 0), "al CCL", "", "merval"],
     r.v && ["Riesgo país", nf(r.v, 0) + " pb", r.ch == null ? "" : (r.ch > 0 ? "+" : r.ch < 0 ? "−" : "") + nf(Math.abs(r.ch), 0) + " pb", cls(-r.ch), "riesgo"],
-    of && ["Dólar oficial", pesos(of.v, 0), "", "", "dolares"],
-    bl && ["Dólar blue", pesos(bl.v, 0), of ? `brecha ${pc(bl.v / of.v - 1, 0)}` : "", "", "dolares"],
-    mep && ["Dólar MEP", pesos(mep.v, 0), of ? `brecha ${pc(mep.v / of.v - 1, 0)}` : "", "", "dolares"],
-    ccl && ["Dólar CCL", pesos(ccl.v, 0), of ? `brecha ${pc(ccl.v / of.v - 1, 0)}` : "", "", "dolares"],
+    of && ["Dólar oficial", pesos(of.v, 0), "", "", "oficial"],
+    bl && ["Dólar blue", pesos(bl.v, 0), of ? `brecha ${pc(bl.v / of.v - 1, 0)}` : "", "", "blue"],
+    mep && ["Dólar MEP", pesos(mep.v, 0), of ? `brecha ${pc(mep.v / of.v - 1, 0)}` : "", "", "bolsa"],
+    ccl && ["Dólar CCL", pesos(ccl.v, 0), of ? `brecha ${pc(ccl.v / of.v - 1, 0)}` : "", "", "contadoconliqui"],
   ].filter(Boolean);
-  return `<div class="mk-row">${T.map(([n, v, s, c, ir]) => `<button type="button" class="mk" data-ag="${ir}"><span class="mk-n">${n}</span><b class="mk-v">${v}</b><span class="mk-c ${c}">${s}</span></button>`).join("")}</div>`;
+  // cada recuadro abre su ficha (gráfico, cuánto cambió, qué es); la flechita avisa que se puede tocar
+  return `<p class="rf-hint ag-hint" id="agMkAyuda"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4.6 15a1.5 1.5 0 0 1 2.3-1.9L9 15"/></svg>Tocá cualquier recuadro o dólar para ver su ficha: gráfico, cuánto cambió y qué significa.</p><div class="mk-row ag-mk">${T.map(([n, v, s, c, k]) => `<button type="button" class="mk" data-agf="${k}" aria-describedby="agMkAyuda"><span class="mk-n">${n}</span><b class="mk-v">${v}</b><span class="mk-c ${c}">${s}</span><span class="mk-ir" aria-hidden="true">›</span></button>`).join("")}</div>`;
 }
 
 function dolares() {
   const D = A.dolares || [], of = dolar("oficial");
   return `<section class="card" id="ag-dolares"><div class="card-h"><h2>Dólares</h2><span class="sub">compra y venta, ${D[0] && D[0].f ? "actualizado " + D[0].f.slice(11, 16) + " h" : "último dato"}</span></div>
     <div class="tbl-wrap"><table class="mtab"><thead><tr><th>Dólar</th><th class="n">Compra</th><th class="n">Venta</th><th class="n">Brecha</th></tr></thead><tbody>
-    ${D.map((d) => `<tr><td>${esc(d.n)}</td><td class="n">${d.c ? pesos(d.c, 0) : "—"}</td><td class="n"><b>${pesos(d.v, 0)}</b></td><td class="n">${of && d.casa !== "oficial" ? pc(d.v / of.v - 1, 1) : "—"}</td></tr>`).join("")}</tbody></table></div>
+    ${D.map((d) => `<tr class="rf-clk"><td><button type="button" class="tkl tkl-b" data-agf="${esc(d.casa)}">${esc(d.n)}<span aria-hidden="true">›</span></button></td><td class="n">${d.c ? pesos(d.c, 0) : "—"}</td><td class="n"><b>${pesos(d.v, 0)}</b></td><td class="n">${of && d.casa !== "oficial" ? pc(d.v / of.v - 1, 1) : "—"}</td></tr>`).join("")}</tbody></table></div>
     <h3 class="ag-h3">Cómo vino cada dólar</h3><div id="agGDol"></div></section>`;
+}
+
+// ---------- fichas de los recuadros (dólares, riesgo país, Merval) ----------
+const QUE_DOLAR = {
+  oficial: "Es el dólar que venden los bancos (el minorista del Banco Nación). Es la referencia: los demás dólares se comparan contra él para medir la brecha.",
+  blue: "Es el dólar informal, el que se compra en cuevas y arbolitos, fuera del sistema. No es legal operarlo, pero su precio muestra cuánto vale el dólar en la calle.",
+  bolsa: "Es el dólar que se consigue comprando un bono en pesos y vendiéndolo en dólares, de forma legal y desde cualquier broker. Es el que usa la app para pasar tus CEDEAR a dólares.",
+  contadoconliqui: "Es como el MEP, pero los dólares quedan en una cuenta del exterior. Lo usan empresas e inversores para sacar dinero del país, y con él se calcula cuánto valen en dólares las acciones argentinas.",
+  mayorista: "Es el dólar con el que operan los bancos y las empresas entre sí, el que se usa para importar y exportar. Se mueve dentro de la banda que fija el Banco Central.",
+  cripto: "Es el precio del dólar comprando monedas digitales atadas al dólar (como USDT) con pesos, en plataformas cripto. Opera todos los días, a toda hora.",
+  tarjeta: "Es lo que pagás en pesos por cada dólar que gastás con tarjeta en el exterior o en servicios como Netflix: el oficial más los impuestos.",
+};
+const COL_DOLAR = { oficial: "#8a97ad", blue: "#4c8dff", bolsa: "#2ee59d", contadoconliqui: "#f5b942" };
+// "hace n días" en formato de fecha (enFecha está más abajo)
+const hace = (dias) => new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10);
+// malo: si subir es malo (riesgo país); pb: la diferencia en puntos básicos en lugar del porcentaje
+function cambios(d, ult, malo, pb) {
+  const F = [["1 semana", 7], ["1 mes", 30], ["3 meses", 91], ["6 meses", 183], ["1 año", 365]].map(([l, n]) => { const v0 = enFecha(d, hace(n)); return v0 ? { l, v: pb ? ult - v0 : ult / v0 - 1 } : null; }).filter(Boolean);
+  const txt = (v) => (pb ? (v > 0 ? "+" : v < 0 ? "−" : "") + nf(Math.abs(v), 0) + " pb" : pc(v, 1));
+  return F.length ? `<h3>Cuánto cambió</h3>${barras(F.map((f) => ({ ...f, txt: txt(f.v), cl: (malo ? -f.v : f.v) >= 0 ? "up" : "dn", vc: cls(malo ? -f.v : f.v) })))}` : "";
+}
+function rangoAnio(d, ult, fmt) {
+  const U = d.filter((p) => p[0] >= hace(365) && p[1] != null).map((p) => p[1]); if (U.length < 5) return "";
+  const mn = Math.min(...U, ult), mx = Math.max(...U, ult), k = mx > mn ? (ult - mn) / (mx - mn) : 0.5;
+  return `<h3>Dónde está dentro del último año</h3><div class="ag-rgo"><div class="ag-rgo-t"><i style="left:${(k * 100).toFixed(1)}%"></i></div><div class="ag-rgo-l"><span>mínimo <b>${esc(fmt(mn))}</b></span><span>máximo <b>${esc(fmt(mx))}</b></span></div></div>`;
+}
+const T = (es, en) => (window.LANG === "en" ? en : es); // frases con datos adentro: se escriben en los dos idiomas
+const irSeccion = (id) => `<p><button type="button" class="btn ghost sm" data-ir-sec="${id}">Ver la sección completa</button></p>`;
+const conIr = (d) => { d.querySelectorAll("[data-ir-sec]").forEach((b) => (b.onclick = () => { d.close(); const s = $(b.dataset.irSec); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); })); };
+async function fichaAg(k) {
+  if (!A) return;
+  const [mer, rp, dol] = await Promise.all([serie("MERV"), serie("riesgo-pais"), serie("dolares")]);
+  if (k === "riesgo") {
+    const r = A.riesgo || {}, d = rp || [], v = r.v, d30 = enFecha(d, hace(30));
+    const nivel = v < 500 ? T("<b class=\"pos\">bajo</b> para la Argentina: el mercado confía en que el país va a pagar", "<b class=\"pos\">low</b> for Argentina: the market trusts the country will pay") : v < 1000 ? T("<b>intermedio</b>: el mercado todavía pide un premio alto para prestarle al país", "<b>medium</b>: the market still asks for a high premium to lend to the country") : T("<b class=\"neg\">alto</b>: el mercado duda de que el país pueda pagar su deuda", "<b class=\"neg\">high</b>: the market doubts the country can pay its debt");
+    abrirFicha({
+      titulo: "Riesgo país", valor: nf(v, 0) + " pb", valorCls: "", sub: r.ch != null ? `${r.ch > 0 ? "+" : r.ch < 0 ? "−" : ""}${nf(Math.abs(r.ch), 0)} ${T("pb en el último dato", "bp in the latest reading")}` : "",
+      cuerpo: `<div class="ag-fg" data-fg></div>${cambios(d, v, true, true)}${rangoAnio(d, v, (x) => nf(x, 0) + " pb")}`,
+      lectura: T(`Está en un nivel ${nivel}.${d30 ? ` En el último mes ${v < d30 ? `<span class="pos">bajó ${nf(d30 - v, 0)} pb</span>` : v > d30 ? `<span class="neg">subió ${nf(v - d30, 0)} pb</span>` : "no cambió"}.` : ""} Para invertir: cuando baja, suelen subir los bonos y las acciones argentinas.`,
+        `It is at a ${nivel} level.${d30 ? ` Over the last month it ${v < d30 ? `<span class="pos">fell ${nf(d30 - v, 0)} bp</span>` : v > d30 ? `<span class="neg">rose ${nf(v - d30, 0)} bp</span>` : "did not change"}.` : ""} For investors: when it falls, Argentine bonds and stocks usually rise.`),
+      que: "Es cuánto más interés paga la Argentina que el Tesoro de EE. UU. por pedir prestado. 100 puntos básicos (pb) son 1 % por año. Cuanto más bajo, más barato le sale financiarse al país y a sus empresas.",
+      extra: `<p class="sub">Referencias: debajo de 500 pb el país puede volver a pedir prestado en el mundo; Brasil suele estar cerca de 200 pb y Chile cerca de 100 pb.</p>${irSeccion("ag-riesgo")}`,
+      pie: "Índice EMBI de JP Morgan, vía ArgentinaDatos. Se actualiza una vez por día.",
+      alAbrir: (dl) => { conIr(dl); const g = dl.querySelector("[data-fg]"); if (g) grafico(g, [{ n: "Riesgo país", c: "#f5b942", d }], { fmt: (x) => nf(x, 0) + " pb", invertir: true, titulo: "Riesgo país", alto: 180 }); },
+    });
+    return;
+  }
+  if (k === "merval") {
+    const m = A.merval || {}, d = mer || [], panelP = A.mervalFuente === "panel", nom = panelP ? "Panel líder (índice)" : "Merval", dec = panelP ? 2 : 0;
+    const ccl = dol && dol.contadoconliqui ? dol.contadoconliqui : null, ult = m.v || (d.length ? d[d.length - 1][1] : null);
+    let usdA = null; if (ccl) { const f0 = hace(365), m0 = enFecha(d, f0), c0 = enFecha(ccl, f0), c1 = ccl.length ? ccl[ccl.length - 1][1] : null; if (m0 && c0 && c1) usdA = (ult / c1) / (m0 / c0) - 1; }
+    const P = A.panel || [], sube = P.filter((x) => x.ch > 0).length, baja = P.filter((x) => x.ch < 0).length;
+    abrirFicha({
+      titulo: nom, valor: nf(ult, dec), valorCls: "", chip: `<span class="chip ${cls(m.ch)}">${pc(m.ch)} hoy</span>`,
+      cuerpo: `<div class="ag-fg" data-fg></div>${cambios(d, ult, false)}${rangoAnio(d, ult, (x) => nf(x, dec))}`,
+      lectura: T(`${m.a != null ? `En el año va <b class="${cls(m.a)}">${pc(m.a, 1)}</b> en pesos` : ""}${usdA != null ? ` y <b class="${cls(usdA)}">${pc(usdA, 1)}</b> en dólares (al CCL) en los últimos 12 meses` : ""}.${P.length ? ` Hoy suben ${sube} y bajan ${baja} de las ${P.length} acciones del panel.` : ""} En la Argentina conviene mirarlo en dólares: en pesos casi siempre sube por la inflación.`,
+        `${m.a != null ? `Year to date it is <b class="${cls(m.a)}">${pc(m.a, 1)}</b> in pesos` : ""}${usdA != null ? ` and <b class="${cls(usdA)}">${pc(usdA, 1)}</b> in dollars (at the CCL rate) over the last 12 months` : ""}.${P.length ? ` Today ${sube} of the ${P.length} leading stocks are up and ${baja} are down.` : ""} In Argentina it is better to look at it in dollars: in pesos it almost always rises because of inflation.`),
+      que: panelP ? "Es el índice de las acciones líderes de la bolsa porteña. Como Yahoo no devolvió el Merval, la app arma uno propio con el promedio de las acciones del panel líder (base 100)." : "Es el índice principal de la bolsa porteña: sigue a las acciones más operadas. Cuando sube, en promedio suben las acciones argentinas.",
+      extra: irSeccion("ag-merval"),
+      pie: "Precios de BYMA vía data912 y Yahoo Finance, con unos minutos de demora.",
+      alAbrir: (dl) => { conIr(dl); const g = dl.querySelector("[data-fg]"); if (g) grafico(g, [{ n: nom, c: "#7cc4f5", d }], { fmt: (x) => nf(x, dec), titulo: nom, alto: 180 }); },
+    });
+    return;
+  }
+  // un dólar
+  const x = dolar(k); if (!x) return;
+  const tit = { oficial: "Dólar oficial", blue: "Dólar blue", bolsa: "Dólar MEP (bolsa)", contadoconliqui: "Dólar CCL (contado con liqui)", mayorista: "Dólar mayorista", cripto: "Dólar cripto", tarjeta: "Dólar tarjeta" }[k] || "Dólar " + x.n;
+  const of = dolar("oficial"), d = (dol && dol[k]) || [], ult = x.v, inf = (A.inflacion || []).slice(-1)[0];
+  const otros = (A.dolares || []).filter((o) => o.casa !== "oficial" && o.v > 0);
+  const d30 = enFecha(d, hace(30)), m30 = d30 ? ult / d30 - 1 : null, br = of && k !== "oficial" ? ult / of.v - 1 : null;
+  abrirFicha({
+    titulo: tit,
+    valor: pesos(ult, 0), sub: x.c ? T(`compra ${pesos(x.c, 0)} · venta ${pesos(ult, 0)}`, `buy ${pesos(x.c, 0)} · sell ${pesos(ult, 0)}`) : T("precio de venta", "sell price"),
+    cuerpo: `${d.length > 1 ? `<div class="ag-fg" data-fg></div>${cambios(d, ult, false)}${rangoAnio(d, ult, (v) => pesos(v, 0))}` : ""}
+      ${of && otros.length ? `<h3>Brecha con el oficial (${pesos(of.v, 0)})</h3>${barras(otros.map((o) => ({ l: o.n, v: o.v / of.v - 1, txt: pc(o.v / of.v - 1, 1), cl: o.casa === k ? "car" : "spy" })))}` : ""}`,
+    lectura: [br != null ? T(`Está <b>${pc(br, 1)}</b> ${br >= 0 ? "arriba" : "abajo"} del oficial${Math.abs(br) < 0.05 ? ": una brecha chica" : br < 0.2 ? ": una brecha moderada" : ": una brecha alta"}.`, `It is <b>${pc(br, 1)}</b> ${br >= 0 ? "above" : "below"} the official rate${Math.abs(br) < 0.05 ? ": a small gap" : br < 0.2 ? ": a moderate gap" : ": a wide gap"}.`) : "",
+      m30 != null ? T(`En el último mes ${m30 >= 0 ? "subió" : "bajó"} <b>${pc(m30, 1)}</b>${inf ? ` (la última inflación mensual fue ${nf(inf[1], 1)} %)` : ""}.`, `Over the last month it ${m30 >= 0 ? "rose" : "fell"} <b>${pc(m30, 1)}</b>${inf ? ` (latest monthly inflation was ${nf(inf[1], 1)}%)` : ""}.`) : "",
+      x.c ? T(`Entre compra y venta hay ${pesos(ult - x.c, 0)}: lo que se pierde si comprás y vendés enseguida.`, `There are ${pesos(ult - x.c, 0)} between buy and sell: what you lose if you buy and sell right away.`) : ""].filter(Boolean).join(" "),
+    que: QUE_DOLAR[k] || "",
+    extra: irSeccion("ag-dolares"),
+    pie: T(`Cotización de DolarApi${x.f ? `, actualizada ${fd(x.f)} ${x.f.slice(11, 16)} h` : ""}.`, `Quote from DolarApi${x.f ? `, updated ${fd(x.f)} ${x.f.slice(11, 16)}` : ""}.`),
+    alAbrir: (dl) => { conIr(dl); const g = dl.querySelector("[data-fg]"); if (g) grafico(g, [{ n: tit, c: COL_DOLAR[k] || "#7cc4f5", d }], { fmt: (v) => pesos(v, 0), titulo: tit, alto: 180 }); },
+  });
 }
 
 // colores sólidos con contraste suficiente para el texto blanco (WCAG AA) en todo el rango
@@ -841,7 +926,7 @@ async function render() {
 }
 function cablear(box) {
   box.querySelectorAll("[data-ags]").forEach((b) => (b.onclick = () => mostrarSub(b.dataset.ags)));
-  box.querySelectorAll("[data-ag]").forEach((b) => (b.onclick = () => { const s = $("ag-" + b.dataset.ag); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); }));
+  box.querySelectorAll("[data-agf]").forEach((b) => (b.onclick = () => fichaAg(b.dataset.agf)));
   box.querySelectorAll("[data-pv]").forEach((b) => (b.onclick = () => { LS.set("ag.panel", b.dataset.pv); render(); }));
   box.querySelectorAll("[data-bt]").forEach((b) => (b.onclick = () => { LS.set("ag.bonos", b.dataset.bt); render(); }));
   box.querySelectorAll("[data-mm]").forEach((b) => (b.onclick = () => { LS.set("ag.mm", b.dataset.mm); render(); }));
@@ -892,8 +977,8 @@ window.__misBonosCartera = () => cargar().then(async () => {
   return { html, valCCL, n: filas.length };
 });
 
-// en las tablas de bonos y ON, tocar cualquier parte de la fila abre la ficha del bono
+// en las tablas de bonos, ON y dólares, tocar cualquier parte de la fila abre la ficha del bono
 document.addEventListener("click", (e) => {
   const tr = e.target.closest && e.target.closest("tr.rf-clk"); if (!tr || e.target.closest("button,a,input")) return;
-  const b = tr.querySelector("[data-bono],[data-on]"); if (b) b.click();
+  const b = tr.querySelector("[data-bono],[data-on],[data-agf]"); if (b) b.click();
 });

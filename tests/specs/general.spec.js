@@ -129,3 +129,24 @@ test("Cartera Nasper: Análisis muestra cada empresa con su gráfico, la línea 
   expect(r.violations.map((v) => v.id)).toEqual([]);
   expect(errores).toEqual([]);
 });
+
+test("Argentina: los recuadros y la tabla de dólares abren su ficha con gráfico", async ({ page }) => {
+  const errores = await abrir(page);
+  await solapa(page, "arg");
+  const d = page.locator("#fichaDlg");
+  await page.locator('.mk[data-agf="riesgo"]').click();
+  await expect(d.locator("h2")).toHaveText("Riesgo país");
+  await expect(d).toContainText("Cuánto cambió");
+  await expect(d.locator(".ag-fg svg").first()).toBeVisible();
+  await page.addScriptTag({ content: AXE });
+  const r = await page.evaluate(() => window.axe.run(document.querySelector("#fichaDlg"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
+  expect(r.violations.map((x) => `${x.id} ${x.nodes[0] && x.nodes[0].target}`)).toEqual([]);
+  await d.locator("[data-cerrar-dlg]").click();
+  // tocar cualquier parte de la fila de un dólar abre su ficha
+  await page.locator("#ag-dolares tr.rf-clk td.n").first().click();
+  await expect(d.locator("h2")).toContainText("Dólar");
+  await expect(d).toContainText("Brecha con el oficial");
+  await d.locator("[data-ir-sec]").click();
+  await expect(d).not.toBeVisible();
+  expect(errores).toEqual([]);
+});
