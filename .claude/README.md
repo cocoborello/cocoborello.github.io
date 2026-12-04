@@ -38,3 +38,10 @@ Salvo el detector de claves (un script local de Python), son instrucciones de te
 - `agents/web-accessibility-checker.md`: segunda mirada de accesibilidad (WCAG).
 - `commands/web-design-reviewer.md`: revisión visual de la página abierta en el navegador.
 Descartados por no aplicar a esta app (vanilla JS, sin React/Next/Tailwind): los de React, Next.js, Vue, Svelte, Tailwind, Figma, bases de datos y nube.
+
+## De colecciones de terceros indexadas por aitmpl.com (262 repositorios; se revisaron las 11 más grandes o relevantes, ~10.600 componentes)
+- `skills/stock-analysis` (alirezarezvani/claude-skills, MIT): análisis fundamental con datos verificados, ratios, señales de alerta contable y valuación; scripts locales de Python sin red. Para mejorar `fundamental.js`.
+- `skills/pricing-strategy`, `skills/paywall-upgrade-cro`, `skills/onboarding-cro` (alirezarezvani/claude-skills, MIT): precio y escalones del plan premium, pantalla de "pasate a premium" y primera experiencia después de registrarse. Scripts locales sin red.
+- **Mercado Pago** (mercadopago/mercadopago-claude-marketplace, oficial, Apache 2.0): no se copia suelto porque depende de sus scripts y de su servidor MCP. Cuando se haga el plan premium, instalar el plugin oficial completo
+  (`/plugin marketplace add mercadopago/mercadopago-claude-marketplace`); trae `mp-integrate` (suscripciones), `mp-webhooks`, `mp-review` y `mp-test-setup`.
+  El token de Mercado Pago va solo en un backend o en GitHub Secrets, nunca en la página.
