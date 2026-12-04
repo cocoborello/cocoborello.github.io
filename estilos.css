@@ -1889,3 +1889,6 @@ html, body { overscroll-behavior-y: contain; }
 .ptr.carga i { animation: ptrGira .8s linear infinite; }
 @keyframes ptrGira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ptr.carga i { animation: none; } }
+
+/* efectivo en Posiciones */
+.av.av-e { background: color-mix(in srgb, var(--mut) 22%, transparent); color: var(--ink); font-size: 13px; }

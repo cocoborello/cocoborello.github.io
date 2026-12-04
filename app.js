@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041518";
-import { renderEmpresas } from "./empresas.js?v=202612041518";
-import { abrirFicha, barras } from "./ficha.js?v=202612041518";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041534";
+import { renderEmpresas } from "./empresas.js?v=202612041534";
+import { abrirFicha, barras } from "./ficha.js?v=202612041534";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -673,7 +673,9 @@ function renderDash(root, A, o) {
   q("nab").textContent = `${GP.length} ${GP.length === 1 ? "posición" : "posiciones"}`;
   q("pos").innerHTML = GP.length ? GP.map((g) => {
     // cada posición: lo que vale y cuánto ganás o perdés (grande), y debajo el detalle
-    const val = g.qty != null && g.v != null ? g.qty * g.v : null, gan = val != null && g.avg ? g.qty * (g.v - g.avg) : null;
+    // en Mi cartera "como tu broker" (MEP o pesos), cada fila con el mismo precio que el saldo: el del CEDEAR en BYMA
+    const vB = g.v != null && o.money && (PREF.brokerActivo() || PREF.enPesos()) ? precioBroker(g.t, g.v) || g.v : g.v;
+    const val = g.qty != null && vB != null ? g.qty * vB : null, gan = val != null && g.avg ? g.qty * (vB - g.avg) : null;
     const V = VIVO, pa = V && V.a && V.a[g.t], hoyR = pa > 0 && g.v != null && V.fecha >= (A.dates[A.dates.length - 1] || "") ? g.v / pa - 1 : null;
     const dif = g.r != null && g.rs != null ? g.r - g.rs : null, btc = g.qty > 0 && BTC_ETF[g.t] ? btcPorAccion(g.t) : null;
     return `<div class="prow pc ${g.r > 0 ? "gana" : g.r < 0 ? "pierde" : ""}"><div class="av">${esc(g.t.replace(/\..*/, "").slice(0, 4))}</div>
@@ -1473,7 +1475,8 @@ function efectivoCCL() {
   if (!c) return 0;
   return E.ARS / c + (m ? (E.USD * m) / c : E.USD);
 }
-const nfMon = (x, d = 0) => (+x || 0).toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: d });
+// montos de plata: sin decimales si es entero; si no, siempre con los dos (13.688,80 y no 13.688,8)
+const nfMon = (x, d = 0) => { const v = +x || 0, ent = Math.abs(v - Math.round(v)) < 0.005; return v.toLocaleString((window.LOC || "es-AR"), { minimumFractionDigits: d && !ent ? d : 0, maximumFractionDigits: d && !ent ? d : 0 }); };
 
 // ---------- bonos, ON y efectivo en Mi cartera ----------
 // Los bonos que el usuario cargó en Argentina → Mi renta o vinieron en el archivo de su broker (cc.bonos.<uid>), se
@@ -1485,11 +1488,30 @@ function renderBonosMia(pl) {
   const conTotal = (tot, que) => { if (!sal) return; const v = sal.querySelector(".saldo-v"); if (v) v.textContent = usd(tot != null ? tot : +sal.dataset.v || 0);
     sal.querySelectorAll(".sal-con").forEach((x) => (x.textContent = tot != null ? ` (${que})` : ""));
     sal.querySelectorAll(".sal-acc").forEach((x) => (x.textContent = tot != null ? " de acciones" : "")); };
-  const limpiar = () => { const v = pl.querySelector("#miaBonos"); if (v) v.remove(); const sb = sal && sal.querySelector(".saldo-bonos"); if (sb) { sb.remove(); conTotal(null); } };
+  const limpiar = () => { const v = pl.querySelector("#miaBonos"); if (v) v.remove(); const ve = pl.querySelector("#miaEf"); if (ve) ve.remove(); const sb = sal && sal.querySelector(".saldo-bonos"); if (sb) { sb.remove(); conTotal(null); } };
+  // el efectivo declarado también es una posición: va al final de la lista, en pesos y en dólares, con su peso en el total
+  const pintarEf = (tot) => {
+    const ve = pl.querySelector("#miaEf"); if (ve) ve.remove();
+    if (!(ef > 0)) return;
+    const c = dolarVivo("contadoconliqui") || (CCLH && CCLH.length ? CCLH[CCLH.length - 1][1] : null), m = dolarVivo("bolsa") || (MEPH && MEPH.length ? MEPH[MEPH.length - 1][1] : null);
+    const filas = [];
+    if (E.ARS > 0) { const v = c ? E.ARS / c : 0; filas.push({ av: "$", n: "Pesos", d: "Efectivo en pesos", main: "$ " + nfMon(E.ARS, 2), eq: PREF.enPesos() ? "" : `≈ ${usd(v)}`, w: tot > 0 ? v / tot : 0 }); }
+    if (E.USD > 0) { const v = c && m ? (E.USD * m) / c : E.USD; filas.push({ av: "US$", n: "Dólares", d: "Efectivo en dólares", main: "US$ " + nfMon(E.USD, 2), eq: PREF.enPesos() ? `≈ ${usd(v)}` : "", w: tot > 0 ? v / tot : 0 }); }
+    pl.insertAdjacentHTML("beforeend", `<div id="miaEf" class="plist-grupo"><div class="plist-h"><h3>Efectivo</h3><span class="sub">pesos y dólares sin invertir en tu broker</span></div>
+      ${filas.map((x) => `<div class="prow pc ef"><div class="av av-e" aria-hidden="true">${x.av}</div><div><span class="ptk">${x.n}</span><div class="pnm">${x.d}</div></div>
+        <div class="pc-v"><b class="pc-val">${x.main}</b>${x.eq ? `<span class="pc-g sub">${x.eq}</span>` : ""}</div>
+        <div class="pc-info"><span class="pc-chip">Peso <b>${pcu(x.w)}</b></span></div></div>`).join("")}
+      <div class="row-btns"><button type="button" class="btn ghost sm" data-ef-edit>Cambiar el efectivo</button></div></div>`);
+    pl.querySelector("#miaEf [data-ef-edit]").onclick = () => editarEfectivo();
+    const vac = pl.querySelector(".empty"); if (vac && !pl.querySelector(".prow:not(.ef)")) vac.remove();
+  };
   const ef = efectivoCCL(), E = window.__efectivoLeer();
   const pintarSaldo = (vB) => {
+    const vA = sal && !sal.hidden ? +sal.dataset.v || 0 : 0, tot = vA + vB + ef, pA = tot > 0 ? vA / tot : 0, pB = tot > 0 ? vB / tot : 0, pE = tot > 0 ? ef / tot : 0;
+    pintarEf(tot);
+    window.__saldoMia = { acciones: vA, bonos: vB, efectivo: ef, total: tot, E }; // para el reporte en PDF (mismos números que la pantalla)
+    if (chip && ef > 0 && !/efectivo/.test(chip.textContent)) chip.textContent += " · efectivo";
     if (!sal || sal.hidden) return;
-    const vA = +sal.dataset.v || 0, tot = vA + vB + ef, pA = tot > 0 ? vA / tot : 0, pB = tot > 0 ? vB / tot : 0, pE = tot > 0 ? ef / tot : 0;
     if (!(vB > 0 || ef > 0)) { // sin bonos ni efectivo: solo el acceso para sumar la plata sin invertir
       sal.insertAdjacentHTML("beforeend", `<div class="saldo-bonos ef-solo"><button type="button" class="tkl" data-ef-edit>+ Sumar el efectivo de tu broker (pesos o dólares sin invertir)</button></div>`);
       sal.querySelector("[data-ef-edit]").onclick = () => editarEfectivo(); return;

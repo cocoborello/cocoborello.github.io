@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Nasper, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612041518";
-import { puntaje } from "./fundamental.js?v=202612041518";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612041534";
+import { puntaje } from "./fundamental.js?v=202612041534";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -110,7 +110,9 @@ function resumen(d) {
   let h = `<p><b>Resumen de tu cartera</b> al ${fd(d.hoy)}:</p><ul>`;
   if (R && R.r != null) {
     const ap = R.neto / R.Kt, g = R.valorHoy - ap, dif = R.r - R.b;
-    h += `<li>Saldo <b>${plata(R.valorHoy)}</b> · capital aportado <b>${plata(ap)}</b> · ${g >= 0 ? "ganancia" : "pérdida"} <b class="${cl(g)}">${plata(g, true)} (${pc(R.r)})</b>.</li>`;
+    h += `<li>Saldo${window.__saldoMia && (window.__saldoMia.bonos > 0 || window.__saldoMia.efectivo > 0) ? " de acciones" : ""} <b>${plata(R.valorHoy)}</b> · capital aportado <b>${plata(ap)}</b> · ${g >= 0 ? "ganancia" : "pérdida"} <b class="${cl(g)}">${plata(g, true)} (${pc(R.r)})</b>.</li>`;
+    const SM = window.__saldoMia; // con bonos y efectivo, el total como en Mi cartera
+    if (SM && (SM.bonos > 0 || SM.efectivo > 0)) h += `<li>Total con todo <b>${plata(SM.total)}</b>: acciones ${plata(SM.acciones)}${SM.bonos > 0 ? `, bonos y ON ${plata(SM.bonos)}` : ""}${SM.efectivo > 0 ? `, efectivo ${plata(SM.efectivo)}` : ""}.</li>`;
     h += `<li>La misma plata en el S&P 500 iría <b class="${cl(R.b)}">${pc(R.b)}</b>: ${dif >= 0 ? "le ganás" : "le perdés"} por <b class="${cl(dif)}">${nf(Math.abs(dif * 100))} pts</b>.</li>`;
     const m = per(d, "En el mes"); if (m && !m.inicio) h += `<li>Este mes: <b class="${cl(m.r)}">${pc(m.r)}</b> (S&P ${pc(m.b)}).</li>`;
   } else {

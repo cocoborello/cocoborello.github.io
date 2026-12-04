@@ -141,3 +141,28 @@ test("CEDEAR con ratio alto (IVV, ~700 por acción): se carga, no se bloquea", a
   expect(sum).not.toMatch(/No cargué/);
   expect(await guardar(page)).toEqual({ IVV: { abierta: 1, vendida: 1 } });
 });
+
+test("el efectivo aparece en Posiciones (pesos y dólares) y el reporte PDF usa el mismo saldo total", async ({ page }) => {
+  test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+  await subir(page, [archivo("2025.csv", y2025), archivo("2026.csv", y2026)]);
+  await page.click("#impNext");
+  await page.fill('#impEf [data-imp-ef="ARS"]', "13688.8"); await page.fill('#impEf [data-imp-ef="USD"]', "120");
+  await guardar(page);
+  await page.click('#dMia [data-st="pos"]').catch(() => {});
+  await expect(page.locator("#miaEf")).toContainText("$ 13.688,80");
+  await expect(page.locator("#miaEf")).toContainText("US$ 120");
+  await expect(page.locator("#miaEf .prow")).toHaveCount(2);
+  // las filas de acciones suman lo mismo que "Acciones y CEDEARs" del saldo
+  const r = await page.evaluate(() => { const n = (t) => +String(t).replace(/[^\d,\-−]/g, "").replace("−", "-").replace(",", ".");
+    const filas = [...document.querySelectorAll("#mAb .prow:not(.ef):not(.bono) .pc-val")].reduce((s, b) => s + n(b.textContent), 0);
+    return { filas, saldo: n(document.querySelector('#dMia [data-k="saldo"] .saldo-bonos span b').textContent), total: window.__saldoMia.total };
+  });
+  expect(Math.abs(r.filas - r.saldo)).toBeLessThan(0.05);
+  // reporte en PDF: mismos números que la pantalla, con el efectivo
+  const [pop] = await Promise.all([page.waitForEvent("popup"), page.evaluate(() => document.querySelector('#dMia [data-k="pdf"]').click())]);
+  await pop.waitForLoadState();
+  const txt = (await pop.textContent("body")).replace(/\s+/g, " ");
+  expect(txt).toMatch(/Efectivo/);
+  expect(txt).toMatch(/\$ 13\.688,80 \+ US\$ 120/);
+  expect(txt).toMatch(/Saldo total/);
+});

@@ -1,8 +1,8 @@
 // Funciones profesionales del tablero: mapa de calor, calendario de resultados y dividendos,
 // objetivo y rebalanceo, alertas de precio propias, riesgo por activo, valuación al 31/12 y reporte en PDF.
 // Todo se calcula en el navegador; el objetivo y las alertas se guardan en este dispositivo.
-import { renderAnalisis } from "./analisis.js?v=202612041518";
-import { mapaCalor } from "./mapacalor.js?v=202612041518";
+import { renderAnalisis } from "./analisis.js?v=202612041534";
+import { mapaCalor } from "./mapacalor.js?v=202612041534";
 
 const LS = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } } };
 const nf = (x, d = 1) => nfAR(Number(x), d, d);
@@ -306,6 +306,8 @@ function reporte(A, o, X) {
   const per = (ini) => { let j = 0; for (let k = 0; k <= L; k++) if (A.dates[k] < ini) j = k; return [A.P[L] / A.P[j] - 1, A.B[L] / A.B[j] - 1]; };
   const [ya, yb] = per(hoyF.slice(0, 4) + "-01-01"), [ma, mb] = per(hoyF.slice(0, 7) + "-01");
   const val = X.G.reduce((s, g) => s + (g.qty != null && g.v != null ? g.qty * g.v : 0), 0), cost = A.ab.reduce((s, x) => s + (x.e.q || 0) * x.e.px, 0);
+  // con el saldo de Mi cartera a mano (precio del broker, bonos y efectivo), el reporte muestra los mismos números
+  const SM = o.money && window.__saldoMia && window.__saldoMia.acciones > 0 ? window.__saldoMia : null, valA = SM ? SM.acciones : val;
   const c = (v) => (v == null ? "" : v >= 0 ? "pos" : "neg");
   const kpi = (l, v, s2, k = "") => `<div class="k"><small>${l}</small><b class="${k}">${v}</b>${s2 ? `<i>${s2}</i>` : ""}</div>`;
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reporte ${X.esc(o.label)} · ${X.fd(hoyF)}</title>
@@ -318,7 +320,8 @@ function reporte(A, o, X) {
   @media print{.bar{display:none}.pg{padding:0}@page{margin:14mm}}@media(max-width:560px){.ks{grid-template-columns:repeat(2,1fr)}}</style></head><body>
   <div class="bar"><span>Para guardarlo, elegí "Guardar como PDF" al imprimir.</span><button type="button" id="impr">Imprimir / Guardar PDF</button></div>
   <div class="pg"><header><img src="${location.origin + location.pathname.replace(/[^/]*$/, "")}logo-256.png" alt=""><div><h1>${X.esc(o.label === "Cartera" ? "Cartera Nasper" : o.label)} · Reporte</h1><p>Nasper Capital · al ${X.fd(hoyF)} · ${X.divon ? "con dividendos" : "solo precio"}</p></div></header>
-  ${o.money && A.pond && val ? `<h2>Saldo</h2><div class="ks">${kpi("Valor de mercado", X.usd(val))}${kpi("Capital aportado", X.usd(cost))}${kpi("Ganancia no realizada", X.usdS(val - cost), cost ? X.pc((val - cost) / cost) : "", c(val - cost))}${kpi("Posiciones", String(X.G.length))}</div>` : ""}
+  ${o.money && A.pond && val ? `<h2>Saldo</h2><div class="ks">${kpi(SM ? "Acciones y CEDEARs" : "Valor de mercado", X.usd(valA))}${kpi("Capital aportado", X.usd(cost))}${kpi("Ganancia no realizada", X.usdS(valA - cost), cost ? X.pc((valA - cost) / cost) : "", c(valA - cost))}${kpi("Posiciones", String(X.G.length))}</div>
+  ${SM && (SM.bonos > 0 || SM.efectivo > 0) ? `<div class="ks" style="margin-top:8px">${SM.bonos > 0 ? kpi("Bonos, letras y ON", X.usd(SM.bonos)) : ""}${SM.efectivo > 0 ? kpi("Efectivo", X.usd(SM.efectivo), [SM.E.ARS > 0 ? "$ " + nf(SM.E.ARS, 2) : "", SM.E.USD > 0 ? "US$ " + nf(SM.E.USD, 2) : ""].filter(Boolean).join(" + ")) : ""}${kpi("Saldo total", X.usd(SM.total), "como en Mi cartera")}</div>` : ""}` : ""}
   <h2>Rendimiento contra el S&amp;P 500</h2><div class="ks">${kpi("Desde el inicio", X.pc(M.total), "S&P " + X.pc(M.totalB), c(M.total))}${kpi("En el año", X.pc(ya), "S&P " + X.pc(yb), c(ya))}${kpi("En el mes", X.pc(ma), "S&P " + X.pc(mb), c(ma))}${kpi("Anualizado", M.cagr != null ? X.pc(M.cagr) : "—", M.cagrB != null ? "S&P " + X.pc(M.cagrB) : "", c(M.cagr))}</div>
   <div style="margin-top:12px">${svgCurva(A)}</div><div class="leg"><span><i style="background:#0b9b65"></i>${X.esc(o.label)}</span><span><i style="background:#8a97ad"></i>S&amp;P 500</span></div>
   <h2>Riesgo</h2><div class="ks">${kpi("Volatilidad", X.pcu(M.vol), M.volB != null ? "S&P " + X.pcu(M.volB) : "")}${kpi("Caída máxima", X.pcu(M.mdd), M.mddB != null ? "S&P " + X.pcu(M.mddB) : "", "neg")}${kpi("Sharpe", X.dec(M.sharpe), M.sharpeB != null ? "S&P " + X.dec(M.sharpeB) : "")}${kpi("Beta", X.dec(M.beta), M.alpha != null ? "alfa " + X.pc(M.alpha) : "")}</div>
