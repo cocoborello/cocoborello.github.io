@@ -6,21 +6,25 @@ export const FPS = 30;
 const C = { bg: "#070b14", bg2: "#0e1626", acc: "#7cc4f5", pos: "#2ee59d", neg: "#ff6b81", ink: "#e9eef7", mut: "#8fa0bd" };
 const F = { txt: "Sofia, system-ui, sans-serif", num: "SofiaXC, Sofia, sans-serif" };
 
-type Esc = { tipo: "imgs"; imgs: string[] } | { tipo: "hook1" } | { tipo: "hook2" } | { tipo: "gratis"; sub?: string } | { tipo: "cta" };
+type Esc = { tipo: "imgs"; imgs: string[] } | { tipo: "hook1" } | { tipo: "hook2" } | { tipo: "hookInf" } | { tipo: "gratis"; sub?: string } | { tipo: "cta" };
 const ESC: Record<string, Esc[]> = {
   s1: [{ tipo: "hook1" }, { tipo: "hook2" }, { tipo: "imgs", imgs: ["coco-hero"] }, { tipo: "imgs", imgs: ["ana-ev", "ana-top"] }, { tipo: "imgs", imgs: ["ana-riesgo", "ana-dd"] }, { tipo: "imgs", imgs: ["ficha-sharpe"] }, { tipo: "gratis" }, { tipo: "cta" }],
   s2: [{ tipo: "hook2" }, { tipo: "imgs", imgs: ["cargar2"] }, { tipo: "imgs", imgs: ["pos"] }, { tipo: "imgs", imgs: ["saldo"] }, { tipo: "imgs", imgs: ["pos2", "ficha-per"] }, { tipo: "imgs", imgs: ["pos3", "ana-per"] }, { tipo: "gratis" }, { tipo: "cta" }],
+  // s4: para pauta paga. Sin respiro al principio: el gancho (la inflación contra tu plata) se ve desde el cuadro 0
+  s4: [{ tipo: "hookInf" }, { tipo: "imgs", imgs: ["s4-cargar"] }, { tipo: "imgs", imgs: ["s4-saldo"] }, { tipo: "imgs", imgs: ["s4-inf", "s4-plata"] }, { tipo: "imgs", imgs: ["s4-inicio", "s4-graf"] }, { tipo: "gratis", sub: "Sin tarjeta · Con cualquier broker" }, { tipo: "cta" }],
   s3: [{ tipo: "imgs", imgs: ["arg-kpi", "arg-riesgo"] }, { tipo: "imgs", imgs: ["portada"] }, { tipo: "imgs", imgs: ["graf"] }, { tipo: "imgs", imgs: ["news"] }, { tipo: "imgs", imgs: ["coco-hero"] }, { tipo: "gratis", sub: "Sin tarjeta · Sin letra chica" }, { tipo: "cta" }],
 };
 // tamaño de cada captura (para el paneo de las largas)
-const TAM: Record<string, [number, number]> = { pos: [998, 3000], cargar2: [998, 2170], "coco-hero": [998, 1425], "ana-ev": [998, 1021], "ana-top": [998, 956], "ana-riesgo": [998, 1097], "ana-dd": [998, 1026], "ficha-sharpe": [982, 1830], saldo: [898, 1058], pos2: [998, 885], "ficha-per": [982, 2139], pos3: [998, 730], "ana-per": [998, 1344], "arg-kpi": [998, 809], "arg-riesgo": [998, 1005], portada: [1082, 2006], graf: [1082, 2202], news: [1082, 2202] };
+const TAM: Record<string, [number, number]> = { pos: [998, 3000], cargar2: [998, 2170], "coco-hero": [998, 1425], "ana-ev": [998, 1021], "ana-top": [998, 956], "ana-riesgo": [998, 1097], "ana-dd": [998, 1026], "ficha-sharpe": [982, 1830], saldo: [898, 1058], pos2: [998, 885], "ficha-per": [982, 2139], pos3: [998, 730], "ana-per": [998, 1344], "arg-kpi": [998, 809], "arg-riesgo": [998, 1005], portada: [1082, 2006], graf: [1082, 2202], news: [1082, 2202],
+  "s4-cargar": [934, 780], "s4-saldo": [858, 860], "s4-inf": [934, 1132], "s4-plata": [934, 984], "s4-graf": [998, 1900], "s4-arg": [998, 1900], "s4-inicio": [998, 1600] };
+const INMEDIATO = new Set(["s4"]); // spots que arrancan sin pausa (pauta paga: lo primero que se ve decide si se quedan)
 
 export function segmentos(id: string) {
   const L = (T as Record<string, { t: string; d: number }[]>)[id];
-  let f = 8; // un respiro antes de la primera frase
+  let f = INMEDIATO.has(id) ? 0 : 8; // un respiro antes de la primera frase (salvo en los de pauta)
   return L.map((x, i) => {
     const e = ESC[id][i];
-    const extra = e.tipo === "cta" ? 2.2 : e.tipo === "gratis" ? Math.max(0.5, 2.6 - x.d) : 0.28;
+    const extra = e.tipo === "cta" ? 2.2 : e.tipo === "gratis" ? Math.max(0.5, 2.6 - x.d) : e.tipo === "hookInf" ? 1.0 : 0.28; // el gancho: tiempo para ver cómo tu plata pasa a la inflación
     const dur = Math.ceil((x.d + extra) * FPS);
     const s = { i, txt: x.t, voz: Math.ceil(x.d * FPS), desde: f, dur, esc: e };
     f += dur;
@@ -78,14 +82,14 @@ const Marca: React.FC = () => (
 
 // subtítulo palabra por palabra (resalta "gratis" en verde y cifras/claves en celeste)
 const CLAVE = /^(S&P|500|dólares|dólar|MEP|real,?|30|treinta|métricas|riesgo|vivo|español|profesionales|broker\.?|cartera|segundo\.?)$/i;
-const Subtitulo: React.FC<{ txt: string; voz: number }> = ({ txt, voz }) => {
+const Subtitulo: React.FC<{ txt: string; voz: number; ya?: boolean }> = ({ txt, voz, ya }) => {
   const f = useCurrentFrame(), { fps } = useVideoConfig();
   const P = txt.split(" "), tot = P.reduce((s, p) => s + p.length + 2, 0);
   let acc = 0;
   return (
     <div style={{ position: "absolute", left: 60, right: 60, top: 1350, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "6px 20px" }}>
       {P.map((p, i) => {
-        const ini = (acc / tot) * voz * 0.92; acc += p.length + 2;
+        const ini = ya ? i - 24 : (acc / tot) * voz * 0.92; acc += p.length + 2; // "ya": la frase entera desde el primer cuadro
         const s = spring({ frame: f - ini, fps, config: { damping: 14, stiffness: 180 } });
         const lim = p.replace(/[¿?.,:]/g, "");
         const col = /gratis/i.test(lim) ? C.pos : CLAVE.test(lim) || /^\d/.test(lim) ? C.acc : C.ink;
@@ -146,6 +150,37 @@ const Hook1: React.FC<{ dur: number }> = ({ dur }) => {
   );
 };
 
+// gancho de pauta: la inflación (roja) sube; tu plata (celeste) la persigue y la pasa. Ya dibujada en parte en el cuadro 0
+const HookInf: React.FC<{ dur: number }> = ({ dur }) => {
+  const f = useCurrentFrame();
+  const p = interpolate(f, [0, dur - 4], [0.32, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.quad) });
+  const N = 70, X = (i: number) => 70 + (i / (N - 1)) * 880;
+  const inf = (i: number) => 900 - i * 7.2;
+  const plata = (i: number) => 960 - i * 3.6 - Math.max(0, i - 28) ** 1.55 * 1.3 + Math.sin(i * 0.8) * 9 + Math.sin(i * 0.31) * 16; // la pasa cerca del 85 %
+  const pts = (fn: (i: number) => number) => Array.from({ length: N }, (_, i) => `${X(i)},${fn(i)}`).join(" ");
+  const k = Math.max(1, Math.round(p * (N - 1))), dif = (inf(k) - plata(k)) / 8; // positivo: tu plata arriba
+  const gana = dif > 0, col = gana ? C.pos : C.neg;
+  const s = spring({ frame: f + 8, fps: 30, config: { damping: 10, stiffness: 200 } }); // ya grande en el cuadro 0
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: 230 }}>
+      <svg width={1080} height={1080} style={{ position: "absolute", top: -60 }}>
+        {[0, 1, 2, 3].map((q) => <line key={q} x1={70} x2={950} y1={330 + q * 200} y2={330 + q * 200} stroke="rgba(255,255,255,.07)" strokeWidth={2} />)}
+        <polyline points={pts(inf)} fill="none" stroke={C.neg} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - p} style={{ filter: "drop-shadow(0 0 14px rgba(255,107,129,.6))" }} />
+        <polyline points={pts(plata)} fill="none" stroke={C.acc} strokeWidth={13} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - p} style={{ filter: "drop-shadow(0 0 18px rgba(124,196,245,.75))" }} />
+        <circle cx={X(k)} cy={inf(k)} r={14} fill={C.neg} />
+        <circle cx={X(k)} cy={plata(k)} r={17} fill={C.acc} />
+      </svg>
+      {/* rótulos al lado de cada punta: el de la línea de arriba va arriba, el de abajo va abajo */}
+      <div style={{ position: "absolute", top: inf(k) - 60 + (gana ? 26 : -78), left: Math.min(X(k) + 26, 760), fontFamily: F.txt, fontWeight: 800, fontSize: 44, color: C.neg, textShadow: "0 3px 12px rgba(0,0,0,.8)" }}>Inflación</div>
+      <div style={{ position: "absolute", top: plata(k) - 60 + (gana ? -84 : 30), left: Math.min(X(k) + 26, 760), fontFamily: F.txt, fontWeight: 800, fontSize: 48, color: C.acc, textShadow: "0 3px 12px rgba(0,0,0,.8)" }}>Tu plata</div>
+      <div style={{ position: "absolute", top: 0, left: 70, fontFamily: F.num, fontWeight: 700, fontSize: 150, lineHeight: 1, color: col, transform: `scale(${0.8 + 0.2 * s})`, transformOrigin: "left top", textShadow: `0 0 50px ${gana ? "rgba(46,229,157,.55)" : "rgba(255,107,129,.55)"}` }}>
+        {gana ? "+" : "−"}{Math.abs(dif).toFixed(1).replace(".", ",")}%
+      </div>
+      <div style={{ position: "absolute", top: 160, left: 76, fontFamily: F.txt, fontWeight: 700, fontSize: 40, color: C.mut }}>{gana ? "le estás ganando a la inflación" : "la inflación te está ganando"}</div>
+    </div>
+  );
+};
+
 // gancho 2: números sueltos que no se entienden
 const Hook2: React.FC = () => {
   const f = useCurrentFrame();
@@ -194,7 +229,7 @@ const Cta: React.FC = () => {
 };
 
 const Escena: React.FC<{ e: Esc; dur: number }> = ({ e, dur }) =>
-  e.tipo === "imgs" ? <Imgs imgs={e.imgs} dur={dur} /> : e.tipo === "hook1" ? <Hook1 dur={dur} /> : e.tipo === "hook2" ? <Hook2 /> : e.tipo === "gratis" ? <Gratis sub={e.sub} /> : <Cta />;
+  e.tipo === "imgs" ? <Imgs imgs={e.imgs} dur={dur} /> : e.tipo === "hook1" ? <Hook1 dur={dur} /> : e.tipo === "hook2" ? <Hook2 /> : e.tipo === "hookInf" ? <HookInf dur={dur} /> : e.tipo === "gratis" ? <Gratis sub={e.sub} /> : <Cta />;
 
 export const Spot: React.FC<{ id: string }> = ({ id }) => {
   const f = useCurrentFrame(), S = segmentos(id), total = duracion(id);
@@ -206,8 +241,8 @@ export const Spot: React.FC<{ id: string }> = ({ id }) => {
       {S.map((s) => (
         <Sequence key={s.i} from={s.desde} durationInFrames={s.dur}>
           <Audio src={staticFile(`voz/${id}-${s.i}.wav`)} />
-          <Transicion dur={s.dur}><Escena e={s.esc} dur={s.dur} /></Transicion>
-          {s.esc.tipo !== "gratis" && s.esc.tipo !== "cta" && <Subtitulo txt={s.txt} voz={s.voz} />}
+          <Transicion dur={s.dur} entrada={!(s.desde === 0 && INMEDIATO.has(id))}><Escena e={s.esc} dur={s.dur} /></Transicion>
+          {s.esc.tipo !== "gratis" && s.esc.tipo !== "cta" && <Subtitulo txt={s.txt} voz={s.voz} ya={s.esc.tipo === "hookInf"} />}
         </Sequence>
       ))}
       {S[S.length - 1].desde > f && <Marca />}
@@ -217,8 +252,8 @@ export const Spot: React.FC<{ id: string }> = ({ id }) => {
 };
 
 // fundido corto al final de cada escena
-const Transicion: React.FC<{ dur: number; children: React.ReactNode }> = ({ dur, children }) => {
+const Transicion: React.FC<{ dur: number; entrada?: boolean; children: React.ReactNode }> = ({ dur, entrada = true, children }) => {
   const f = useCurrentFrame();
-  const o = interpolate(f, [0, 5, dur - 5, dur], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const o = interpolate(f, [0, 5, dur - 5, dur], [entrada ? 0 : 1, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return <AbsoluteFill style={{ opacity: o }}>{children}</AbsoluteFill>;
 };

@@ -5,3 +5,8 @@ video/src/datos.json
 tests/node_modules/
 tests/test-results/
 tests/playwright-report/
+video/public/img/
+video/public/voz/
+video/public/fonts/
+video/public/musica.wav
+video/public/fondo-curvas.svg
