@@ -151,19 +151,23 @@ test("Argentina: los recuadros y la tabla de dólares abren su ficha con gráfic
   expect(errores).toEqual([]);
 });
 
-test("donaciones: sin links no aparece nada; con un link de Mercado Pago se abre la ficha para donar", async ({ page }) => {
-  // sin links (como está publicado hasta que el dueño cree el link): no se ve el botón
-  let errores = await abrir(page);
+test("donaciones: monto libre con alias para copiar, Mercado Pago y link internacional; nada si no hay datos", async ({ page, context }) => {
+  // sin datos: no se ve nada
+  let errores = await abrir(page, { rutas: (p) => p.route("**/data/donar.json*", (r) => r.fulfill({ contentType: "application/json", body: "{}" })) });
   await expect(page.locator("#donarIni .don-card")).toHaveCount(0);
   await expect(page.locator(".don-foot [data-donar]")).toBeHidden();
-  // con un link: aparece en Inicio y en el pie; un link que no es de Mercado Pago se ignora
-  errores = await abrir(page, { rutas: (p) => p.route("**/data/donar.json*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ links: [{ monto: "$ 5.000", url: "https://mpago.la/prueba" }, { monto: "$ 1", url: "https://otro-sitio.com/x" }] }) })) });
+  // con alias y links: los que no son de Mercado Pago / Ko-fi / PayPal se ignoran
+  const cfg = { alias: "prueba.alias.mp", mp: "https://link.mercadopago.com.ar/prueba", intl: "https://otro-sitio.com/x" };
+  errores = await abrir(page, { rutas: (p) => p.route("**/data/donar.json*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(cfg) })) });
   await page.locator("#donarIni [data-donar]").click();
   const d = page.locator("#fichaDlg");
   await expect(d.locator("h2")).toHaveText("Apoyá Nasper Capital");
-  await expect(d.locator(".don-op")).toHaveCount(1);
-  await expect(d.locator(".don-op")).toHaveAttribute("href", "https://mpago.la/prueba");
-  await expect(d.locator(".don-op")).toHaveAttribute("rel", /noopener/);
+  await expect(d.locator(".don-alias b")).toHaveText("prueba.alias.mp");
+  await expect(d.locator("a.don-op")).toHaveCount(1);
+  await expect(d.locator("a.don-op")).toHaveAttribute("href", cfg.mp);
+  await expect(d.locator("a.don-op")).toHaveAttribute("rel", /noopener/);
+  await d.locator("[data-copiar-alias]").click();
+  await expect(d.locator("[data-don-msg]")).not.toBeEmpty();
   await page.addScriptTag({ content: AXE });
   const r = await page.evaluate(() => window.axe.run(document.querySelector("#fichaDlg"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } }));
   expect(r.violations.map((x) => `${x.id} ${x.nodes[0] && x.nodes[0].target}`)).toEqual([]);

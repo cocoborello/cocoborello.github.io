@@ -1,32 +1,49 @@
-// Donaciones con Mercado Pago. La app no cobra ni guarda claves: abre los links de pago que el dueño crea en su
-// cuenta de Mercado Pago (data/donar.json). Si no hay links, no se muestra nada.
-// Más adelante: plan premium con suscripciones (necesita un servidor: ver .claude/README.md).
-import { abrirFicha } from "./ficha.js?v=202612040243";
+// Donaciones con monto libre. La app no cobra ni guarda claves: muestra el alias para transferir y abre los links
+// que el dueño crea (data/donar.json): "Tu link" de Mercado Pago y un link internacional (Ko-fi o PayPal).
+// Si no hay nada cargado, no se muestra la sección. Más adelante: plan premium (necesita un servidor: .claude/README.md).
+import { abrirFicha } from "./ficha.js?v=202612040253";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-// solo se aceptan links de Mercado Pago (si el archivo tuviera otra cosa, se ignora)
+// solo se aceptan links de estos sitios (si el archivo tuviera otra cosa, se ignora)
 const MP = /^https:\/\/(mpago\.la|mpago\.li|link\.mercadopago\.com\.ar|www\.mercadopago\.com\.ar)\/[\w\-./?=&%]+$/;
-let L = [];
+const INTL = /^https:\/\/(ko-fi\.com|www\.ko-fi\.com|paypal\.me|www\.paypal\.me|www\.paypal\.com\/paypalme)\/[\w\-./?=&%]+$/;
+const ALIAS = /^[a-z0-9.\-]{6,20}$/i; // así son los alias de Argentina
+let C = null;
 
 function abrir() {
   const T = (es, en) => (window.LANG === "en" ? en : es);
-  abrirFicha({
+  const d = abrirFicha({
     titulo: "Apoyá Nasper Capital",
-    cuerpo: `<p>Nasper Capital es gratis y sin publicidad. Si te sirve, podés ayudar a mantenerla con una donación única: nos ayuda a pagar los datos del mercado y a sumar funciones nuevas.</p>
-      <div class="don-ops">${L.map((x) => `<a class="btn${x.destacado ? "" : " ghost"} don-op" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><b data-no-trad>${esc(x.monto)}</b><span>${esc(x.texto || T("Donar con Mercado Pago", "Donate with Mercado Pago"))}</span></a>`).join("")}</div>`,
-    extra: `<p class="sub">Se abre Mercado Pago en una pestaña nueva: podés pagar con dinero en cuenta, tarjeta de débito o crédito. Nasper Capital no ve los datos de tu tarjeta.</p>`,
+    cuerpo: `<p>Nasper Capital es gratis y sin publicidad. Si te sirve, podés ayudar a mantenerla con una donación única, del monto que quieras: nos ayuda a pagar los datos del mercado y a sumar funciones nuevas.</p>
+      <div class="don-ops">
+      ${C.alias ? `<div class="don-op don-alias"><span>Desde Argentina, por transferencia</span><b data-no-trad>${esc(C.alias)}</b><button type="button" class="btn sm" data-copiar-alias>Copiar alias</button><small>Desde cualquier banco o billetera virtual, el monto que quieras.</small></div>` : ""}
+      ${C.mp ? `<a class="btn ghost don-op" href="${esc(C.mp)}" target="_blank" rel="noopener noreferrer"><b>Mercado Pago</b><span>Con dinero en cuenta o tarjeta, elegís el monto</span></a>` : ""}
+      ${C.intl ? `<a class="btn ghost don-op" href="${esc(C.intl)}" target="_blank" rel="noopener noreferrer"><b>${T("Desde el exterior", "From abroad")}</b><span>${T("Con tarjeta internacional o PayPal", "With any card or PayPal")}</span></a>` : ""}
+      </div><p class="msg" data-don-msg role="status" aria-live="polite"></p>`,
+    extra: `<p class="sub">Los pagos los procesan tu banco, Mercado Pago o PayPal: Nasper Capital no ve los datos de tu tarjeta.</p>`,
     pie: "Es una donación voluntaria: no da acceso a nada extra ni es una inversión.",
   });
+  const b = d.querySelector("[data-copiar-alias]"), m = d.querySelector("[data-don-msg]");
+  if (b) b.onclick = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(C.alias); ok = true; } catch (e) { /* sin portapapeles */ }
+    m.textContent = ok ? T("Alias copiado. Pegalo en tu banco o billetera para transferir.", "Alias copied. Paste it in your bank or wallet app.") : T("No se pudo copiar: anotá el alias " + C.alias + ".", "Could not copy: write down the alias " + C.alias + ".");
+  };
 }
 
 function pintar() {
+  const hay = !!(C && (C.alias || C.mp || C.intl));
   const box = document.getElementById("donarIni");
-  if (box) box.innerHTML = L.length ? `<section class="card don-card"><div><h2>Apoyá Nasper Capital</h2><p class="sub">Gratis y sin publicidad. Si te sirve, podés ayudar con una donación única por Mercado Pago.</p></div><button type="button" class="btn" data-donar>Donar</button></section>` : "";
-  document.querySelectorAll("[data-donar]").forEach((b) => { b.hidden = !L.length; b.onclick = abrir; });
+  if (box) box.innerHTML = hay ? `<section class="card don-card"><div><h2>Apoyá Nasper Capital</h2><p class="sub">Gratis y sin publicidad. Si te sirve, podés ayudar con una donación del monto que quieras.</p></div><button type="button" class="btn" data-donar>Donar</button></section>` : "";
+  document.querySelectorAll("[data-donar]").forEach((b) => { b.hidden = !hay; b.onclick = abrir; });
 }
 
 fetch("data/donar.json?v=" + new Date().toISOString().slice(0, 10), { cache: "no-cache" })
   .then((r) => (r.ok ? r.json() : null))
-  .then((d) => { L = ((d && d.links) || []).filter((x) => x && MP.test(String(x.url || "")) && x.monto); pintar(); })
+  .then((d) => {
+    d = d || {};
+    C = { alias: ALIAS.test(String(d.alias || "")) ? String(d.alias) : "", mp: MP.test(String(d.mp || "")) ? d.mp : "", intl: INTL.test(String(d.intl || "")) ? d.intl : "" };
+    pintar();
+  })
   .catch(() => pintar());
 window.__donar = abrir;
