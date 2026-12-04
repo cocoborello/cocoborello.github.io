@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041420";
-import { renderEmpresas } from "./empresas.js?v=202612041420";
-import { abrirFicha, barras } from "./ficha.js?v=202612041420";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041435";
+import { renderEmpresas } from "./empresas.js?v=202612041435";
+import { abrirFicha, barras } from "./ficha.js?v=202612041435";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1391,35 +1391,96 @@ window.__setBonos = (docs) => {
 // ---------- bonos y ON en Mi cartera ----------
 // Los que el usuario cargó en Argentina → Mi renta o vinieron en el archivo de su broker (cc.bonos.<uid>).
 // Se valúan con los precios de la solapa Argentina; solo se carga ese módulo si hay bonos.
+// ---------- efectivo en la cuenta del broker (pesos y dólares) ----------
+// Lo escribe el usuario al importar (o la app lo toma del archivo, si trae el saldo) y lo puede corregir en Mi cartera.
+// Se guarda en el dispositivo (cc.ef.<uid>) y en la cuenta (users/<uid>/efectivo/{ARS|USD}).
+const EK = () => "cc.ef." + ((window.__auth && window.__auth.uid) || "anon");
+const efLimpio = (o) => ({ ARS: Math.max(0, +(o && o.ARS) || 0), USD: Math.max(0, +(o && o.USD) || 0) });
+window.__efectivoLeer = () => { try { return efLimpio(JSON.parse(localStorage.getItem(EK()) || "null")); } catch (e) { return efLimpio(null); } };
+window.__efectivoGuardar = (o) => {
+  const E = efLimpio(o);
+  try { localStorage.setItem(EK(), JSON.stringify(E)); } catch (e) { /* sin almacenamiento */ }
+  const Au = window.__auth;
+  if (Au && Au.putEf) ["ARS", "USD"].forEach((mon) => Au.putEf(mon, { mon, monto: E[mon] }).catch(() => {}));
+  if (D) renderMia();
+  return E;
+};
+window.__setEfectivo = (docs) => {
+  if (!docs || !docs.length) return; // la cuenta todavía no tiene: queda lo del dispositivo
+  const E = efLimpio(null); docs.forEach((d) => { if (d && (d.mon === "ARS" || d.mon === "USD")) E[d.mon] = Math.max(0, +d.monto || 0); });
+  const prev = JSON.stringify(window.__efectivoLeer());
+  try { localStorage.setItem(EK(), JSON.stringify(E)); } catch (e) { /* nada */ }
+  if (D && prev !== JSON.stringify(E)) renderMia();
+};
+// efectivo en la base de la app (dólar CCL): pesos ÷ CCL de hoy; dólares MEP × MEP ÷ CCL
+function efectivoCCL() {
+  const E = window.__efectivoLeer(); if (!(E.ARS > 0 || E.USD > 0)) return 0;
+  const c = dolarVivo("contadoconliqui") || (CCLH && CCLH.length ? CCLH[CCLH.length - 1][1] : null), m = dolarVivo("bolsa") || (MEPH && MEPH.length ? MEPH[MEPH.length - 1][1] : null);
+  if (!c) return 0;
+  return E.ARS / c + (m ? (E.USD * m) / c : E.USD);
+}
+const nfMon = (x, d = 0) => (+x || 0).toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: d });
+
+// ---------- bonos, ON y efectivo en Mi cartera ----------
+// Los bonos que el usuario cargó en Argentina → Mi renta o vinieron en el archivo de su broker (cc.bonos.<uid>), se
+// valúan con los precios de la solapa Argentina (solo se carga ese módulo si hay bonos). El efectivo, con el dólar de hoy.
 function renderBonosMia(pl) {
   if (!pl) return;
   const root = $("dMia"), chip = root && root.querySelector('[data-k="nab"]'), sal = root && root.querySelector('[data-k="saldo"]');
-  // saldo con o sin bonos: el número grande y los rótulos "de acciones"
-  const conBonos = (tot) => { if (!sal) return; const v = sal.querySelector(".saldo-v"); if (v) v.textContent = usd(tot != null ? tot : +sal.dataset.v || 0);
-    sal.querySelectorAll(".sal-con").forEach((x) => (x.textContent = tot != null ? " (acciones + bonos)" : ""));
+  // saldo con o sin bonos y efectivo: el número grande y los rótulos "de acciones"
+  const conTotal = (tot, que) => { if (!sal) return; const v = sal.querySelector(".saldo-v"); if (v) v.textContent = usd(tot != null ? tot : +sal.dataset.v || 0);
+    sal.querySelectorAll(".sal-con").forEach((x) => (x.textContent = tot != null ? ` (${que})` : ""));
     sal.querySelectorAll(".sal-acc").forEach((x) => (x.textContent = tot != null ? " de acciones" : "")); };
-  const limpiar = () => { const v = pl.querySelector("#miaBonos"); if (v) v.remove(); const sb = sal && sal.querySelector(".saldo-bonos"); if (sb) { sb.remove(); conBonos(null); } };
+  const limpiar = () => { const v = pl.querySelector("#miaBonos"); if (v) v.remove(); const sb = sal && sal.querySelector(".saldo-bonos"); if (sb) { sb.remove(); conTotal(null); } };
+  const ef = efectivoCCL(), E = window.__efectivoLeer();
+  const pintarSaldo = (vB) => {
+    if (!sal || sal.hidden) return;
+    const vA = +sal.dataset.v || 0, tot = vA + vB + ef, pA = tot > 0 ? vA / tot : 0, pB = tot > 0 ? vB / tot : 0, pE = tot > 0 ? ef / tot : 0;
+    if (!(vB > 0 || ef > 0)) { // sin bonos ni efectivo: solo el acceso para sumar la plata sin invertir
+      sal.insertAdjacentHTML("beforeend", `<div class="saldo-bonos ef-solo"><button type="button" class="tkl" data-ef-edit>+ Sumar el efectivo de tu broker (pesos o dólares sin invertir)</button></div>`);
+      sal.querySelector("[data-ef-edit]").onclick = () => editarEfectivo(); return;
+    }
+    conTotal(tot, ["acciones", vB > 0 ? "bonos" : "", ef > 0 ? "efectivo" : ""].filter(Boolean).join(" + "));
+    const efTxt = [E.ARS > 0 ? "$ " + nfMon(E.ARS) : "", E.USD > 0 ? "US$ " + nfMon(E.USD, 2) : ""].filter(Boolean).join(" + ");
+    sal.insertAdjacentHTML("beforeend", `<div class="saldo-bonos"><span>Acciones y CEDEARs <b>${usd(vA)}</b></span>${vB > 0 ? `<span>Bonos, letras y ON <b>${usd(vB)}</b></span>` : ""}${ef > 0 ? `<span>Efectivo <b>${usd(ef)}</b> <small>(${efTxt}) · <button type="button" class="tkl" data-ef-edit>cambiar</button></small></span>` : ""}<span>Total con todo <b>${usd(tot)}</b></span>${ef > 0 ? "" : `<span><button type="button" class="tkl" data-ef-edit>+ Sumar efectivo</button></span>`}
+      <div class="comp" role="img" aria-label="Composición: ${pcu(pA)} en acciones${vB > 0 ? `, ${pcu(pB)} en renta fija` : ""}${ef > 0 ? `, ${pcu(pE)} en efectivo` : ""}"><div class="comp-bar"><i class="comp-a" style="width:${(pA * 100).toFixed(1)}%"></i>${vB > 0 ? `<i class="comp-b" style="width:${(pB * 100).toFixed(1)}%"></i>` : ""}${ef > 0 ? `<i class="comp-e" style="width:${(pE * 100).toFixed(1)}%"></i>` : ""}</div>
+      <div class="comp-l"><span><i class="comp-a"></i>Acciones ${pcu(pA)}</span>${vB > 0 ? `<span><i class="comp-b"></i>Renta fija ${pcu(pB)}</span>` : ""}${ef > 0 ? `<span><i class="comp-e"></i>Efectivo ${pcu(pE)}</span>` : ""}</div></div>
+      <p class="note">El saldo de arriba suma ${["acciones", vB > 0 ? "bonos" : "", ef > 0 ? "efectivo" : ""].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " y $1")}. "Hoy", la ganancia y las métricas de rendimiento, riesgo y comparación con el S&amp;P 500 son solo de tus acciones${vB > 0 ? "; los bonos tienen las suyas (TIR, cobros) en Posiciones" : ""}.</p></div>`);
+    const b = sal.querySelector("[data-ef-edit]"); if (b) b.onclick = () => editarEfectivo();
+  };
   let L = []; try { L = JSON.parse(localStorage.getItem("cc.bonos." + ((window.__auth && window.__auth.uid) || "anon")) || "[]"); } catch (e) { L = []; }
-  if (!Array.isArray(L) || !L.some((b) => b && b.t && b.vn > 0)) { limpiar(); return; }
+  if (!Array.isArray(L) || !L.some((b) => b && b.t && b.vn > 0)) { limpiar(); pintarSaldo(0); return; }
   modulo("argentina.js").then(() => window.__misBonosCartera && window.__misBonosCartera()).then((r) => {
-    limpiar(); if (!r) return;
+    limpiar(); if (!r) { pintarSaldo(0); return; }
     // los bonos van en la MISMA lista de posiciones abiertas, después de las acciones
     const vacio = pl.querySelector(".empty"); if (vacio) vacio.remove();
     pl.insertAdjacentHTML("beforeend", r.html);
     const b = pl.querySelector("[data-ir-bonos]");
     if (b) b.onclick = () => { try { localStorage.setItem("ag.sub", "mia"); } catch (e) { /* opcional */ } show("arg"); setTimeout(() => { const c = document.getElementById("ag-mis"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 500); };
     if (chip) { const nA = pl.querySelectorAll(".prow:not(.bono)").length; chip.textContent = `${nA} ${nA === 1 ? "acción" : "acciones"} · ${r.n} ${r.n === 1 ? "bono" : "bonos"}`; }
-    // el saldo: lo de las acciones + los bonos (todo en la moneda que elegiste)
-    if (sal && !sal.hidden && r.valCCL > 0) {
-      const vA = +sal.dataset.v || 0;
-      const tot = vA + r.valCCL, pA = tot > 0 ? vA / tot : 0;
-      conBonos(tot);
-      sal.insertAdjacentHTML("beforeend", `<div class="saldo-bonos"><span>Acciones y CEDEARs <b>${usd(vA)}</b></span><span>Bonos, letras y ON <b>${usd(r.valCCL)}</b></span><span>Total con todo <b>${usd(tot)}</b></span>
-        <div class="comp" role="img" aria-label="Composición: ${pcu(pA)} en acciones y ${pcu(1 - pA)} en renta fija"><div class="comp-bar"><i class="comp-a" style="width:${(pA * 100).toFixed(1)}%"></i><i class="comp-b" style="width:${((1 - pA) * 100).toFixed(1)}%"></i></div>
-        <div class="comp-l"><span><i class="comp-a"></i>Acciones ${pcu(pA)}</span><span><i class="comp-b"></i>Renta fija ${pcu(1 - pA)}</span></div></div>
-        <p class="note">El saldo de arriba suma acciones y bonos. "Hoy", la ganancia y las métricas de rendimiento, riesgo y comparación con el S&amp;P 500 son solo de tus acciones; los bonos tienen las suyas (TIR, cobros) en Posiciones.</p></div>`);
-    }
+    pintarSaldo(r.valCCL > 0 ? r.valCCL : 0);
   }).catch(() => {});
+}
+// cambiar el efectivo desde Mi cartera (la misma ficha que al importar)
+function editarEfectivo() {
+  const E = window.__efectivoLeer();
+  const d = abrirFichaEf();
+  d.querySelector("[data-ef-ars]").value = E.ARS ? String(E.ARS) : "";
+  d.querySelector("[data-ef-usd]").value = E.USD ? String(E.USD) : "";
+}
+function abrirFichaEf() {
+  let d = document.getElementById("efDlg");
+  if (!d) {
+    document.body.insertAdjacentHTML("beforeend", `<dialog id="efDlg" class="an-dlg" aria-labelledby="efTit"><form method="dialog" class="dlg-in"><div class="dlg-h"><h2 id="efTit">Efectivo en tu cuenta del broker</h2><button class="x" type="submit" value="no" aria-label="Cerrar">×</button></div>
+      <p class="sub">La plata que tenés disponible sin invertir. Se suma a tu saldo, como en el broker.</p>
+      <div class="form ef-f"><label>Pesos ($)<input type="number" inputmode="decimal" min="0" step="any" data-ef-ars placeholder="0"></label>
+      <label>Dólares (US$)<input type="number" inputmode="decimal" min="0" step="any" data-ef-usd placeholder="0"></label></div>
+      <div class="row-btns"><button type="submit" class="btn primary" value="ok">Guardar</button><button type="submit" class="btn ghost" value="no">Cancelar</button></div></form></dialog>`);
+    d = document.getElementById("efDlg");
+    d.addEventListener("close", () => { if (d.returnValue !== "ok") return; window.__efectivoGuardar({ ARS: parseFloat(d.querySelector("[data-ef-ars]").value) || 0, USD: parseFloat(d.querySelector("[data-ef-usd]").value) || 0 }); });
+  }
+  d.returnValue = ""; d.showModal();
+  return d;
 }
 
 // ---------- Mi cartera vs Cartera Nasper (mismo período) ----------

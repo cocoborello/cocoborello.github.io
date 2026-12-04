@@ -73,3 +73,54 @@ test.describe("Importar: varios archivos y conciliación", () => {
     expect(sum).toMatch(/La app tendría más que tu broker.*MSFT: la app 0, tu broker 10|Tu broker tiene más.*MSFT/);
   });
 });
+
+// EFECTIVO: el archivo de movimientos no dice cuánta plata quedó sin invertir; se completa en el cuadro del importador
+// (solo, si el archivo lo trae) y se suma al saldo de Mi cartera.
+test.describe("Importar: efectivo en la cuenta", () => {
+  test.beforeEach(() => { test.skip(test.info().project.name !== "compu", "lógica, no pantalla"); });
+  const efVal = (page, m) => page.locator(`#impSum [data-imp-ef="${m}"]`).inputValue();
+  const saldoLbl = async (page) => { await page.waitForFunction(() => /efectivo/.test(document.querySelector('#dMia [data-k="saldo"] .lbl')?.textContent || ""), null, { timeout: 15_000 }); return (await page.locator('#dMia [data-k="saldo"]').textContent()).replace(/\s+/g, " "); };
+
+  test("la tenencia trae la fila de pesos: se completa sola, se avisa que la revise y se suma al saldo", async ({ page }) => {
+    const ten = `Instrumento;Cantidad;Precio;Valorizado\nCEDEAR APPLE INC. (AAPL);60;10.000;600.000\nCEDEAR MICROSOFT CORP. (MSFT);30;20.000;600.000\nPesos;150.000;1;150.000\nDólares MEP;250;1;250\n`;
+    const { sum } = await subir(page, [archivo("2025.csv", y2025), archivo("2026.csv", y2026), archivo("tenencia.csv", ten)]);
+    expect(sum).toMatch(/Efectivo en tu cuenta/);
+    expect(sum).toMatch(/Lo tomé de la tenencia del archivo: revisalo/);
+    expect(await efVal(page, "ARS")).toBe("150000");
+    expect(await efVal(page, "USD")).toBe("250");
+    await guardar(page);
+    expect(await page.evaluate(() => window.__efectivoLeer())).toEqual({ ARS: 150000, USD: 250 });
+    expect(await saldoLbl(page)).toMatch(/acciones \+ efectivo.*Efectivo.*\$ 150\.000 \+ US\$ 250/);
+  });
+
+  test("movimientos con columna de saldo: toma el último saldo de cada moneda, aunque el archivo vaya del más nuevo al más viejo", async ({ page }) => {
+    const pa = us("AAPL", A1) * CCL[A1] / 20;
+    const csv = `Fecha;Operación;Ticker;Cantidad;Precio;Moneda;Saldo\n` + [
+      `${g(A2).replace(/-/g, "/")};Depósito;;;;Dólares;1.200,50`,
+      `${g(A2).replace(/-/g, "/")};Depósito;;;;Pesos;80.000,00`,
+      `${g(A1).replace(/-/g, "/")};Compra;AAPL;40;${ar(pa)};Pesos;5.000,00`,
+      `${g(A1).replace(/-/g, "/")};Depósito;;;;Dólares;300,00`,
+    ].join("\n") + "\n";
+    const { sum } = await subir(page, [archivo("movimientos.csv", csv)]);
+    expect(sum).toMatch(/Lo tomé de la columna de saldo del archivo/);
+    expect(await efVal(page, "ARS")).toBe("80000");
+    expect(await efVal(page, "USD")).toBe("1200.5");
+  });
+
+  test("sin saldo en el archivo: el cuadro queda vacío; lo que escribe la persona se guarda y se puede cambiar en Mi cartera", async ({ page }) => {
+    const { sum } = await subir(page, [archivo("2025.csv", y2025), archivo("2026.csv", y2026)]);
+    expect(sum).not.toMatch(/Lo tomé/);
+    expect(await efVal(page, "ARS")).toBe("");
+    await page.fill('#impSum [data-imp-ef="USD"]', "1000");
+    await guardar(page);
+    expect(await page.evaluate(() => window.__efectivoLeer())).toEqual({ ARS: 0, USD: 1000 });
+    expect(await saldoLbl(page)).toMatch(/acciones \+ efectivo/);
+    await page.click('#dMia [data-k="saldo"] [data-ef-edit]');
+    await page.fill("#efDlg [data-ef-usd]", "");
+    await page.fill("#efDlg [data-ef-ars]", "50000");
+    await page.click('#efDlg button[value="ok"]');
+    await expect.poll(() => page.evaluate(() => window.__efectivoLeer())).toEqual({ ARS: 50000, USD: 0 });
+    expect(await saldoLbl(page)).toMatch(/\$ 50\.000/);
+  });
+});
+

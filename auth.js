@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612041420";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612041435";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -275,7 +275,7 @@ async function start() {
     const np = $("cuNuevaOk"); if (np) np.onclick = async () => { const pw = $("cuNuevaP").value; if (pw.length < 6) return r("La contraseña tiene que tener al menos 6 caracteres."); try { await A.linkWithCredential(u, A.EmailAuthProvider.credential(u.email, pw)); r("Listo: ya podés entrar también con tu email y esa contraseña."); cuentaPintar(); } catch (e) { r(e.code === "auth/requires-recent-login" ? "Por seguridad, salí y volvé a entrar, y probá de nuevo." : ERR[e.code] || "No se pudo: " + e.code); } };
     $("cuDesc").onclick = () => {
       const datos = { app: "Nasper Capital", fecha: new Date().toISOString(), cuenta: { nombre: u.displayName || "", email: u.email || "", creada: u.metadata.creationTime },
-        operaciones: window.__mia ? window.__mia.list().map(({ id, ...x }) => x) : [], bonos: window.__bonosLeer ? window.__bonosLeer() : [] };
+        operaciones: window.__mia ? window.__mia.list().map(({ id, ...x }) => x) : [], bonos: window.__bonosLeer ? window.__bonosLeer() : [], efectivo: window.__efectivoLeer ? window.__efectivoLeer() : null };
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" })); a.download = "mis-datos-coco-borello-capital.json"; document.body.appendChild(a); a.click(); a.remove();
       r("Listo: se descargó el archivo con tus datos.");
     };
@@ -283,7 +283,7 @@ async function start() {
       if ($("cuBorrarT").value.trim().toUpperCase() !== "BORRAR") return r("Escribí BORRAR para confirmar.");
       $("cuBorrarOk").disabled = true; r("Borrando tus datos…");
       try {
-        for (const sub of ["posiciones", "dividendos", "bonos"]) { const q = await F.getDocs(F.collection(db, "users", u.uid, sub)); for (const d of q.docs) await F.deleteDoc(d.ref).catch(() => {}); }
+        for (const sub of ["posiciones", "dividendos", "bonos", "efectivo"]) { const q = await F.getDocs(F.collection(db, "users", u.uid, sub)); for (const d of q.docs) await F.deleteDoc(d.ref).catch(() => {}); }
         for (const c of ["suscripciones", "push", "bienvenida", "cuentas"]) await F.deleteDoc(F.doc(db, c, u.uid)).catch(() => {});
         await A.deleteUser(u);
         try { Object.keys(localStorage).filter((k) => k.includes(u.uid)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* nada */ }
@@ -297,12 +297,13 @@ async function start() {
   $("cuentaBtn").onclick = () => { cuentaPintar(); const d = $("cuentaDlg"); $("cuMsg").textContent = ""; if (!d.open) d.showModal(); };
 
   // ---------- sesión ----------
-  let unsub = null, unsubD = null, unsubS = null, unsubB = null, current = null;
+  let unsub = null, unsubD = null, unsubS = null, unsubB = null, unsubE = null, current = null;
   A.onAuthStateChanged(auth, (u) => {
     current = u;
     if (unsub) { unsub(); unsub = null; }
     if (unsubD) { unsubD(); unsubD = null; }
     if (unsubB) { unsubB(); unsubB = null; }
+    if (unsubE) { unsubE(); unsubE = null; }
     if (unsubS) { unsubS(); unsubS = null; }
     $("miaAuth").hidden = !!u;
     $("miaApp").hidden = !u;
@@ -326,6 +327,7 @@ async function start() {
     const col = F.collection(db, "users", u.uid, "posiciones");
     const colD = F.collection(db, "users", u.uid, "dividendos");
     const colB = F.collection(db, "users", u.uid, "bonos");
+    const colE = F.collection(db, "users", u.uid, "efectivo");
     window.__auth = {
       uid: u.uid,
       put: (id, o) => F.setDoc(F.doc(col, id), o),
@@ -337,6 +339,7 @@ async function start() {
       delDiv: (id) => F.deleteDoc(F.doc(colD, id)),
       putBono: (id, o) => F.setDoc(F.doc(colB, id), o),
       delBono: (id) => F.deleteDoc(F.doc(colB, id)),
+      putEf: (mon, o) => F.setDoc(F.doc(colE, mon), o),
       // métricas: la primera vez que carga un archivo del broker (solo la fecha, sin datos de la cartera)
       importo: () => { const k = "cc.imp." + u.uid; if (localSafe.get(k)) return; F.setDoc(F.doc(db, "cuentas", u.uid), { imp: fechaAR() }, { merge: true }).then(() => localSafe.set(k, "1")).catch(() => {}); },
     };
@@ -354,6 +357,8 @@ async function start() {
     // bonos y ON (renta fija): en la cuenta, así se ven en todos tus dispositivos. Si las reglas todavía no lo permiten,
     // se siguen guardando solo en este dispositivo, sin romper nada.
     unsubB = F.onSnapshot(colB, (s) => { window.__setBonos && window.__setBonos(s.docs.map((d) => d.data())); }, () => { window.__bonosNube = false; });
+    // efectivo en la cuenta del broker (pesos y dólares): si las reglas todavía no lo permiten, queda en este dispositivo
+    unsubE = F.onSnapshot(colE, (s) => { window.__setEfectivo && window.__setEfectivo(s.docs.map((d) => d.data())); }, () => {});
     bioUI();
     maybeLock();
   });

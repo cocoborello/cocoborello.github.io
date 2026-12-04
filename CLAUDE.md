@@ -42,7 +42,7 @@ Todo en **español rioplatense neutro**, para inversores no expertos. Arquitectu
 | `fundamental.js` | ficha fundamental de cada empresa |
 | `pro.js` | mapa de calor, calendario, objetivo, alertas, riesgo, valuación 31/12, reporte PDF |
 | `importar.js` | importador de movimientos de brokers (SheetJS en `vendor/`), ratios de CEDEAR |
-| `auth.js` | Firebase Auth + Firestore (`users/{uid}/posiciones`, `dividendos`, `suscripciones/{uid}`, `push/{uid}`), modo demo |
+| `auth.js` | Firebase Auth + Firestore (`users/{uid}/posiciones`, `dividendos`, `efectivo`, `suscripciones/{uid}`, `push/{uid}`), modo demo |
 | `asistente.js` | asistente local (reglas, sin IA externa) |
 | `sw.js` | service worker: caché y avisos push |
 | `scripts/*.py` | datos que bajan los GitHub Actions (precios, noticias, fundamentales, Argentina, emails, avisos) |

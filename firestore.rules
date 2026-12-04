@@ -35,6 +35,15 @@ service cloud.firestore {
         && (!('mon' in request.resource.data) || request.resource.data.mon in ['ARS', 'USD'])
         && (!('imp' in request.resource.data) || request.resource.data.imp is number);
     }
+    // Efectivo disponible en la cuenta del broker (lo escribe el usuario): un documento por moneda (ARS / USD).
+    match /users/{uid}/efectivo/{mon} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && mon in ['ARS', 'USD']
+        && request.resource.data.keys().hasOnly(['mon', 'monto'])
+        && request.resource.data.mon == mon
+        && request.resource.data.monto is number && request.resource.data.monto >= 0 && request.resource.data.monto < 1e13;
+    }
     // Suscripción al resumen diario por email. La lee solo la cuenta bot que manda los emails
     // (verificada, con el email del dueño + "bot").
     // email de bienvenida: la app deja una nota al crear la cuenta (solo con el email propio y verificado);

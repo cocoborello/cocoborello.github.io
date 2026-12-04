@@ -376,7 +376,7 @@ const esTenenciaDet = (d) => !!d && d.map.ticker != null && d.map.cant != null &
 const fdIso = (d) => (d ? d.split("-").reverse().join("/") : "");
 async function handleMany(files) {
   files = files.filter(Boolean);
-  REF_TEN = null;
+  REF_TEN = null; EF_USR = null;
   if (files.length <= 1) return handle(files[0]);
   $("impDone").textContent = "";
   if (!M() || !M().logged()) { $("impMsg").textContent = "Entrá con tu cuenta para importar."; return; }
@@ -869,6 +869,9 @@ async function run() {
   // cuánto vale hoy lo que queda en cartera y cuánto costó: para comparar con el broker ANTES de guardar
   { let vh = 0, kt = 0, ok = true; RESULT.filter((e) => e.pv == null && e.q > 0).forEach((e) => { const u = at(e.t, hoy); if (u > 0) vh += e.q * u; else ok = false; kt += e.q * e.px; });
     if (vh > 0) txt += `<div class="imp-val">Lo que queda en cartera vale hoy <b>US$ ${vh.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}</b>${ok ? "" : " (sin contar activos sin precio)"} y costó US$ ${kt.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}. <b>Comparalo con tu broker antes de guardar</b>: si no se parece, no lo guardes y avisanos con el botón de abajo.</div>`; }
+  // EFECTIVO: el archivo de movimientos no dice cuánta plata quedó sin invertir. Se pide acá (opcional) y, si el
+  // archivo trae una columna de saldo o la tenencia trae la fila de pesos o dólares, se completa solo para que la persona lo revise.
+  txt += cajaEfectivo();
   // CONCILIACIÓN: si junto con los movimientos vino la tenencia del broker (lo que tenés hoy), se compara activo por
   // activo en las unidades del broker (CEDEARs, acciones o nominales). Es el control más fuerte: un archivo mal leído
   // no puede pasar en silencio.
@@ -1074,11 +1077,56 @@ function show(list, html) {
   document.querySelectorAll("[data-ratio]").forEach((i) => (i.onchange = () => { const v = +String(i.value).replace(",", "."); if (ratioPosible(v)) RATIO_OVR[i.dataset.ratio] = v; else { delete RATIO_OVR[i.dataset.ratio]; if (i.value !== "") { i.setCustomValidity("El ratio va de 1 a 650"); i.reportValidity(); setTimeout(() => i.setCustomValidity(""), 3000); return; } } run(); }));
 }
 
+// ---------- efectivo (pesos y dólares sin invertir) ----------
+let EF_USR = null; // lo que escribió la persona en el cuadro (sobrevive a recalcular con otro ratio)
+const monEf = (t) => (/usd|dolar|u\$s|us\$|mep|ccl|cable|ext/.test(norm(t)) ? "USD" : "ARS");
+function efectivoDelArchivo() {
+  const out = {}; let de = "";
+  // 1) tenencia del broker: la fila "Pesos" / "Dólares"
+  (REF_TEN || []).forEach(({ raw, q }) => { const n = norm(raw).replace(/[^a-z$ ]/g, "").trim();
+    if (/^(pesos?( argentinos?)?|ars|\$|efectivo( en)? pesos|disponible( en)? pesos)$/.test(n)) out.ARS = q;
+    else if (/^(dolar(es)?( mep| ccl| cable| estadounidenses?)?|usd|us|u\$s|us\$|efectivo( en)? dolares|disponible( en)? dolares)$/.test(n)) out.USD = q; });
+  if (out.ARS != null || out.USD != null) de = "la tenencia";
+  // 2) movimientos con columna de saldo: el saldo de la última fecha, por moneda
+  else if (DET && ROWS) {
+    const js = DET.head.findIndex((h) => /^saldo/.test(norm(h)));
+    if (js >= 0) {
+      const data = ROWS.slice(DET.hi + 1).filter((r) => r && String(r[js] ?? "").trim() !== ""), st = numStyle(data, [js], ROWS.delim), jf = DET.map.fecha, jm = DET.map.moneda;
+      const fs = data.map((r) => (jf != null ? toDate(r[jf]) : null));
+      const desc = fs.length > 1 && fs[0] && fs[fs.length - 1] && fs[0] > fs[fs.length - 1]; // archivo del más nuevo al más viejo
+      const ult = {};
+      data.forEach((r, i) => { const v = toNum(r[js], st); if (!isFinite(v)) return; const m = jm != null ? monEf(r[jm]) : "ARS", f = fs[i] || "";
+        const u = ult[m]; if (!u || f > u.f || (f === u.f && !desc)) ult[m] = { f, v }; });
+      for (const m in ult) out[m] = Math.max(0, ult[m].v);
+      if (Object.keys(ult).length) de = "la columna de saldo";
+    }
+  }
+  return de ? { ARS: out.ARS, USD: out.USD, de } : null;
+}
+function cajaEfectivo() {
+  const act = (window.__efectivoLeer && window.__efectivoLeer()) || { ARS: 0, USD: 0 }, arch = efectivoDelArchivo();
+  const v = (m) => (EF_USR && EF_USR[m] != null ? EF_USR[m] : arch && arch[m] != null ? arch[m] : act[m] || "");
+  const val = (x) => (x === "" || x == null ? "" : String(Math.round(+x * 100) / 100));
+  return `<div class="imp-ef"><b>Efectivo en tu cuenta</b> <span class="sub">(opcional: la plata sin invertir, para que el saldo dé igual que en tu broker)</span>
+    <div class="form ef-f"><label>Pesos ($)<input type="number" min="0" step="any" inputmode="decimal" data-imp-ef="ARS" value="${val(v("ARS"))}" placeholder="0"></label>
+    <label>Dólares (US$)<input type="number" min="0" step="any" inputmode="decimal" data-imp-ef="USD" value="${val(v("USD"))}" placeholder="0"></label></div>
+    ${arch && !EF_USR ? `<span class="sub ef-arch">Lo tomé de ${esc(arch.de)} del archivo: <b>revisalo</b> antes de guardar.</span>` : `<span class="sub">Se suma al saldo de Mi cartera; lo podés cambiar cuando quieras.</span>`}</div>`;
+}
+$("impSum").addEventListener("input", (e) => { const i = e.target.closest && e.target.closest("[data-imp-ef]"); if (!i) return;
+  EF_USR = EF_USR || {}; document.querySelectorAll("#impSum [data-imp-ef]").forEach((x) => (EF_USR[x.dataset.impEf] = x.value === "" ? "" : +x.value)); });
+function guardarEfectivo() {
+  const ins = document.querySelectorAll("#impSum [data-imp-ef]"); if (!ins.length || !window.__efectivoGuardar) return;
+  const o = {}; ins.forEach((x) => { const n = +String(x.value).replace(",", "."); o[x.dataset.impEf] = isFinite(n) && n > 0 ? n : 0; });
+  const a = (window.__efectivoLeer && window.__efectivoLeer()) || {};
+  if (o.ARS !== (+a.ARS || 0) || o.USD !== (+a.USD || 0)) window.__efectivoGuardar(o);
+}
+
 // guardar y avisar con lo que confirmó la nube
 async function guardar(entries, divs, reemplazar) {
   const btns = [$("impAdd"), $("impRep")]; btns.forEach((x) => (x.disabled = true));
   $("impDone").className = "msg"; $("impDone").textContent = "Guardando en tu cuenta…";
   guardarRatios();
+  try { guardarEfectivo(); } catch (e) { /* el efectivo es opcional */ }
   const nd = M().applyDiv(divs, reemplazar), nb = guardarBonosImp(reemplazar);
   const r = await Promise.resolve(M().apply(entries, true));
   if (PEND.length) M().pedir(PEND);
