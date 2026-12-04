@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041741";
-import { renderEmpresas } from "./empresas.js?v=202612041741";
-import { abrirFicha, barras } from "./ficha.js?v=202612041741";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041817";
+import { renderEmpresas } from "./empresas.js?v=202612041817";
+import { abrirFicha, barras } from "./ficha.js?v=202612041817";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -286,14 +286,23 @@ function niceStep(range, n) { const raw = range / n, mag = 10 ** Math.floor(Math
 
 function lineChart(box, cfg) {
   // cfg: {dates, series:[{name,v,color,w,area}], fmt, emptyMsg, neg}
+  // otro período (otras fechas): se vuelve a ver todo; si solo se actualizaron los precios, el zoom queda
+  const ant = box._cfg; if (!ant || ant.dates.length !== cfg.dates.length || ant.dates[0] !== cfg.dates[0]) box._view = null;
   box._cfg = cfg;
   if (!box._wired) wireTip(box);
   drawChart(box);
 }
 function drawChart(box) {
-  const cfg = box._cfg; if (!cfg) return;
+  const cfg0 = box._cfg; if (!cfg0) return;
   const svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
   if (!W) return;
+  // zoom: se dibuja solo la ventana visible (box._view = [desde, hasta], índices de cfg0); el eje vertical se ajusta a ella
+  const N = cfg0.dates.length; let [a, b] = box._view || [0, N - 1]; a = Math.max(0, a); b = Math.min(N - 1, b);
+  const zoom = N > 1 && (a > 0 || b < N - 1);
+  const cfg = !zoom ? cfg0 : { ...cfg0, dates: cfg0.dates.slice(a, b + 1), series: cfg0.series.map((s) => ({ ...s, v: s.v.slice(a, b + 1) })), extraTip: cfg0.extraTip ? (i) => cfg0.extraTip(i + a) : null };
+  box._cfgV = cfg; box._a = zoom ? a : 0; box.classList.toggle("zoom", zoom);
+  const zr = box.querySelector(".ch-zoom [data-z='0']"); if (zr) zr.hidden = !zoom;
+  const zc = box.querySelector(".ch-zoom"); if (zc) zc.hidden = N < 8;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   if (!svg.getAttribute("aria-label")) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", box.getAttribute("aria-label") || "Gráfico"); }
   const n = cfg.dates.length;
@@ -302,18 +311,22 @@ function drawChart(box) {
   if (em) em.remove(); box.classList.remove("vacio");
   const sm = W < 520, m = { t: 10, r: sm ? 50 : 58, b: 22, l: 4 };
   const all = cfg.series.flatMap((s) => s.v).filter((x) => x != null && isFinite(x));
-  let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+  // con zoom, la escala es la de lo que se ve (sin forzar el cero): así se notan las diferencias
+  let lo = zoom && !cfg.neg ? Math.min(...all) : Math.min(0, ...all), hi = zoom && !cfg.neg ? Math.max(...all) : Math.max(0, ...all);
   if (cfg.neg) hi = 0;
-  const pad = Math.max(0.005, (hi - lo) * 0.08); lo -= pad; if (!cfg.neg) hi += pad;
+  const pad = Math.max(zoom ? Math.abs(hi) * 0.002 : 0.005, (hi - lo) * 0.08); lo -= pad; if (!cfg.neg) hi += pad;
   const x = (i) => m.l + (i / (n - 1)) * (W - m.l - m.r), y = (v) => m.t + ((hi - v) / (hi - lo)) * (H - m.t - m.b);
   box._x = x; box._y = y; box._m = m; box._W = W; box._H = H;
   let g = "";
   const st = niceStep(hi - lo, cfg.neg ? 2 : 4);
-  for (let t = Math.ceil(lo / st) * st; t <= hi + 1e-9; t += st) {
-    const tv = Math.abs(t) < st / 1e6 ? 0 : t;
+  const ticks = []; for (let t = Math.ceil(lo / st) * st; t <= hi + 1e-9; t += st) ticks.push(Math.abs(t) < st / 1e6 ? 0 : t);
+  // con zoom el paso es chico: si dos líneas quedan con la misma etiqueta, se suman decimales
+  const fa = cfg.fmtAxis || cfg.fmt; let dd = 0, labs = ticks.map((tv) => fa(tv, 0, st));
+  while (dd < 2 && new Set(labs).size < labs.length) { dd++; labs = ticks.map((tv) => fa(tv, dd, st)); }
+  ticks.forEach((tv, k) => {
     g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(tv)}" y2="${y(tv)}" stroke="var(--grid)" ${tv === 0 ? 'stroke-dasharray="3 4" stroke="var(--line-2)"' : ""}/>`;
-    g += `<text x="${W - m.r + 8}" y="${y(tv) + 4}">${(cfg.fmtAxis || cfg.fmt)(tv, 0)}</text>`;
-  }
+    g += `<text x="${W - m.r + 8}" y="${y(tv) + 4}">${labs[k]}</text>`;
+  });
   const nl = sm ? 3 : 5, step = Math.max(1, Math.floor((n - 1) / (nl - 1)));
   const longR = days(cfg.dates[0], cfg.dates[n - 1]) > 200;
   for (let i = 0; i < n; i += step) {
@@ -327,7 +340,8 @@ function drawChart(box) {
     const pts = s.v.map((v, i) => `${x(i).toFixed(1)},${y(v ?? 0).toFixed(1)}`);
     if (s.area) {
       g += `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity="${cfg.neg ? 0.05 : 0.28}"/><stop offset="1" stop-color="${s.color}" stop-opacity="${cfg.neg ? 0.35 : 0}"/></linearGradient></defs>`;
-      g += `<path d="M${x(0)},${y(0)} L${pts.join(" L")} L${x(n - 1)},${y(0)} Z" fill="url(#${gid})"/>`;
+      const y0 = y(Math.max(lo, Math.min(hi, 0)));
+      g += `<path d="M${x(0)},${y0} L${pts.join(" L")} L${x(n - 1)},${y0} Z" fill="url(#${gid})"/>`;
     }
     g += `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2}" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/>`;
   });
@@ -344,7 +358,7 @@ function wireTip(box) {
   box._wired = true;
   const tip = box.querySelector(".tip");
   const show = (i) => {
-    const cfg = box._cfg; if (!cfg || cfg.dates.length < 2) return;
+    const cfg = box._cfgV || box._cfg; if (!cfg || cfg.dates.length < 2) return;
     const n = cfg.dates.length; i = Math.max(0, Math.min(n - 1, i)); box._i = i;
     const x = box._x, y = box._y, hov = box.querySelector(".hov"); if (!hov) return;
     let h = `<line x1="${x(i)}" x2="${x(i)}" y1="${box._m.t}" y2="${box._H - box._m.b}" stroke="var(--line-2)"/>`;
@@ -356,17 +370,65 @@ function wireTip(box) {
     tip.style.left = Math.max(0, Math.min(box._W - tw, px + (px > box._W / 2 ? -tw - 12 : 12))) + "px";
   };
   const hide = () => { tip.hidden = true; const hov = box.querySelector(".hov"); if (hov) hov.innerHTML = ""; };
+  // ---------- zoom y desplazamiento ----------
+  // celular: pellizcar (dos dedos) acerca/aleja y con zoom un dedo arrastra; compu: Ctrl + rueda (o pellizcar el touchpad)
+  // y arrastrar con el mouse; botones + / − / ver todo; teclas + y −. Doble toque o doble clic: ver todo.
+  const total = () => (box._cfg ? box._cfg.dates.length : 0);
+  const vista = () => box._view || [0, total() - 1];
+  const fraccion = (cx) => { const r = box.getBoundingClientRect(); return Math.max(0, Math.min(1, (cx - r.left - (box._m ? box._m.l : 0)) / ((box._W || r.width) - (box._m ? box._m.l + box._m.r : 0)))); };
+  const poner = (a, b) => {
+    const N = total(); if (N < 8) return;
+    const minW = Math.min(N - 1, 6); let w = Math.max(minW, Math.min(N - 1, b - a));
+    a = Math.round(a); a = Math.max(0, Math.min(N - 1 - Math.round(w), a)); const b2 = Math.min(N - 1, a + Math.round(w));
+    box._view = a <= 0 && b2 >= N - 1 ? null : [a, b2]; hide(); drawChart(box);
+  };
+  const zoomEn = (f, k) => { const [a, b] = vista(), w = b - a, nw = w / k, c = a + f * w; poner(c - f * nw, c - f * nw + nw); };
+  const zc = document.createElement("div"); zc.className = "ch-zoom";
+  zc.innerHTML = `<button type="button" data-z="+" aria-label="Acercar el gráfico">+</button><button type="button" data-z="-" aria-label="Alejar el gráfico">−</button><button type="button" data-z="0" aria-label="Ver todo el período" hidden>↺</button>`;
+  zc.addEventListener("pointerdown", (e) => e.stopPropagation());
+  zc.querySelectorAll("button").forEach((bt) => (bt.onclick = (e) => { e.stopPropagation(); const z = bt.dataset.z; if (z === "0") poner(0, total() - 1); else zoomEn(1, z === "+" ? 2 : 0.5); }));
+  box.appendChild(zc);
+  const P = new Map(); let gest = null, ultToque = 0;
+  box.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType === "mouse" && ev.button !== 0) return;
+    P.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (P.size === 2) { const [p1, p2] = [...P.values()]; const [a, b] = vista(); gest = { tipo: "pinza", d0: Math.abs(p1.x - p2.x) || 1, f: fraccion((p1.x + p2.x) / 2), c0: (p1.x + p2.x) / 2, a, b }; hide(); }
+    else if (P.size === 1 && box._view) { const [a, b] = vista(); gest = { tipo: "mover", x0: ev.clientX, a, b, movio: false }; }
+    if (ev.pointerType !== "mouse") { const t = Date.now(); if (t - ultToque < 300 && P.size === 1 && box._view) { poner(0, total() - 1); gest = null; } ultToque = t; }
+  });
+  const fin = (ev) => { P.delete(ev.pointerId); if (P.size < 2 && gest && gest.tipo === "pinza") gest = null; if (!P.size) gest = null; };
+  box.addEventListener("pointerup", fin); box.addEventListener("pointercancel", fin);
+  box.addEventListener("dblclick", () => { if (box._view) poner(0, total() - 1); });
   box.addEventListener("pointermove", (ev) => {
-    const cfg = box._cfg; if (!cfg || !box._x) return;
+    if (P.has(ev.pointerId)) P.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    const anchoPlot = (box._W || 1) - (box._m ? box._m.l + box._m.r : 0);
+    if (gest && gest.tipo === "pinza" && P.size === 2) {
+      const [p1, p2] = [...P.values()], k = (Math.abs(p1.x - p2.x) || 1) / gest.d0, w = gest.b - gest.a, nw = w / k;
+      const corr = -(((p1.x + p2.x) / 2 - gest.c0) / anchoPlot) * nw, c = gest.a + gest.f * w;
+      poner(c - gest.f * nw + corr, c - gest.f * nw + corr + nw); ev.preventDefault(); return;
+    }
+    if (gest && gest.tipo === "mover" && P.size === 1) {
+      const dx = ev.clientX - gest.x0; if (Math.abs(dx) > 4) gest.movio = true;
+      if (gest.movio) { const w = gest.b - gest.a, di = (-dx / anchoPlot) * w; poner(gest.a + di, gest.b + di); box.classList.add("arrastra"); ev.preventDefault(); return; }
+    }
+    box.classList.remove("arrastra");
+    const cfg = box._cfgV || box._cfg; if (!cfg || !box._x) return;
     const r = box.getBoundingClientRect(), n = cfg.dates.length;
     const fx = (ev.clientX - r.left - box._m.l) / (box._W - box._m.l - box._m.r);
     show(Math.round(fx * (n - 1)));
   });
-  box.addEventListener("pointerleave", hide);
+  box.addEventListener("wheel", (ev) => {
+    if (ev.ctrlKey || ev.metaKey) { ev.preventDefault(); zoomEn(fraccion(ev.clientX), Math.exp(-ev.deltaY * 0.01)); return; }
+    if (box._view && Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { ev.preventDefault(); const [a, b] = vista(); const di = (ev.deltaX / ((box._W || 1))) * (b - a); poner(a + di, b + di); }
+  }, { passive: false });
+  box.addEventListener("pointerleave", (ev) => { if (!P.size) hide(); });
   box.addEventListener("pointercancel", hide);
-  box.addEventListener("focus", () => show(box._cfg ? box._cfg.dates.length - 1 : 0));
+  box.addEventListener("focus", () => { const c = box._cfgV || box._cfg; show(c ? c.dates.length - 1 : 0); });
   box.addEventListener("blur", hide);
   box.addEventListener("keydown", (ev) => {
+    if (ev.key === "+" || ev.key === "=") { ev.preventDefault(); zoomEn(0.5, 1.5); return; }
+    if (ev.key === "-" || ev.key === "_") { ev.preventDefault(); zoomEn(0.5, 1 / 1.5); return; }
+    if (ev.key === "0" || ev.key === "Escape") { if (box._view) { ev.preventDefault(); poner(0, total() - 1); } return; }
     if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
     ev.preventDefault(); show((box._i ?? 0) + (ev.key === "ArrowRight" ? 1 : -1));
   });
@@ -637,7 +699,9 @@ function renderDash(root, A, o) {
       let j0 = 0;
       if (p === "ytd") { const y = (A.dates[n - 1] || "").slice(0, 4); j0 = Math.max(0, A.dates.findIndex((d) => d >= y + "-01-01") - 1); } else if (p) j0 = Math.max(0, n - 1 - p);
       const fechas = A.dates.slice(j0), D = PR_.diario(fechas), L = fechas.length - 1;
-      const corto = (v) => { const x = v * PREF.factor(false), a = Math.abs(x); return a >= 1e6 ? `${(x / 1e6).toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 1 })} M` : a >= 1e3 ? `${(x / 1e3).toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })} mil` : `${Math.round(x)}`; };
+      // eje abreviado; con zoom (paso chico entre líneas) lleva más decimales para que no se repitan ("1 mil", "1 mil")
+      const corto = (v, _d, st) => { const x = v * PREF.factor(false), a = Math.abs(x), sf = st ? Math.abs(st * PREF.factor(false)) : null, L = window.LOC || "es-AR";
+        return a >= 1e6 ? `${(x / 1e6).toLocaleString(L, { maximumFractionDigits: sf && sf < 1e5 ? 2 : 1 })} M` : a >= 1e3 ? `${(x / 1e3).toLocaleString(L, { maximumFractionDigits: sf && sf < 100 ? 2 : sf && sf < 1000 ? 1 : 0 })} mil` : `${Math.round(x)}`; };
       const g = D.saldo[L] - D.aportado[L];
       q("leg").innerHTML = `<span><i style="background:var(--accent)"></i>Saldo <b class="${cls(g)}">${usd(D.saldo[L])}</b></span><span><i style="background:#f5b942"></i>Capital aportado <b>${usd(D.aportado[L])}</b></span><span><i style="background:var(--spy)"></i>Misma plata en el S&amp;P 500 <b>${usd(D.spy[L])}</b></span>`;
       lineChart(q("chart"), { dates: fechas, fmt: (v) => usd(v), fmtAxis: corto, emptyMsg: o.emptyMsg,
