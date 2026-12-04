@@ -205,3 +205,15 @@ test("deslizar hacia abajo arriba de todo actualiza precios y datos sin recargar
   expect(await page.evaluate(() => [window.__nAct(), window.__sinRecargar])).toEqual([1, 1]); // se actualizó y la página no se recargó
   expect(await page.evaluate(() => getComputedStyle(document.body).overscrollBehaviorY)).toBe("contain");
 });
+
+// Cada cuadro del mercado en vivo: lucecita verde si su mercado está abierto (Bitcoin siempre) y un destello al cambiar.
+test("mercado en vivo: lucecita por cuadro y destello cuando cambia el número", async ({ page }) => {
+  const errores = await abrir(page);
+  await page.waitForFunction(() => document.querySelectorAll("#pmIdx .pm-i .pm-live").length === 5);
+  await page.evaluate(() => { window.__vivo = { p: { "^GSPC": 7000, "BTC-USD": 90000 }, a: { "^GSPC": 6900, "BTC-USD": 89000 } }; document.dispatchEvent(new CustomEvent("vivo")); });
+  await expect(page.locator('#pmIdx [data-pk="BTC-USD"] .pm-live')).toHaveClass(/on/);
+  await page.evaluate(() => { window.__vivo = { p: { "^GSPC": 7010, "BTC-USD": 90000 }, a: { "^GSPC": 6900, "BTC-USD": 89000 } }; document.dispatchEvent(new CustomEvent("vivo")); });
+  await expect(page.locator('#pmIdx [data-pk="^GSPC"]')).toHaveClass(/flash-up/);
+  await expect(page.locator('#pmIdx [data-pk="^GSPC"] .pm-v')).toHaveText("7.010");
+  expect(errores).toEqual([]);
+});

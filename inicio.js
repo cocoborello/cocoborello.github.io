@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612041732";
-import { abrirFicha, barras } from "./ficha.js?v=202612041732";
+import { PUSH_KEY } from "./firebase-config.js?v=202612041741";
+import { abrirFicha, barras } from "./ficha.js?v=202612041741";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -106,7 +106,7 @@ function armarVivo() {
   if (!vivoArmado) {
     vivoArmado = true;
     box.innerHTML = `<section class="ini-sec"><div class="ini-h"><h2>El mercado en vivo</h2><span class="sub" id="mkEstado"></span></div>
-      <div class="pm-idx" id="pmIdx">${IDX.map(([k, n, g]) => `<${g ? `button type="button" data-graf="${g}"` : "div"} class="pm-i" data-pk="${esc(k)}"><span class="pm-n">${esc(n)}</span><b class="pm-v">…</b><span class="pm-c"></span><span class="pm-s"></span></${g ? "button" : "div"}>`).join("")}</div>
+      <div class="pm-idx" id="pmIdx">${IDX.map(([k, n, g]) => `<${g ? `button type="button" data-graf="${g}"` : "div"} class="pm-i" data-pk="${esc(k)}"><span class="pm-n">${esc(n)}<i class="pm-live" aria-hidden="true"></i></span><b class="pm-v">…</b><span class="pm-c"></span><span class="pm-s"></span></${g ? "button" : "div"}>`).join("")}</div>
       <div class="pm-grid">
         <div class="pm-card" id="pmTermo"><h3>Termómetro del mercado</h3><div class="pm-cont"><p class="sub">Esperando cotizaciones…</p></div></div>
         <div class="pm-card" id="pmSect"><h3>Sectores hoy</h3><div class="pm-cont"></div></div>
@@ -184,6 +184,13 @@ function pintarIdx(sel) {
   document.querySelectorAll("#pmIdx " + sel).forEach((el) => {
     const k = el.dataset.pk, enVivo = k === "BTC-USD" && CR.BTC && CR.BTC.p; // Bitcoin: al segundo (Binance) si está conectado
     const v = enVivo ? CR.BTC.p : P[k], c = enVivo ? CR.BTC.ch : ch(k); if (!(v > 0)) return;
+    // lucecita verde: el mercado de ese cuadro está abierto (Bitcoin, siempre; los índices, con Wall Street abierto)
+    const abierto = k === "BTC-USD" || mercadoAbierto(), dot = el.querySelector(".pm-live");
+    if (dot) { dot.classList.toggle("on", abierto); el.setAttribute("title", abierto ? "En vivo" : "Mercado cerrado: último valor"); }
+    // si el número cambió, un destello verde o rojo (así se ve que se mueve)
+    const ant = +el.dataset.v || 0;
+    if (ant > 0 && v !== ant) { el.classList.remove("flash-up", "flash-dn"); void el.offsetWidth; el.classList.add(v > ant ? "flash-up" : "flash-dn"); }
+    el.dataset.v = v;
     el.querySelector(".pm-v").textContent = (k === "BTC-USD" ? "US$ " : "") + nf(v, v > 1000 ? 0 : 2);
     const e = el.querySelector(".pm-c"); e.className = "pm-c " + (k === "^VIX" ? cls(c == null ? null : -c) : cls(c)); e.textContent = c == null ? "" : (c > 0 ? "▲ " : c < 0 ? "▼ " : "") + pc(c);
     el.classList.toggle("up", k === "^VIX" ? c < 0 : c > 0); el.classList.toggle("dn", k === "^VIX" ? c > 0 : c < 0);
