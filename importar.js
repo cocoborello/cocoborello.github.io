@@ -195,20 +195,26 @@ function pickTicker(raw, S) {
 function pickTicker1(raw, S) {
   const out = [];
   const up = String(raw).toUpperCase().trim();
-  const par = up.match(/\(([A-Z][A-Z0-9.\-]{0,9})\)/);
-  const toks = (par ? [par[1]] : []).concat(up.split(/[\s,;:|/()\-–]+/));
+  // "ON PAMPA ENERGIA CL.27 (MGCTO)": el código entre paréntesis (el último) es el ticker y manda; el nombre no se
+  // usa para adivinar (si no, una ON de Pampa terminaba como 7.000 acciones de PAM)
+  const pars = [...up.matchAll(/\(([A-Z][A-Z0-9.\-]{0,9})\)/g)].map((m) => m[1]).filter((x) => !SKIPWORDS.has(x.replace(/[^A-Z0-9]/g, "")));
+  const par = pars.length ? [null, pars[pars.length - 1]] : null;
+  // renta fija (ON, bonos, letras): nunca se adivina una acción por el nombre de la empresa emisora
+  const rentaFija = /^(ON|O\.N\.?|OBLIGACI|BONO|BONOS|LETRA|LETRAS|LECAP|BONCAP|BONTE|BONCER|BOPREAL|VALOR(ES)? DE DEUDA)\b/.test(up);
+  const toks = par ? [par[1]] : up.split(/[\s,;:|/()\-–]+/);
   for (let tk of toks) {
     tk = tk.replace(/[^A-Z0-9.]/g, "").replace(/\.(BA|BCBA|BYMA)$/, "").replace(/\.+$/, ""); // MSFT.BA → MSFT · "DIV." → "DIV"
     if (!tk || SKIPWORDS.has(tk) || !/^[A-Z]/.test(tk) || tk.length > 10) continue;
     // "CEDEAR APPLE INC": nombre de empresa en vez de ticker
-    if (!S[tk] && !ALIAS[tk] && tk.length >= 4) { const n = nombreA(S)[tk]; if (n) { out.push({ t: n, usd: false, ratio: null, raw: tk }); continue; } }
+    if (rentaFija && !par && out.length) break; // de "ON YPF CLASE 5" alcanza con la primera palabra posible
+    if (!S[tk] && !ALIAS[tk] && tk.length >= 4 && !rentaFija) { const n = nombreA(S)[tk]; if (n) { out.push({ t: n, usd: false, ratio: null, raw: tk }); continue; } }
     let usd = false, t = tk, ratio = null;
     if (ALIAS[t]) t = ALIAS[t][0]; // el ratio se mide con el precio (el de la tabla es solo referencia)
     else if (!S[t] && /[DC]$/.test(t) && t.length >= 2) { // VD = Visa en dólares MEP
       const b = t.slice(0, -1), tipo = t.endsWith("C") ? "C" : "D"; // D = dólar MEP · C = dólar cable
       if (ALIAS[b]) { t = ALIAS[b][0]; usd = tipo; } else if (S[b]) { t = b; usd = tipo; }
     }
-    out.push({ t, usd, ratio, raw: tk });
+    out.push(rentaFija ? { t, usd, ratio, raw: tk, renta: true } : { t, usd, ratio, raw: tk });
   }
   return out;
 }
@@ -395,7 +401,7 @@ async function run() {
   let S = M().series(); let mp = DET.map;
   if (M().cargarSeries && mp.ticker != null) {
     const pedir = new Set();
-    ROWS.slice(DET.hi + 1).forEach((r) => { const tk = pickTicker(r[mp.ticker], S); if (tk && !S[tk.t]) { pedir.add(tk.t);
+    ROWS.slice(DET.hi + 1).forEach((r) => { const tk = pickTicker(r[mp.ticker], S); if (tk && !tk.renta && !S[tk.t]) { pedir.add(tk.t);
       // también la acción de la bolsa porteña (METR → METR.BA; METRD → METR.BA)
       if (!/\./.test(tk.t)) { const b = tk.raw || tk.t; pedir.add(b + ".BA"); if (/[DC]$/.test(b) && b.length > 3) pedir.add(b.slice(0, -1) + ".BA"); } } });
     if (pedir.size) { $("impMsg").textContent = "Buscando en la bolsa los precios de " + [...pedir].filter((t) => !t.endsWith(".BA")).slice(0, 8).join(", ") + "…"; S = await M().cargarSeries([...pedir]); $("impMsg").textContent = ""; }
@@ -431,7 +437,7 @@ async function run() {
     if (CCL == null) CCL = (await loadCCL()) || false;
     const APR0 = ratiosGuardados();
     const puntos = (st) => { let p = 0; data.slice(0, 60).forEach((r) => {
-      const tk = pickTicker(r[mp.ticker], S), f = toDate(r[mp.fecha]), px = Math.abs(toNum(r[mp.precio], st)); if (!tk || !f || !(px > 0)) return;
+      const tk = pickTicker(r[mp.ticker], S), f = toDate(r[mp.fecha]), px = Math.abs(toNum(r[mp.precio], st)); if (!tk || tk.renta || !f || !(px > 0)) return;
       const u = at(tk.t, f), c = CCL ? atSeries(CCL, f) : null, m = MEP ? atSeries(MEP, f) : null; if (!(u > 0)) return;
       const conocido = tk.ratio || CEDEAR[tk.t] || APR0[tk.t];
       const rs = [c ? (u * c) / px : null, c && m ? (u * c) / m / px : null, u / px].filter((x) => x > 0);
@@ -457,7 +463,7 @@ async function run() {
       if (bruto < 0) { skip.otros++; continue; } // retención o impuesto sobre el dividendo
       let amt = Math.abs(bruto);
       if (!(amt > 0) && mp.precio != null && mp.cant != null) amt = Math.abs(toNum(r[mp.precio], style) * toNum(r[mp.cant], style));
-      if (!tk || !f || !(amt > 0)) { skip.otros++; continue; }
+      if (!tk || tk.renta || !f || !(amt > 0)) { skip.otros++; continue; }
       const monTxt = mp.moneda != null ? norm(r[mp.moneda]) : "";
       const cur = /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS" : "USD"; // mismo criterio que en las compras ("AR$" también es pesos)
       divRows.push({ t: tk.t, f, amt, cur, mon: monTxt });
@@ -488,8 +494,8 @@ async function run() {
     if (!transf && !bonoMov && /caucion|dividend|renta|amortiz|deposito|extracci|transferencia|colocador|tomador/.test(tipoTxt)) { skip.otros++; continue; }
     let tk = pickTicker(r[mp.ticker], S);
     if (!tk) { skip.datos++; continue; }
-    if (!S[tk.t]) { const lo = localDe(tk, S); if (lo) tk = lo; }
-    if (!S[tk.t]) { // ¿bono u obligación negociable? va a "Tus bonos y ON" (solapa Argentina)
+    if (!S[tk.t] && !tk.renta) { const lo = localDe(tk, S); if (lo) tk = lo; }
+    if (!S[tk.t] || tk.renta) { // ¿bono u obligación negociable? va a "Tus bonos y ON" (solapa Argentina)
       const bt = bonoDe(tk.raw || tk.t), f = toDate(r[mp.fecha]);
       const bg = bt ? null : bonoMercado(tk.raw || tk.t);
       if (bt || bg) {
@@ -500,7 +506,7 @@ async function run() {
         const cur = curSel === "ARS" ? "ARS" : curSel === "USD" || curSel === "USC" ? "USD" : /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS" : /dolar|usd|u\$s|us\$|mep|cable|^[dc]$/.test(monTxt) ? "USD" : /[DC]$/.test(tk.raw || "") ? "USD" : null;
         if (q > 0 && f) { bops.push({ t: bt || bg.t, gen: bg, side, q, price: price > 0 ? price : null, cur, f, mov: bonoMov || transf }); continue; }
       }
-      if (pareceRentaFija(tk.raw || tk.t, filaTxt)) { skip.rentaPesos.add(tk.raw || tk.t); continue; }
+      if (tk.renta || pareceRentaFija(tk.raw || tk.t, filaTxt)) { skip.rentaPesos.add(tk.raw || tk.t); continue; }
     }
     if (!S[tk.t]) { skip.sinPrecio.set(tk.t, (skip.sinPrecio.get(tk.t) || 0) + 1); if (/^[A-Z]{1,5}(\.[A-Z])?$/.test(tk.t) && !/bono|obligac|letra|caucion|\bon\b|fci|fondo/.test(norm(r.join(" ")))) skip.pend.add(tk.t); continue; }
     const f = toDate(r[mp.fecha]);

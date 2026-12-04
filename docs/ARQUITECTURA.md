@@ -101,6 +101,9 @@ Preferencias `cc.*` (moneda, tema, ocultar, cartera elegida `cc.cart.<uid>`, rec
   - dividendos: "AR$" es pesos; un cobro "en dólares" mayor que el 12 % de la tenencia (3 % si no hay columna de
     moneda) y que cierra en pesos se toma en pesos; si las compras vinieron con la moneda cruzada, los dividendos también;
   - reportes de resultados (compra y venta en la misma fila) se abren en compras y ventas; los de tenencia se avisan;
+  - instrumento con código entre paréntesis ("ON PAMPA ENERGIA CL.27 (MGCTO)"): manda el código; si la fila es renta
+    fija (ON, bono, letra) nunca se adivina una acción por el nombre del emisor (caso real de Cocos: una ON de Pampa
+    se leía como 7.000 acciones de PAM);
   - brokers del exterior (columnas en inglés): sus dólares son dólares de afuera; Interactive Brokers trae secciones.
 
 ## 6. Seguridad

@@ -164,6 +164,25 @@ test.describe("Importar: nunca montos exagerados", () => {
     expect(await page.locator("#impAdd").isDisabled()).toBe(true);
   });
 
+  test("Cocos movimientos: una ON con nombre de empresa (ON PAMPA … (MGCTO)) nunca se toma como acciones", async ({ page }) => {
+    test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+    const g = (d) => d.split("-").reverse().join("-"); // dd-mm-aaaa, como Cocos
+    const h = "nroTicket;nroComprobante;fechaEjecucion;fechaLiquidacion;tipoOperacion;instrumento;moneda;mercado;cantidad;precio;montoBruto;comision;ddmm;iva;otros;total";
+    const fila = (n, d, tipo, ins, mon, q, px) => `${n};${n};${g(d)};${g(d)};${tipo};${ins};${mon};BYMA;${ar(q, 0)};${ar(px)};${ar(q * px)};0;0;0;0;${ar(q * px)}`;
+    const csv = [h,
+      fila(1, D, "Compra", "CEDEAR APPLE INC. (AAPL)", "ARS", 40, pxD),
+      fila(2, D, "Compra Dolar Mep", "ON PAMPA ENERGIA CL.27 01/04/29 USD (MGCTO)", "USD", 7000, 104.1),
+      fila(3, D, "Compra", "ON YPF S.A. REGS 1,5% V.30/09/2033 (YMCJO)", "USD", 2000, 98.5),
+      fila(4, D, "Compra", "ON TELECOM ARGENTINA CL.24 (TLCTO)", "USD", 1480, 113.25),
+      fila(5, D, "Recibo De Cobro", "FCI COCOS AHORRO", "ARS", 1, 1000),
+    ].join("\n") + "\n";
+    const sum = await subir(page, csv);
+    expect(sum).not.toMatch(/PAM\b|YPF el/);
+    await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
+    const L = await page.evaluate(() => window.__mia.list().map((e) => [e.t, e.q]));
+    expect(L, JSON.stringify(L)).toEqual([["AAPL", 2]]);
+  });
+
   test("dividendo en pesos sin columna de moneda: no se toma como dólares", async ({ page }) => {
     test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
     const divArs = 0.25 * MEP[D2] * 2; // US$ 0,50 en pesos (2 acciones de AAPL)
