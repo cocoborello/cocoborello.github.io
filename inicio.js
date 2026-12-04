@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612040148";
-import { abrirFicha, barras } from "./ficha.js?v=202612040148";
+import { PUSH_KEY } from "./firebase-config.js?v=202612040209";
+import { abrirFicha, barras } from "./ficha.js?v=202612040209";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -331,7 +331,7 @@ function tuPlata(d) {
   const pr = d.pr; if (!pr) return "";
   const hoy = pr.valorAyer != null ? pr.valorHoy - pr.valorAyer : null, hoyP = pr.valorAyer ? hoy / pr.valorAyer : null;
   const vs = pr.r != null && pr.b != null ? pr.r - pr.b : null;
-  return `<section class="card ini-plata"><button type="button" class="ini-plata-in" data-ir="mia" aria-label="Ver Mi cartera">
+  return `<section class="card ini-plata"><button type="button" class="ini-plata-in" data-ir="mia">
       <span class="sub">Tu cartera</span>
       <b class="ini-saldo">${window.money(pr.valorHoy)}</b>
       <span class="ini-l"><span class="${cls(hoy)}">${hoy == null ? "" : window.money(hoy, 2, { signo: true }) + " hoy"} ${hoyP == null ? "" : `(${pc(hoyP)})`}</span></span>

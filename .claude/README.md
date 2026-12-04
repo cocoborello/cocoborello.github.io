@@ -28,3 +28,13 @@ Salvo el detector de claves (un script local de Python), son instrucciones de te
   la documentación y sumar pruebas.
 - `hooks/revisar-sintaxis.py` (adaptado de "Lint On Save" de aitmpl.com, activado en `settings.json`): después de
   cada edición revisa la sintaxis de los .js (`node --check`) y .py, y frena si hay un error.
+
+## Sumados en diciembre 2026 (revisión completa del catálogo de aitmpl.com: 2.113 componentes)
+- `skills/senior-frontend`: lista de control para toda interfaz nueva (estados vacío/cargando/error, teclado, lector de pantalla, ancho de celular, mirarlo en el navegador).
+- `skills/web-quality-audit` y `skills/core-web-vitals`: auditoría completa (velocidad, accesibilidad, SEO, buenas prácticas) y LCP/INP/CLS.
+- `skills/i18n-localization` y `agents/lingodotdev-i18n.md`: textos sin traducir y formatos por idioma (versión en inglés).
+- `skills/schema-markup`: datos estructurados para Google (la portada pública).
+- `skills/page-cro`: que la portada convierta mejor (más gente que se registra).
+- `agents/web-accessibility-checker.md`: segunda mirada de accesibilidad (WCAG).
+- `commands/web-design-reviewer.md`: revisión visual de la página abierta en el navegador.
+Descartados por no aplicar a esta app (vanilla JS, sin React/Next/Tailwind): los de React, Next.js, Vue, Svelte, Tailwind, Figma, bases de datos y nube.
