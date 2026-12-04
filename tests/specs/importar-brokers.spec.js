@@ -484,9 +484,7 @@ test("bonos que vendiste no quedan en tu cartera y los bonos van dentro de Posic
   await expect(sal.locator(".saldo-d")).toContainText("Hoy de acciones");
   const tot = await sal.locator(".saldo-bonos span").nth(2).locator("b").textContent();
   await expect(sal.locator(".saldo-v")).toHaveText(tot);
-  // y en Inicio, "Tu cartera" también suma los bonos
-  await solapa(page, "inicio");
-  await expect(page.locator(".ini-plata .ini-saldo")).toHaveText(tot, { timeout: 15_000 });
+
   expect(errores).toEqual([]);
 });
 

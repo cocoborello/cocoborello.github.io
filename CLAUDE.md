@@ -36,7 +36,7 @@ Todo en **español rioplatense neutro**, para inversores no expertos. Arquitectu
 | `index.html` | toda la estructura: encabezado, solapas (Inicio, Cartera Nasper, Mi cartera, Gráficos, Argentina, Noticias), barra de abajo (celular), apertura del toro, buscador |
 | `prefs.js` | moneda (MEP/CCL/pesos), tema, ocultar saldos; `window.money`, `window.nfAR` |
 | `app.js` | motor: carga `data/*.json`, analiza carteras (`analyze`, `plataReal`), Mi cartera, Cartera Nasper, Noticias, varias carteras, dividendos; expone `window.__datos`, `__mia`, `__show` |
-| `inicio.js` | Inicio: portada, mercado en vivo (TradingView, Binance WS, DolarApi), tu cartera, seguimiento, agenda, avisos push, recorrido, buscador global, barra de abajo |
+| `inicio.js` | Inicio: portada, mercado en vivo (TradingView, Binance WS, DolarApi), Cartera Nasper (nunca el saldo ni la cartera del usuario: eso va solo en Mi cartera), seguimiento, agenda, avisos push, recorrido, buscador global, barra de abajo |
 | `argentina.js` | solapa Argentina (lee `data/argentina.json` y `data/arg/*.json`), gráficos SVG interactivos |
 | `graficos.js` + `capa.js` + `indicadores.js` | solapa Gráficos (Lightweight Charts vendorizado): indicadores configurables, dibujos editables, perfil de volumen, calculadora de posición |
 | `fundamental.js` | ficha fundamental de cada empresa |

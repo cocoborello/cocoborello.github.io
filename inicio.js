@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612041346";
-import { abrirFicha, barras } from "./ficha.js?v=202612041346";
+import { PUSH_KEY } from "./firebase-config.js?v=202612041355";
+import { abrirFicha, barras } from "./ficha.js?v=202612041355";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -328,35 +328,7 @@ function tuPlata(d) {
       <p>Bajá el archivo de movimientos de Balanz, Cocos, IOL o Bull Market e importalo: la app arma tu cartera sola, con tu saldo como en el broker.</p>
       <div class="row-btns"><button type="button" class="btn primary" data-acc="importar">Importar de mi broker</button><button type="button" class="btn ghost" data-acc="cargar">Cargar una compra a mano</button></div></section>`;
   }
-  const pr = d.pr; if (!pr) return "";
-  const hoy = pr.valorAyer != null ? pr.valorHoy - pr.valorAyer : null, hoyP = pr.valorAyer ? hoy / pr.valorAyer : null;
-  const vs = pr.r != null && pr.b != null ? pr.r - pr.b : null;
-  return `<section class="card ini-plata"><button type="button" class="ini-plata-in" data-ir="mia">
-      <span class="sub">Tu cartera</span>
-      <b class="ini-saldo">${window.money(pr.valorHoy)}</b>
-      <span class="ini-l"><span class="${cls(hoy)}">${hoy == null ? "" : window.money(hoy, 2, { signo: true }) + " hoy"} ${hoyP == null ? "" : `(${pc(hoyP)})`}</span></span>
-      <span class="ini-l">Resultado total <b class="${cls(pr.r)}">${pc(pr.r, 1)}</b>${vs == null ? "" : ` · <span class="${cls(vs)}">${vs >= 0 ? "le ganás" : "perdés"} al S&amp;P por ${nf(Math.abs(vs) * 100, 1)} pts</span>`}</span>
-      <span class="ini-ver">Ver mi cartera ›</span></button></section>`;
-}
-
-// con bonos u ON cargados, "Tu cartera" muestra el total (acciones + bonos), igual que Mi cartera y que el broker
-function sumarBonosInicio(vA) {
-  let hay = false; try { const uid = (window.__auth && window.__auth.uid) || "anon"; hay = (JSON.parse(LS.get("cc.bonos." + uid) || "[]") || []).some((b) => b && b.t && b.vn > 0); } catch (e) { hay = false; }
-  if (!hay || !window.__modulo || !(vA >= 0)) return;
-  window.__modulo("argentina.js").then(() => window.__misBonosCartera && window.__misBonosCartera()).then((r) => {
-    const el = document.querySelector(".ini-plata .ini-saldo"); if (!r || !(r.valCCL > 0) || !el) return;
-    el.textContent = window.money(vA + r.valCCL);
-    const sub = el.parentElement.querySelector(".sub"); if (sub) sub.textContent = "Tu cartera (acciones + bonos)";
-    if (!el.parentElement.querySelector(".ini-bon")) el.insertAdjacentHTML("afterend", `<span class="ini-l ini-bon">Acciones ${window.money(vA)} · bonos y ON ${window.money(r.valCCL)} · el día y el resultado son de tus acciones</span>`);
-  }).catch(() => {});
-}
-
-function movidas(d) {
-  if (!d.mia || !d.mia.ab || !d.mia.ab.length) return "";
-  const S = d.series, G = d.grupos(d.mia).map((g) => ({ ...g, ch: varDia(S[g.t]), px: ult(S[g.t]) })).filter((g) => g.ch != null).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch)).slice(0, 5);
-  if (!G.length) return "";
-  return `<section class="card"><div class="card-h"><h2>Tus activos hoy</h2><span class="sub">los que más se movieron</span></div>
-    <ul class="lst">${G.map((g) => `<li><button type="button" data-graf="${esc(g.t)}"><span class="lst-t"><b>${esc(g.t)}</b><small>${esc(g.n || "")}</small></span>${spark(S[g.t])}<span class="lst-v"><b>US$ ${nf(g.px)}</b><small class="${cls(g.ch)}">${pc(g.ch)}</small></span></button></li>`).join("")}</ul></section>`;
+  return ""; // Inicio no muestra la cartera ni el saldo del usuario: eso está solo en Mi cartera
 }
 
 function seguimiento(d) {
@@ -389,15 +361,6 @@ function agenda(d) {
   const dia = (f) => new Intl.DateTimeFormat((window.LOC || "es-AR"), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(f + "T12:00:00Z"));
   return `<section class="card"><div class="card-h"><h2>Agenda de las próximas semanas</h2><span class="sub">de tus activos, los de la Cartera Nasper y tu lista</span></div>
     <ul class="agd">${L.slice(0, 6).map((x) => `<li><span class="agd-f">${esc(dia(x.f))}</span><span><button type="button" class="tkl" data-fund="${esc(x.t)}">${esc(x.t)}</button> ${esc(x.txt)}${quien(x.t) ? ` <small class="sub">· ${quien(x.t)}</small>` : ""}</span></li>`).join("")}</ul></section>`;
-}
-
-function dividendos(d) {
-  const P = d.divProy; if (!P || !P.filas || !P.filas.length) return "";
-  const mx = Math.max(...P.porMes, 0.01), mes = (m) => ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][+m.slice(5, 7) - 1];
-  return `<section class="card"><div class="card-h"><h2>Tus dividendos</h2><button type="button" class="btn link" data-irdiv>Ver detalle ›</button></div>
-    <p class="ini-div"><b class="pos">${window.money(P.neto)}</b> <span class="sub">netos por año (aprox.) · ${window.money(P.neto / 12)} por mes</span></p>
-    <div class="ini-dvb" aria-hidden="true">${P.porMes.map((v, i) => `<i style="height:${Math.max(4, (v / mx) * 100)}%" title="${mes(P.meses[i])}"></i>`).join("")}</div>
-    ${P.prox.length ? `<p class="sub">Próximo: <b>${esc(P.prox[0].t)}</b> el ${fd(P.prox[0].f)} (${window.money(P.prox[0].usd * 0.7)} neto)</p>` : ""}</section>`;
 }
 
 // recuadro de rendimiento de la Cartera Nasper: en el año, contra el S&P 500 con las mismas fechas, y hoy
@@ -564,7 +527,7 @@ function render() {
     // mientras bajan los precios: la portada (o el saludo) ya se ve, y se reserva el lugar para que nada salte
     const conCuenta = (d && d.logged) || (() => { try { return Object.keys(localStorage).some((k) => k.startsWith("firebase:authUser:")); } catch (e) { return false; } })();
     const top = $("iniTop");
-    if (conCuenta && !top.querySelector(".ini-top")) top.innerHTML = `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">Cargando tu cartera…</p></div>`;
+    if (conCuenta && !top.querySelector(".ini-top")) top.innerHTML = `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">Cargando…</p></div>`;
     else if (!conCuenta && !top.querySelector(".portada")) top.innerHTML = portada();
     if (!top._cab) { cablear(top); top._cab = true; }
     box.innerHTML = `<div class="ini-sk" aria-hidden="true"><i></i><i></i><i></i></div><p class="sub">Cargando el mercado…</p>`; armarVivo(); return;
@@ -573,11 +536,10 @@ function render() {
   $("iniTop").innerHTML = d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada();
   cablear($("iniTop")); $("iniTop")._cab = true;
   armarVivo();
-  box.innerHTML = `<div class="ini-grid"><div class="ini-col">${d.logged ? tuPlata(d) : ""}${cocoRend(d)}${movidas(d)}${seguimiento(d)}</div>
-    <div class="ini-col">${accesos(d)}${pasos(d)}${avisos(d)}${dividendos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
+  box.innerHTML = `<div class="ini-grid"><div class="ini-col">${cocoRend(d)}${d.logged ? tuPlata(d) : ""}${seguimiento(d)}</div>
+    <div class="ini-col">${accesos(d)}${pasos(d)}${avisos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
   cablear(box);
   cablearAvisos(d);
-  if (d.logged && d.pr) sumarBonosInicio(d.pr.valorHoy);
   armado = true;
   if (d.logged) setTimeout(recorrido, 600);
 }
@@ -592,7 +554,6 @@ function accion(k) {
 }
 function cablear(box) {
   box.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => ir(b.dataset.ir)));
-  box.querySelectorAll("[data-irdiv]").forEach((b) => (b.onclick = () => ir("mia", '#dMia [data-k="divCard"]')));
   box.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => accion(b.dataset.acc)));
   box.querySelectorAll("[data-paso]").forEach((b) => (b.onclick = () => accion(b.dataset.paso)));
   box.querySelectorAll("[data-fav]").forEach((b) => (b.onclick = () => { setFavs([b.dataset.fav].concat(favs().filter((x) => x !== b.dataset.fav))); render(); }));

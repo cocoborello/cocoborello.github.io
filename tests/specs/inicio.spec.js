@@ -53,12 +53,14 @@ test("con Wall Street cerrado se ven los últimos valores de índices y sectores
   expect(errores).toEqual([]);
 });
 
-test("con sesión y cartera: saldo, activos del día, accesos rápidos", async ({ page }) => {
+test("con sesión y cartera: Inicio no muestra la cartera ni el saldo del usuario (eso está en Mi cartera), sí la Cartera Nasper", async ({ page }) => {
   await abrir(page); await sesion(page);
   await page.evaluate(() => { window.__setMia([{ id: "a", data: { t: "NVDA", f: "2025-06-02", px: 120, q: 3 } }, { id: "b", data: { t: "MELI", f: "2025-06-02", px: 1900, q: 1 } }]); window.__show("inicio"); });
-  await expect(page.locator(".ini-saldo")).toContainText("US$");
+  await expect(page.locator(".ini-acc")).toBeVisible();
   await expect(page.locator(".portada")).toHaveCount(0);
-  await expect(page.locator(".lst").first()).toContainText("NVDA");
+  await expect(page.locator(".ini-saldo, .ini-plata, .ini-div")).toHaveCount(0);
+  await expect(page.locator("#ini")).not.toContainText(/Tus activos hoy|Tus dividendos|Tu cartera/);
+  await expect(page.locator(".cr")).toContainText("Cartera Nasper");
   await page.click('[data-acc="importar"]');
   await expect(page.locator("#impSec")).toBeVisible();
 });

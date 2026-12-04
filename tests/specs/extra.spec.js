@@ -18,7 +18,7 @@ test("dividendos: proyección de los próximos 12 meses en Mi cartera e Inicio",
   expect(p.anual).toBeGreaterThan(0);
   expect(p.neto).toBeCloseTo(p.anual * 0.7, 6);
   await solapa(page, "inicio");
-  await expect(page.locator("#ini")).toContainText("Tus dividendos");
+  await expect(page.locator("#ini")).not.toContainText("Tus dividendos"); // los montos del usuario están solo en Mi cartera
   expect(errores).toEqual([]);
 });
 
