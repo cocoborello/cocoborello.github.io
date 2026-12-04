@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612041710";
-import { abrirFicha, barras } from "./ficha.js?v=202612041710";
+import { PUSH_KEY } from "./firebase-config.js?v=202612041719";
+import { abrirFicha, barras } from "./ficha.js?v=202612041719";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -227,7 +227,7 @@ function armarCinta() {
 // dólar MEP y CCL para la cinta aunque no estés en el Inicio (cada minuto, con la app a la vista)
 async function dolaresCinta() {
   if (document.hidden) return;
-  try { const r = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" }); if (r.ok) { window.__dolaresVivo = await r.json(); pintarCinta(); } } catch (e) { /* sin conexión */ }
+  try { const r = await fetch("https://dolarapi.com/v1/dolares", { cache: "no-store" }); if (r.ok) { window.__dolaresVivo = await r.json(); pintarCinta(); if (window.__prefsVivo) window.__prefsVivo(); } } catch (e) { /* sin conexión */ }
 }
 setTimeout(() => { armarCinta(); dolaresCinta(); }, 0);
 setInterval(dolaresCinta, 60e3);
@@ -299,7 +299,7 @@ async function dolares() {
       const ant = (h) => { const f = (h || []).filter(([x]) => { const w = new Date(x + "T12:00:00Z").getUTCDay(); return w && w !== 6 && x < new Date().toISOString().slice(0, 10); }); return f.length ? f[f.length - 1][1] : null; };
       refDol.bolsa = ant(d.mepH); refDol.contadoconliqui = ant(d.cclH);
       L.forEach((x) => { const k = x.casa; if (!$("mk-" + k) || !(x.venta > 0)) return; const ref = refDol[k]; pintarMk(k, x.venta, ref ? x.venta / ref - 1 : null, (v) => "$ " + nf(v, 0)); });
-      window.__dolaresVivo = L; pintarCinta();
+      window.__dolaresVivo = L; pintarCinta(); if (window.__prefsVivo) window.__prefsVivo();
       const mep = (L.find((x) => x.casa === "bolsa") || {}).venta, of = (L.find((x) => x.casa === "oficial") || {}).venta, br = $("mkBrecha");
       if (br && mep > 0 && of > 0) { br.querySelector(".mk-v").textContent = pc(mep / of - 1); br.querySelector(".mk-c").textContent = `oficial $ ${nf(of, 0)}`; }
     }

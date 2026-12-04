@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041710";
-import { renderEmpresas } from "./empresas.js?v=202612041710";
-import { abrirFicha, barras } from "./ficha.js?v=202612041710";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041719";
+import { renderEmpresas } from "./empresas.js?v=202612041719";
+import { abrirFicha, barras } from "./ficha.js?v=202612041719";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -984,7 +984,29 @@ function cargarExtra(ts) {
 let MEPH = null, CCLH = null;
 const atH = (H, d) => { if (!H || !H.length || H[0][0] > d) return H && H.length ? H[0][1] : null; let lo = 0, hi = H.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (H[m][0] <= d) lo = m; else hi = m - 1; } return H[lo][1]; };
 // dólar MEP y CCL de hoy en vivo (DolarApi), para que el saldo de hoy use el dólar de hoy y no el del cierre anterior
-const dolarVivo = (casa) => { const L = window.__dolaresVivo, x = Array.isArray(L) ? L.find((y) => y.casa === casa) : null; return x && x.venta > 0 ? +x.venta : null; };
+// dólar MEP "como el broker": el que sale de los bonos en vivo (AL30 en pesos ÷ AL30D en dólares, y GD30), que es el que
+// usan Balanz, Cocos e IOL para pasar la tenencia a dólares. DolarApi puede estar unos pesos arriba o abajo (0,5 % =
+// US$ 70 en una cartera de US$ 13.000): ese era el resto de la diferencia con el saldo del broker.
+let MEPB = null;
+function mepBonos(L) {
+  if (!Array.isArray(L)) return; const m = {}; L.forEach((x) => { if (x && x.symbol && +x.c > 0) m[x.symbol] = +x.c; });
+  const v = [["AL30", "AL30D"], ["GD30", "GD30D"]].map(([a, d]) => (m[a] && m[d] ? m[a] / m[d] : null)).filter((x) => x > 100);
+  if (!v.length) return; const x = v.length === 2 ? (v[0] + v[1]) / 2 : v[0];
+  const ref = dolarApi("bolsa") || PREF.mep; if (ref && Math.abs(Math.log(x / ref)) > 0.05) return; // un dato raro: queda DolarApi
+  MEPB = x; window.__mepBonos = x; prefsVivo();
+}
+// Los montos se muestran con PREF.mep y PREF.ccl (prefs.js), que arrancan con el cierre de AYER (data/mep.json). Con los
+// precios de hoy eso mezclaba dólares de dos días: si el MEP se movió, el saldo "como tu broker" quedaba corrido (justo
+// lo que se veía contra Balanz). Apenas llegan los dólares de hoy, pasan a ser los de PREF.
+function prefsVivo() {
+  const c = dolarApi("contadoconliqui"), m = dolarVivo("bolsa"); let cambio = false;
+  if (c > 0 && PREF.ccl !== c && (!PREF.ccl || Math.abs(Math.log(c / PREF.ccl)) < 0.15)) { PREF.ccl = c; PREF.cclF = today(); cambio = true; }
+  if (m > 0 && PREF.mep !== m && (!PREF.mep || Math.abs(Math.log(m / PREF.mep)) < 0.15)) { PREF.mep = m; PREF.mepF = today(); cambio = true; }
+  if (cambio) document.dispatchEvent(new CustomEvent("prefs", { detail: "mep" }));
+}
+window.__prefsVivo = prefsVivo;
+const dolarApi = (casa) => { const L = window.__dolaresVivo, x = Array.isArray(L) ? L.find((y) => y.casa === casa) : null; return x && x.venta > 0 ? +x.venta : null; };
+const dolarVivo = (casa) => (casa === "bolsa" && MEPB) || dolarApi(casa);
 function Kd(d) {
   const v = PREF.mon3 ? PREF.mon3() : "ccl", hoyD = d >= today();
   const c = (hoyD && dolarVivo("contadoconliqui")) || atH(CCLH, d), m = (hoyD && dolarVivo("bolsa")) || atH(MEPH, d);
@@ -1099,6 +1121,7 @@ async function cargarVivo() {
     fetch("https://data912.com/live/usa_stocks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch("https://data912.com/live/arg_stocks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch("https://data912.com/live/arg_cedears", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch("https://data912.com/live/arg_bonds", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((L) => { mepBonos(L); }).catch(() => null),
   ]);
   // CEDEARs en pesos de BYMA: con eso se valúa el saldo "como tu broker" (ver precioBroker)
   if (Array.isArray(ce)) { const m = {}; ce.forEach((x) => { const t = String((x && x.symbol) || ""); if (/^[A-Z]{1,6}$/.test(t) && +x.c > 0) m[t] = +x.c; }); if (Object.keys(m).length) CEDV = m; }

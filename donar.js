@@ -1,7 +1,7 @@
 // Donaciones con monto libre. La app no cobra ni guarda claves: muestra los alias (pesos y dólares) para transferir y abre los links
 // que el dueño crea (data/donar.json): "Tu link" de Mercado Pago y un link internacional (Ko-fi o PayPal).
 // Si no hay nada cargado, no se muestra la sección. Más adelante: plan premium (necesita un servidor: .claude/README.md).
-import { abrirFicha } from "./ficha.js?v=202612041710";
+import { abrirFicha } from "./ficha.js?v=202612041719";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // solo se aceptan links de estos sitios (si el archivo tuviera otra cosa, se ignora)
