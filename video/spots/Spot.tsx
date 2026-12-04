@@ -12,12 +12,16 @@ const ESC: Record<string, Esc[]> = {
   s2: [{ tipo: "hook2" }, { tipo: "imgs", imgs: ["cargar2"] }, { tipo: "imgs", imgs: ["pos"] }, { tipo: "imgs", imgs: ["saldo"] }, { tipo: "imgs", imgs: ["pos2", "ficha-per"] }, { tipo: "imgs", imgs: ["pos3", "ana-per"] }, { tipo: "gratis" }, { tipo: "cta" }],
   // s4: para pauta paga. Sin respiro al principio: el gancho (la inflación contra tu plata) se ve desde el cuadro 0
   s4: [{ tipo: "hookInf" }, { tipo: "imgs", imgs: ["s4-cargar"] }, { tipo: "imgs", imgs: ["s4-saldo"] }, { tipo: "imgs", imgs: ["s4-inf", "s4-plata"] }, { tipo: "imgs", imgs: ["s4-inicio", "s4-graf"] }, { tipo: "gratis", sub: "Sin tarjeta · Con cualquier broker" }, { tipo: "cta" }],
+  // s5: la misma idea sin locución (música y textos grandes: en Shorts mucha gente mira sin sonido)
+  s5: [{ tipo: "hookInf" }, { tipo: "imgs", imgs: ["s4-cargar"] }, { tipo: "imgs", imgs: ["s4-saldo"] }, { tipo: "imgs", imgs: ["s4-inf", "s4-plata"] }, { tipo: "imgs", imgs: ["s5-news"] }, { tipo: "imgs", imgs: ["s5-graf"] }, { tipo: "imgs", imgs: ["s5-fund"] }, { tipo: "gratis", sub: "Sin tarjeta · Con cualquier broker" }, { tipo: "cta" }],
   s3: [{ tipo: "imgs", imgs: ["arg-kpi", "arg-riesgo"] }, { tipo: "imgs", imgs: ["portada"] }, { tipo: "imgs", imgs: ["graf"] }, { tipo: "imgs", imgs: ["news"] }, { tipo: "imgs", imgs: ["coco-hero"] }, { tipo: "gratis", sub: "Sin tarjeta · Sin letra chica" }, { tipo: "cta" }],
 };
 // tamaño de cada captura (para el paneo de las largas)
 const TAM: Record<string, [number, number]> = { pos: [998, 3000], cargar2: [998, 2170], "coco-hero": [998, 1425], "ana-ev": [998, 1021], "ana-top": [998, 956], "ana-riesgo": [998, 1097], "ana-dd": [998, 1026], "ficha-sharpe": [982, 1830], saldo: [898, 1058], pos2: [998, 885], "ficha-per": [982, 2139], pos3: [998, 730], "ana-per": [998, 1344], "arg-kpi": [998, 809], "arg-riesgo": [998, 1005], portada: [1082, 2006], graf: [1082, 2202], news: [1082, 2202],
-  "s4-cargar": [934, 780], "s4-saldo": [858, 860], "s4-inf": [934, 1132], "s4-plata": [934, 984], "s4-graf": [998, 1900], "s4-arg": [998, 1900], "s4-inicio": [998, 1600] };
-const INMEDIATO = new Set(["s4"]); // spots que arrancan sin pausa (pauta paga: lo primero que se ve decide si se quedan)
+  "s4-cargar": [934, 780], "s4-saldo": [858, 860], "s4-inf": [934, 1132], "s4-plata": [934, 984], "s4-graf": [998, 1900], "s4-arg": [998, 1900], "s4-inicio": [998, 1600],
+  "s5-news": [998, 1760], "s5-graf": [998, 1515], "s5-fund": [998, 1660] };
+const INMEDIATO = new Set(["s4", "s5"]);
+const SIN_VOZ = new Set(["s5"]); // sin locución: la música no baja y los textos aparecen enseguida // spots que arrancan sin pausa (pauta paga: lo primero que se ve decide si se quedan)
 
 export function segmentos(id: string) {
   const L = (T as Record<string, { t: string; d: number }[]>)[id];
@@ -32,8 +36,8 @@ export function segmentos(id: string) {
   });
 }
 // la música baja mientras habla la voz (y sube con suavidad entre frases), como en una locución de radio
-const agache = (S: ReturnType<typeof segmentos>, fr: number) => {
-  let v = 1;
+const agache = (S: ReturnType<typeof segmentos>, fr: number, id = "") => {
+  let v = 1; if (SIN_VOZ.has(id)) return v;
   for (const s of S) { const a = s.desde - 4, z = s.desde + s.voz + 6; if (fr > a - 6 && fr < z + 8) v = Math.min(v, interpolate(fr, [a - 6, a, z, z + 8], [1, 0.42, 0.42, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })); }
   return v;
 };
@@ -82,14 +86,14 @@ const Marca: React.FC = () => (
 
 // subtítulo palabra por palabra (resalta "gratis" en verde y cifras/claves en celeste)
 const CLAVE = /^(S&P|500|dólares|dólar|MEP|real,?|30|treinta|métricas|riesgo|vivo|español|profesionales|broker\.?|cartera|segundo\.?)$/i;
-const Subtitulo: React.FC<{ txt: string; voz: number; ya?: boolean }> = ({ txt, voz, ya }) => {
+const Subtitulo: React.FC<{ txt: string; voz: number; ya?: boolean; rapido?: boolean }> = ({ txt, voz, ya, rapido }) => {
   const f = useCurrentFrame(), { fps } = useVideoConfig();
   const P = txt.split(" "), tot = P.reduce((s, p) => s + p.length + 2, 0);
   let acc = 0;
   return (
     <div style={{ position: "absolute", left: 60, right: 60, top: 1350, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "6px 20px" }}>
       {P.map((p, i) => {
-        const ini = ya ? i - 24 : (acc / tot) * voz * 0.92; acc += p.length + 2; // "ya": la frase entera desde el primer cuadro
+        const ini = ya ? i - 24 : rapido ? 3 + i * 3 : (acc / tot) * voz * 0.92; acc += p.length + 2; // "ya": la frase entera desde el primer cuadro
         const s = spring({ frame: f - ini, fps, config: { damping: 14, stiffness: 180 } });
         const lim = p.replace(/[¿?.,:]/g, "");
         const col = /gratis/i.test(lim) ? C.pos : CLAVE.test(lim) || /^\d/.test(lim) ? C.acc : C.ink;
@@ -237,12 +241,12 @@ export const Spot: React.FC<{ id: string }> = ({ id }) => {
     <AbsoluteFill style={{ background: C.bg, overflow: "hidden" }}>
       <Fuentes />
       <Fondo />
-      <Audio src={staticFile("musica.wav")} volume={(fr) => interpolate(fr, [0, 10, total - 30, total], [0, 0.9, 0.9, 0], { extrapolateRight: "clamp" }) * agache(S, fr)} />
+      <Audio src={staticFile("musica.wav")} volume={(fr) => interpolate(fr, [0, 10, total - 30, total], [0, 0.9, 0.9, 0], { extrapolateRight: "clamp" }) * agache(S, fr, id)} />
       {S.map((s) => (
         <Sequence key={s.i} from={s.desde} durationInFrames={s.dur}>
-          <Audio src={staticFile(`voz/${id}-${s.i}.wav`)} />
+          {!SIN_VOZ.has(id) && <Audio src={staticFile(`voz/${id}-${s.i}.wav`)} />}
           <Transicion dur={s.dur} entrada={!(s.desde === 0 && INMEDIATO.has(id))}><Escena e={s.esc} dur={s.dur} /></Transicion>
-          {s.esc.tipo !== "gratis" && s.esc.tipo !== "cta" && <Subtitulo txt={s.txt} voz={s.voz} ya={s.esc.tipo === "hookInf"} />}
+          {s.esc.tipo !== "gratis" && s.esc.tipo !== "cta" && <Subtitulo txt={s.txt} voz={s.voz} ya={s.esc.tipo === "hookInf"} rapido={SIN_VOZ.has(id)} />}
         </Sequence>
       ))}
       {S[S.length - 1].desde > f && <Marca />}
