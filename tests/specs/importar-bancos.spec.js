@@ -128,3 +128,36 @@ test.describe("Importar: bancos y brokers sin prueba propia", () => {
     });
   }
 });
+
+// Caso real (Cocos, diciembre 2026): una ON con el nombre de la empresa ("ON PAMPA ENERGIA CL.27 (MGCTO)") se leía
+// como acciones de esa empresa y la cartera saltaba de US$ 25.000 a US$ 480.000. A cada archivo argentino se le agrega
+// la compra de una ON / bono / fondo escrita de distintas formas, por 7.000 nominales, con el MISMO precio que el CEDEAR
+// (el peor caso: el precio solo no la delata) y el importe de la renta fija (cantidad × precio ÷ 100).
+// Nada de eso puede entrar a la cartera de acciones: el resultado tiene que ser el mismo que sin esa fila.
+const RENTA = ["ON APPLE INC CL.27 01/04/29 USD (APLCO)", "OBLIGACIONES NEGOCIABLES APPLE INC CLASE 5", "Apple Inc ON Clase 27", "APPLE INC 8,5 % VTO. 20/01/36", "BONO APPLE 2030", "AAPL"];
+test.describe("Importar: renta fija con nombre de empresa nunca es acciones", () => {
+  CASOS.filter(([n, c]) => typeof c === "string" && !/Schwab|Interactive/.test(n)).forEach(([nombre, contenido, esperado], i) => {
+    test(nombre, async ({ page }) => {
+      test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+      const L0 = contenido.trim().split("\n"), sep = L0[0].includes(";") ? ";" : ",";
+      const compra = L0.find((l) => /AAPL/.test(l) && /compra|boleto compra/i.test(l));
+      const ins = RENTA[i % RENTA.length];
+      const fmt = (x) => (compra.includes(ar(pxA)) ? ar(x) : en(x));
+      let on = compra.replace(fmt(pxA * 40), fmt((pxA * 7000) / 100)).replace(fmt(pxA), fmt(pxA));
+      on = on.split(sep).map((c) => (/AAPL|APPLE/i.test(c) ? (c.startsWith('"') || sep === "," ? `"${ins}"` : ins) : c.trim() === "40" ? "7000" : c)).join(sep);
+      const csv = [...L0, on].join("\n") + "\n";
+      await abrir(page); await sesion(page);
+      await solapa(page, "mia"); await page.click('#dMia [data-st="more"]').catch(() => {});
+      await page.setInputFiles("#impFile", { name: "movimientos.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+      await page.waitForFunction(() => !document.getElementById("impAdd").disabled || /No encontré|Falta elegir/.test(document.getElementById("impSum").textContent), null, { timeout: 20_000 });
+      const sum = (await page.locator("#impSum").textContent()).replace(/\s+/g, " ");
+      await page.click("#impAdd");
+      await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""), null, { timeout: 15_000 });
+      const L = await page.evaluate(() => window.__mia.list().map((e) => ({ t: e.t, q: e.q, fv: e.fv })));
+      const r = {};
+      L.forEach((e) => { r[e.t] = r[e.t] || { abierta: 0, vendida: 0 }; r[e.t][e.fv ? "vendida" : "abierta"] += e.q || 0; });
+      for (const k in r) { r[k].abierta = +r[k].abierta.toFixed(4); r[k].vendida = +r[k].vendida.toFixed(4); }
+      expect(r, `${ins} · ${on} · ${sum}`).toEqual(esperado);
+    });
+  });
+});

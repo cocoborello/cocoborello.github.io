@@ -192,6 +192,19 @@ function pickTicker(raw, S) {
   const todos = pickTicker1(raw, S, true);
   return todos.find((x, i) => (i === 0 || x.raw.length >= 3) && (S[x.t] || ALIAS[x.raw] || x.usd)) || todos[0] || null;
 }
+// renta fija o fondo escrito con el nombre del emisor ("ON PAMPA ENERGIA CL.27 01/04/29", "Obligaciones Negociables YPF",
+// "Pampa Energía ON Clase 27", "TELECOM 8,5 % VTO. 20/01/36", "FCI Galicia Ahorro"): nunca es la acción de esa empresa.
+// "ON" solo (o "CEDEAR ON SEMICONDUCTOR") es la acción ON Semiconductor.
+function esRentaFijaTxt(up) {
+  up = String(up || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  if (!/\s/.test(up) || /^(CEDEAR|CEDEARS|ACCION|ACCIONES|ACC\.?|ADR|ETF)\b/.test(up)) return false;
+  return /^(ON|O\.N\.?|ONS)\s/.test(up) || /\sON(\s+(CL|CLASE|SERIE|S)\b|\s*$)/.test(up)
+    || /\b(OBLIG|OBLIGACION|OBLIGACIONES|BONO|BONOS|LETRA|LETRAS|LECAP|LECAPS|BONCAP|BONTE|BONCER|BOPREAL|FIDEICOMISO|VDF|FCI|FONDO|FONDOS|CAUCION)\b/.test(up)
+    || /\bVALOR(ES)? DE DEUDA\b|\bNEGOCIABLE/.test(up)
+    || /\b(VTO|VENC|VENCE|V)\.?\s*\d{1,2}\/\d{1,2}\/\d{2,4}/.test(up)
+    || /\bCL(ASE)?\.?\s*\d+\b/.test(up) && /\d{1,2}\/\d{1,2}\/\d{2,4}|\d\s*%/.test(up)
+    || /\d([.,]\d+)?\s*%/.test(up);
+}
 function pickTicker1(raw, S) {
   const out = [];
   const up = String(raw).toUpperCase().trim();
@@ -200,7 +213,7 @@ function pickTicker1(raw, S) {
   const pars = [...up.matchAll(/\(([A-Z][A-Z0-9.\-]{0,9})\)/g)].map((m) => m[1]).filter((x) => !SKIPWORDS.has(x.replace(/[^A-Z0-9]/g, "")));
   const par = pars.length ? [null, pars[pars.length - 1]] : null;
   // renta fija (ON, bonos, letras): nunca se adivina una acción por el nombre de la empresa emisora
-  const rentaFija = /^(ON|O\.N\.?|OBLIGACI|BONO|BONOS|LETRA|LETRAS|LECAP|BONCAP|BONTE|BONCER|BOPREAL|VALOR(ES)? DE DEUDA)\b/.test(up);
+  const rentaFija = esRentaFijaTxt(up);
   const toks = par ? [par[1]] : up.split(/[\s,;:|/()\-–]+/);
   for (let tk of toks) {
     tk = tk.replace(/[^A-Z0-9.]/g, "").replace(/\.(BA|BCBA|BYMA)$/, "").replace(/\.+$/, ""); // MSFT.BA → MSFT · "DIV." → "DIV"
@@ -528,7 +541,9 @@ async function run() {
       : /peso|ars|^a?r?\$$/.test(monTxt) ? "ARS"
       : tk.usd === "C" ? "USC" : tk.usd ? "USD" : null;
     const imp = mp.importe != null ? Math.abs(toNum(r[mp.importe], style)) : NaN; // con comisiones e impuestos
-    ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 ? imp : null, mon: monTxt });
+    // bonos y ON cotizan cada 100 nominales: el importe da cantidad × precio ÷ 100. Una acción nunca: se decide con el mercado
+    const por100 = imp > 0 && Math.abs(Math.log(imp / ((q * price) / 100))) < Math.log(1.04);
+    ops.push({ side, t: tk.t, raw: tk.raw, f, q, price, cur, ratio: tk.ratio, imp: imp > 0 && !por100 ? imp : null, mon: monTxt, por100, txt: String(r[mp.ticker] || "") });
   }
   // movimientos de títulos (ingreso / egreso / transferencia): muchos brokers anotan, además del boleto, la entrada o
   // salida de los títulos de esa misma compra o venta. Ese reflejo NO es otra operación: si hay un boleto del mismo
@@ -577,7 +592,7 @@ async function run() {
   //     con la cantidad total y el precio promedio ponderado.
   const filas = ops.length, merged = new Map();
   for (const o of ops) {
-    const k = [o.side, o.t, o.f, o.cur || "", o.ratio || ""].join("|");
+    const k = [o.side, o.t, o.f, o.cur || "", o.ratio || "", o.por100 ? "100" : ""].join("|"); // una fila "cada 100 nominales" no se mezcla
     const m = merged.get(k);
     if (!m) { merged.set(k, { ...o }); continue; }
     const q = m.q + o.q;
@@ -598,12 +613,18 @@ async function run() {
   // una acción de afuera) tiene que dar un valor posible (de 1 a 500). Si da menos de 1, el precio es demasiado alto
   // para esa moneda: pasó con precios en pesos rotulados "dólares" (cada CEDEAR quedaba como 1.400 acciones) y con
   // la columna precio trayendo el total. Se prueba la otra moneda y, si no, el precio dividido por la cantidad.
-  const monedaCorregida = new Set(), totalCorregido = new Set();
+  const monedaCorregida = new Set(), totalCorregido = new Set(), precio100 = new Set();
   {
     const multC = (o, cur) => (cur === "USC" ? 1 : cur === "USD" ? (ccl(o.f) && mep(o.f) ? ccl(o.f) / mep(o.f) : CCL_MEP) : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null));
     const rDe = (o, cur, px) => { const u = at(o.t, o.f), m = multC(o, cur); return u && m && px > 0 ? (u * m) / px : null; };
     const ok = (o, r) => r != null && (r > 0.8 && r < 1.25 || !!snap(r) || (CEDEAR[o.t] && Math.abs(Math.log(r / CEDEAR[o.t])) < 0.15));
     const imposible = (r) => r != null && (r < 0.8 || r > 650);
+    // precio cada 100 nominales en una "acción": si el activo tiene un ratio conocido y precio ÷ 100 cierra con el
+    // mercado, fue el precio exportado ×100; si no, es un bono u ON con el nombre de la empresa → no se carga como acción
+    for (let i = ops.length - 1; i >= 0; i--) { const o = ops[i]; if (!o.por100 || o.transf) continue;
+      const rc = o.ratio || CEDEAR[o.t], r1 = rDe(o, o.cur, o.price / 100);
+      if (rc && r1 && Math.abs(Math.log(r1 / rc)) < Math.log(1.25)) { o.price /= 100; o.imp = o.q * o.price; precio100.add(o.t); continue; }
+      skip.rentaPesos.add((o.txt.match(/\(([A-Z0-9]{2,10})\)\s*$/) || [])[1] || o.raw || o.t); ops.splice(i, 1); }
     ops.forEach((o) => {
       if (o.transf) return; // también si la moneda se eligió a mano: un ratio imposible es imposible
       // con ratio fijo (acciones porteñas, ADR conocidos) se compara contra ese; si no, contra cualquier ratio posible
@@ -771,6 +792,7 @@ async function run() {
       txt += dias > 60 ? `<div class="imp-pend"><b>Este archivo va del ${fd(fs2[0])} al ${fd(f1)}.</b> Si compraste o vendiste después, esas operaciones no están: importá también los movimientos posteriores con <b>"Agregar"</b> (no se duplica nada).</div>`
         : ` <span class="sub">El archivo va del ${fd(fs2[0])} al ${fd(f1)}.</span>`; } }
   if (monedaCorregida.size) txt += ` <span class="sub">En ${esc([...monedaCorregida].join(", "))} el archivo dice una moneda pero el precio es de otra (por ejemplo, pesos rotulados como dólares): usé la que coincide con el precio de mercado de ese día.</span>`;
+  if (precio100.size) txt += ` <span class="sub">En ${esc([...precio100].join(", "))} el precio venía multiplicado por 100 (el importe lo confirma): lo dividí por 100.</span>`;
   if (totalCorregido.size) txt += ` <span class="sub">En ${esc([...totalCorregido].join(", "))} la columna de precio traía el total de la operación: lo dividí por la cantidad.</span>`;
   if (ratioCorregido.size) txt += ` <span class="sub">Ajusté el ratio de ${esc([...ratioCorregido].join(", "))} con el precio que pagaste (la tabla de ratios no coincidía).</span>`;
   txt += bonosTxt;
@@ -935,7 +957,7 @@ function skipText(s, start) {
   const rp = [...(s.rentaPesos || [])], sp = [...s.sinPrecio.keys()].filter((t) => !s.pend.has(t) && !rp.includes(t));
   const ven = Object.entries(s.vencidos || {});
   if (ven.length) parts.push(ven.slice(0, 8).map(([t, d]) => `${esc(t)} (cotizó por última vez el ${fd(d)})`).join(", ") + `: ${ven.length === 1 ? "ya venció o dejó" : "ya vencieron o dejaron"} de cotizar, así que no ${ven.length === 1 ? "se suma" : "se suman"}`);
-  if (rp.length) parts.push(`${lista(rp)}: fondos u otros activos que no cotizan en BYMA hoy`);
+  if (rp.length) parts.push(`${lista(rp)}: bonos, ON, fondos u otros activos que la app no sigue (no se cargan como acciones)`);
   if (sp.length) parts.push(`${lista(sp)}: activos sin precio en la app`);
   if (s.otros) parts.push(`${s.otros} ${s.otros === 1 ? "movimiento" : "movimientos"} de dinero que no son compras ni ventas (depósitos, cobros de cupones, cauciones, impuestos…): no hace falta importarlos`);
   if (s.fecha) parts.push(`${s.fecha} filas sin fecha válida`);

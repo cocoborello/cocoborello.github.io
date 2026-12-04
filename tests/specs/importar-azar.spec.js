@@ -102,6 +102,19 @@ function generar(seed) {
     const acc = filas.filter((f) => f.t === t && f.d < d && (f.tipo === "C" || f.tipo === "V")).reduce((x, f) => x + (f.tipo === "C" ? 1 : -1) * f.q / CED[t], 0), usd = Math.max(0.01, Math.round(acc * cierre(t, d) * 0.003 * 100) / 100);
     const enPesos = fmt.divPesos && MEP[d];
     filas.push({ d, tipo: "DIV", t, tkTxt: t, q: 0, px: 0, mon: enPesos ? "ARS" : "USD", imp: enPesos ? Math.round(usd * MEP[d] * 100) / 100 : usd }); divs.add(t + "|" + d); divAmt[t + "|" + d] = usd; } }
+  // ON / bono / fondo con el nombre de una empresa de la cartera (caso real de Cocos: "ON PAMPA ENERGIA CL.27 (MGCTO)"
+  // se leía como 7.000 acciones de PAM). Peor caso: el precio es el del CEDEAR ese día. Nunca puede entrar como acción.
+  if (tks.length && si(0.5)) {
+    const t = uno(tks), d = uno(fechas), us = cierre(t, d);
+    if (us > 0) {
+      const nom = String((PR.nombres || {})[t] || t).toUpperCase().split(/[\s,.]+/)[0] || t, cod = (t.slice(0, 3) + "XO").replace(/[^A-Z]/g, "X");
+      const variantes = [`ON ${nom} CL.27 01/04/29 USD (${cod})`, `OBLIGACIONES NEGOCIABLES ${nom} CLASE 5`, `${nom} ON Clase 12`, `${nom} 8,5 % VTO. 20/01/36`, `BONO ${nom} 2030`];
+      const desnudo = fmt.conImporte && !fmt.sinPrecio && !fmt.precioTotal; // solo el importe ÷ 100 la delata
+      const tkTxt = desnudo && si(0.3) ? tkLocal(t) : uno(variantes), enMep = si(0.5);
+      const q = 1000 * (1 + Math.floor(R() * 9)), px = enMep ? (us * CCL[d]) / CED[t] / MEP[d] : (us * CCL[d]) / CED[t];
+      filas.push({ d, tipo: "C", t: null, tkTxt, q, px, mon: enMep ? "USD" : "ARS", imp: (q * px) / 100, renta: true });
+    }
+  }
   // ruido: lo que no es compra ni venta no tiene que contar nunca
   const ruido = [["Depósito de fondos", "", "ARS"], ["Caución colocadora", "", "ARS"], ["Suscripción FCI", "FCI PREMIER RENTA", "ARS"], ["Retención impuesto", "", "ARS"], ["Transferencia", "", "USD"], ["Rescate FCI", "FCI BALANZ AHORRO", "ARS"]];
   const nr = Math.floor(R() * 5);

@@ -103,7 +103,12 @@ Preferencias `cc.*` (moneda, tema, ocultar, cartera elegida `cc.cart.<uid>`, rec
   - reportes de resultados (compra y venta en la misma fila) se abren en compras y ventas; los de tenencia se avisan;
   - instrumento con código entre paréntesis ("ON PAMPA ENERGIA CL.27 (MGCTO)"): manda el código; si la fila es renta
     fija (ON, bono, letra) nunca se adivina una acción por el nombre del emisor (caso real de Cocos: una ON de Pampa
-    se leía como 7.000 acciones de PAM);
+    se leía como 7.000 acciones de PAM). Renta fija y fondos se reconocen por el texto en cualquier parte
+    (`esRentaFijaTxt`: ON, obligaciones negociables, bono, letra, FCI, cupón con %, vencimiento, "Clase 27");
+  - precio cada 100 nominales: si el importe da cantidad × precio ÷ 100, la fila es renta fija y no entra como acción
+    (no se une con otras filas del mismo día); solo si el activo tiene ratio conocido y precio ÷ 100 cierra con el
+    mercado, se toma como precio exportado ×100 y se corrige. Lo prueban `importar-bancos` (una ON con el nombre de la
+    empresa en cada formato de broker) y `importar-azar` (ON con nombre de empresa al precio del CEDEAR);
   - brokers del exterior (columnas en inglés): sus dólares son dólares de afuera; Interactive Brokers trae secciones.
 
 ## 6. Seguridad

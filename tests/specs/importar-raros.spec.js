@@ -183,6 +183,13 @@ test.describe("Importar: nunca montos exagerados", () => {
     expect(L, JSON.stringify(L)).toEqual([["AAPL", 2]]);
   });
 
+  test("precio de una acción exportado ×100 (el importe lo confirma): se divide por 100, no se toma como bono", async ({ page }) => {
+    test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+    const sum = await subir(page, `Fecha;Tipo;Ticker;Cantidad;Precio;Importe;Moneda\n${F.dma(D)};Compra;AAPL;40;${ar(pxD * 100)};${ar(pxD * 40)};Pesos\n`);
+    expect(sum).toMatch(/multiplicado por 100/);
+    expect(await guardarY(page)).toBeCloseTo(2, 4);
+  });
+
   test("dividendo en pesos sin columna de moneda: no se toma como dólares", async ({ page }) => {
     test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
     const divArs = 0.25 * MEP[D2] * 2; // US$ 0,50 en pesos (2 acciones de AAPL)
