@@ -1,6 +1,6 @@
 // Cartera Nasper → Análisis → "Las empresas de la cartera": un gráfico limpio de cada empresa (sin indicadores),
 // con una línea horizontal en el precio al que compró la Cartera Nasper, y debajo su análisis fundamental completo.
-import { renderFundamental } from "./fundamental.js?v=202612041623";
+import { renderFundamental } from "./fundamental.js?v=202612041626";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fd = (f) => { const [y, m, d] = String(f).split("-"); return `${d}/${m}/${y.slice(2)}`; };

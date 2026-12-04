@@ -10,6 +10,10 @@ test("la app abre en Inicio con la portada y el mercado de hoy", async ({ page }
   await expect(page.locator("#pmIdx .pm-i")).toHaveCount(5); // S&P 500, Nasdaq, Dow, VIX y Bitcoin
   await expect(page.locator("#pmIdx [data-pk=\"BTC-USD\"] .pm-n")).toHaveText("Bitcoin");
   await expect(page.locator("#mk-bolsa")).toContainText("Dólar MEP");
+  // Bitcoin una sola vez (arriba); en la fila de los dólares va el riesgo país
+  await expect(page.locator("#mk-btc")).toHaveCount(0);
+  await expect(page.locator("#mk-rp")).toContainText("Riesgo país");
+  await expect(page.locator("#mk-rp .mk-v")).toContainText("pb");
   await page.click('.portada .port-f [data-ir="graf"]');
   await expect(page.locator("#p-graf")).toBeVisible();
   expect(errores).toEqual([]);
@@ -168,7 +172,7 @@ test("Argentina se actualiza en vivo (dólares, acciones, bonos y riesgo país)"
   await solapa(page, "arg");
   await expect(page.locator(".ag-vivo")).toContainText("en vivo");
   await expect(page.locator("#ag-dolares")).toContainText("1.725");
-  await expect(page.locator(".mk", { hasText: "Riesgo país" })).toContainText("900");
+  await expect(page.locator("#p-arg .mk", { hasText: "Riesgo país" })).toContainText("900");
   await page.click('[data-ags="acc"]');
   await expect(page.locator("#agHm .mc-t", { hasText: "GGAL" })).toContainText("+7,5%");
   await page.click('[data-ags="usd"]');

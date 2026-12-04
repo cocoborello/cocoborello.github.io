@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612041623";
-import { abrirFicha, barras } from "./ficha.js?v=202612041623";
+import { PUSH_KEY } from "./firebase-config.js?v=202612041626";
+import { abrirFicha, barras } from "./ficha.js?v=202612041626";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -113,7 +113,7 @@ function armarVivo() {
         <div class="pm-card pm-mov" id="pmMov"><h3>Los que más se mueven <span class="sub">del S&amp;P 500, hoy</span></h3><div class="pm-cont"></div></div>
       </div>
       <div class="pm-fx">
-        ${[["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["BTC", "Bitcoin", "btc"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}<i class="mk-live" aria-hidden="true"></i></span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
+        ${[["", "Dólar MEP", "bolsa"], ["", "Dólar CCL", "contadoconliqui"], ["", "Riesgo país", "rp"]].map(([t, n, k]) => `<${t ? `button type="button" data-graf="${t}"` : `button type="button" data-irarg`} class="mk" id="mk-${k}"><span class="mk-n">${n}${k === "rp" ? "" : '<i class="mk-live" aria-hidden="true"></i>'}</span><b class="mk-v">…</b><span class="mk-c"></span></button>`).join("")}
         <button type="button" class="mk pm-brecha" id="mkBrecha" aria-haspopup="dialog"><span class="mk-n">Brecha MEP vs. oficial</span><b class="mk-v">…</b><span class="mk-c sub"></span></button>
       </div></section>`;
     box.querySelectorAll("[data-irarg]").forEach((b) => (b.onclick = () => window.__show && window.__show("arg")));
@@ -134,7 +134,6 @@ const humor = (vix) => (vix == null ? null : vix < 14 ? ["Calma total", "pos"] :
 function pintarPulso() {
   const V = window.__vivo; if (!V || !V.p || !$("pmIdx")) return;
   const P = V.p, A = V.a || {}, ch = (k) => (P[k] > 0 && A[k] > 0 ? P[k] / A[k] - 1 : null), d = window.__datos ? window.__datos() : {};
-  if (!(CR.BTC && CR.BTC.p) && P["BTC-USD"] > 0) pintarMk("btc", P["BTC-USD"], A["BTC-USD"] > 0 ? P["BTC-USD"] / A["BTC-USD"] - 1 : null, (x) => "US$ " + nf(x, 0)); // sin Binance
   pintarIdx(".pm-i");
   // termómetro: de todas las acciones de Wall Street que cotizan hoy, cuántas suben y cuántas bajan
   const T = Object.keys(P).filter((k) => /^[A-Z][A-Z.]{0,5}$/.test(k) && !k.endsWith(".BA")), cs = T.map(ch).filter((x) => x != null);
@@ -251,6 +250,18 @@ function pintarCinta() {
   document.querySelectorAll(".cinta .ct-i").forEach((el) => { el.hidden = !val[el.dataset.ck]; });
 }
 document.addEventListener("vivo", () => pintarCinta());
+// riesgo país (en la fila de los dólares; Bitcoin ya está arriba, en "El mercado en vivo"): el último cierre que baja el
+// Action a data/argentina.json y, si responde, el dato del día de ArgentinaDatos. Que baje es bueno (verde).
+let RPB = null;
+async function pintarRP() {
+  const el = $("mk-rp"); if (!el) return;
+  if (!RPB) RPB = fetch("data/argentina.json").then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.riesgo) || null).catch(() => null);
+  const base = await RPB; let v = base && base.v, ch = base && base.ch != null ? base.ch : null;
+  try { const r = await fetch("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais/ultimo", { cache: "no-store" }); if (r.ok) { const x = await r.json(); if (x && x.valor > 0 && base && x.fecha && String(x.fecha).slice(0, 10) > base.f) { ch = x.valor - base.v; v = x.valor; } } } catch (e) { /* queda el cierre */ }
+  if (!(v > 0)) return;
+  el.querySelector(".mk-v").textContent = nf(v, 0) + " pb";
+  const c = el.querySelector(".mk-c"); c.className = "mk-c " + (ch == null || ch === 0 ? "" : ch < 0 ? "pos" : "neg"); c.textContent = ch == null ? "puntos básicos" : `${ch < 0 ? "▼" : ch > 0 ? "▲" : ""} ${nf(Math.abs(ch), 0)} pb`;
+}
 function pintarMk(k, v, ch, fmt) {
   const el = $("mk-" + k); if (!el || v == null) return;
   const b = el.querySelector(".mk-v"), prev = parseFloat(el.dataset.v || "NaN");
@@ -262,7 +273,7 @@ function conectarBTC() {
   if (ws && ws.readyState <= 1) return;
   try {
     ws = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@miniTicker");
-    ws.onmessage = (e) => { if (Date.now() - wsT < 1000) return; wsT = Date.now(); try { const x = JSON.parse(e.data); const c = +x.c, o = +x.o; CR.BTC = { p: c, ch: o ? c / o - 1 : null }; pintarMk("btc", c, CR.BTC.ch, (v) => "US$ " + nf(v, 0)); pintarIdx('[data-pk="BTC-USD"]'); } catch (er) { /* dato raro */ } };
+    ws.onmessage = (e) => { if (Date.now() - wsT < 1000) return; wsT = Date.now(); try { const x = JSON.parse(e.data); const c = +x.c, o = +x.o; CR.BTC = { p: c, ch: o ? c / o - 1 : null }; pintarIdx('[data-pk="BTC-USD"]'); } catch (er) { /* dato raro */ } };
     ws.onclose = () => { ws = null; if (!$("p-inicio").hidden && document.visibilityState === "visible") setTimeout(conectarBTC, 5000); };
   } catch (e) { ws = null; }
 }
@@ -295,6 +306,7 @@ async function dolares() {
     else dolCierre();
   } catch (e) { dolCierre(); } // sin el servicio en vivo: el último cierre que ya tiene la app
   dolCorre = false;
+  pintarRP();
   clearTimeout(dolT); dolT = setTimeout(dolares, 60e3);
 }
 // referencia del blue y el oficial: historia que baja la solapa Argentina
