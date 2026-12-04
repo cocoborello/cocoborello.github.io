@@ -185,7 +185,7 @@ async function importarOVacio(page, archivo) {
   await page.waitForFunction(() => !document.getElementById("impAdd").disabled || /No encontr/.test(document.getElementById("impSum").textContent || ""), null, { timeout: 20_000 });
   const txt = await resumenImp(page);
   if (await page.locator("#impAdd").isEnabled()) {
-    await page.click("#impAdd");
+    await page.click("#impNext"); await page.click("#impAdd");
     await page.waitForFunction(() => /Guardado|guardad/i.test(document.getElementById("impDone").textContent || ""), null, { timeout: 15_000 }).catch(() => {});
   }
   return txt;

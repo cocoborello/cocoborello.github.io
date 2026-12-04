@@ -90,7 +90,7 @@ test.describe("Importar: archivos con formatos raros", () => {
       await page.waitForFunction(() => !document.getElementById("impAdd").disabled || /No encontré|Falta elegir/.test(document.getElementById("impSum").textContent), null, { timeout: 20_000 });
       const sum = (await page.locator("#impSum").textContent()).replace(/\s+/g, " ");
       expect(await page.locator("#impAdd").isDisabled(), sum).toBe(false);
-      await page.click("#impAdd");
+      await page.click("#impNext"); await page.click("#impAdd");
       await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""), null, { timeout: 15_000 });
       const L = await page.evaluate(() => window.__mia.list().map((e) => ({ t: e.t, f: e.f, q: e.q, px: e.px, fv: e.fv, pv: e.pv })));
       const ab = L.filter((e) => e.t === "AAPL" && e.fv == null), ve = L.filter((e) => e.t === "AAPL" && e.fv);
@@ -118,7 +118,7 @@ test.describe("Importar: nunca montos exagerados", () => {
     return (await page.locator("#impSum").textContent()).replace(/\s+/g, " ");
   };
   const csvBase = `Fecha;Tipo;Ticker;Cantidad;Precio;Moneda\n${F.dma(D)};Compra;AAPL;40;${ar(pxD)};Pesos\n`;
-  const guardarY = async (page) => { await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || "")); return page.evaluate(() => window.__mia.list().filter((e) => e.t === "AAPL" && e.fv == null).reduce((s, e) => s + e.q, 0)); };
+  const guardarY = async (page) => { await page.click("#impNext"); await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || "")); return page.evaluate(() => window.__mia.list().filter((e) => e.t === "AAPL" && e.fv == null).reduce((s, e) => s + e.q, 0)); };
 
   test("un ratio mal aprendido de una importación anterior no se vuelve a usar", async ({ page }) => {
     test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
@@ -143,7 +143,7 @@ test.describe("Importar: nunca montos exagerados", () => {
     const sum = await subir(page, `Fecha;Tipo;Ticker;Cantidad;Precio;Moneda\n${F.dma(D)};Compra;AAPL;40;0,0003;Pesos\n${F.dma(D)};Compra;MSFT;30;${ar((PR.cierres.MSFT[PR.fechas.indexOf(D)] * CCL[D]) / 30)};Pesos\n`);
     expect(sum).toMatch(/No cargué esta operación: AAPL/);
     expect(sum).toMatch(/vale hoy US\$/);
-    await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
+    await page.click("#impNext"); await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
     const L = await page.evaluate(() => window.__mia.list().map((e) => e.t));
     expect(L).toEqual(["MSFT"]);
   });
@@ -178,7 +178,7 @@ test.describe("Importar: nunca montos exagerados", () => {
     ].join("\n") + "\n";
     const sum = await subir(page, csv);
     expect(sum).not.toMatch(/PAM\b|YPF el/);
-    await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
+    await page.click("#impNext"); await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
     const L = await page.evaluate(() => window.__mia.list().map((e) => [e.t, e.q]));
     expect(L, JSON.stringify(L)).toEqual([["AAPL", 2]]);
   });
@@ -195,7 +195,7 @@ test.describe("Importar: nunca montos exagerados", () => {
     const divArs = 0.25 * MEP[D2] * 2; // US$ 0,50 en pesos (2 acciones de AAPL)
     const sum = await subir(page, `Fecha;Tipo;Ticker;Cantidad;Precio;Importe\n${F.dma(D)};Compra;AAPL;40;${ar(pxD)};-${ar(pxD * 40)}\n${F.dma(D2)};Dividendo;AAPL;;;${ar(divArs)}\n`, () => { window.__divs = {}; window.__auth.putDiv = async (id, o) => { window.__divs[id] = o; }; });
     expect(sum).toMatch(/Los dividendos de AAPL los tomé en pesos/);
-    await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
+    await page.click("#impNext"); await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
     const d = await page.evaluate(() => Object.values(window.__divs));
     expect(d.length).toBe(1);
     expect(d[0].usd).toBeCloseTo(0.5, 1);

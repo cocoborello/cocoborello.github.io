@@ -30,6 +30,7 @@ async function subir(page, files) {
   return { sum: (await page.locator("#impSum").textContent()).replace(/\s+/g, " "), msg: await page.locator("#impMsg").textContent() };
 }
 const guardar = async (page) => {
+  if (await page.locator("#impPaso3").isHidden()) await page.click("#impNext");
   await page.click("#impAdd"); await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""));
   const L = await page.evaluate(() => window.__mia.list().map((e) => ({ t: e.t, q: e.q, fv: e.fv })));
   const r = {}; L.forEach((e) => { r[e.t] = r[e.t] || { abierta: 0, vendida: 0 }; r[e.t][e.fv ? "vendida" : "abierta"] += e.q; });
@@ -78,14 +79,17 @@ test.describe("Importar: varios archivos y conciliación", () => {
 // (solo, si el archivo lo trae) y se suma al saldo de Mi cartera.
 test.describe("Importar: efectivo en la cuenta", () => {
   test.beforeEach(() => { test.skip(test.info().project.name !== "compu", "lógica, no pantalla"); });
-  const efVal = (page, m) => page.locator(`#impSum [data-imp-ef="${m}"]`).inputValue();
+  const efVal = async (page, m) => { if (await page.locator("#impPaso3").isHidden()) await page.click("#impNext"); return page.locator(`#impEf [data-imp-ef="${m}"]`).inputValue(); };
+  const efTxt = async (page) => { if (await page.locator("#impPaso3").isHidden()) await page.click("#impNext"); return (await page.locator("#impPaso3").textContent()).replace(/\s+/g, " "); };
   const saldoLbl = async (page) => { await page.waitForFunction(() => /efectivo/.test(document.querySelector('#dMia [data-k="saldo"] .lbl')?.textContent || ""), null, { timeout: 15_000 }); return (await page.locator('#dMia [data-k="saldo"]').textContent()).replace(/\s+/g, " "); };
 
   test("la tenencia trae la fila de pesos: se completa sola, se avisa que la revise y se suma al saldo", async ({ page }) => {
     const ten = `Instrumento;Cantidad;Precio;Valorizado\nCEDEAR APPLE INC. (AAPL);60;10.000;600.000\nCEDEAR MICROSOFT CORP. (MSFT);30;20.000;600.000\nPesos;150.000;1;150.000\nDólares MEP;250;1;250\n`;
     const { sum } = await subir(page, [archivo("2025.csv", y2025), archivo("2026.csv", y2026), archivo("tenencia.csv", ten)]);
-    expect(sum).toMatch(/Efectivo en tu cuenta/);
-    expect(sum).toMatch(/Lo tomé de la tenencia del archivo: revisalo/);
+    expect(sum).not.toMatch(/efectivo/i); // el efectivo se pregunta en el paso siguiente
+    const t3 = await efTxt(page);
+    expect(t3).toMatch(/¿Cuánto efectivo tenés en el broker\?/);
+    expect(t3).toMatch(/Lo tomé de la tenencia del archivo: revisalo/);
     expect(await efVal(page, "ARS")).toBe("150000");
     expect(await efVal(page, "USD")).toBe("250");
     await guardar(page);
@@ -102,16 +106,16 @@ test.describe("Importar: efectivo en la cuenta", () => {
       `${g(A1).replace(/-/g, "/")};Depósito;;;;Dólares;300,00`,
     ].join("\n") + "\n";
     const { sum } = await subir(page, [archivo("movimientos.csv", csv)]);
-    expect(sum).toMatch(/Lo tomé de la columna de saldo del archivo/);
+    expect(await efTxt(page)).toMatch(/Lo tomé de la columna de saldo del archivo/);
     expect(await efVal(page, "ARS")).toBe("80000");
     expect(await efVal(page, "USD")).toBe("1200.5");
   });
 
   test("sin saldo en el archivo: el cuadro queda vacío; lo que escribe la persona se guarda y se puede cambiar en Mi cartera", async ({ page }) => {
     const { sum } = await subir(page, [archivo("2025.csv", y2025), archivo("2026.csv", y2026)]);
-    expect(sum).not.toMatch(/Lo tomé/);
+    expect(await efTxt(page)).not.toMatch(/Lo tomé/);
     expect(await efVal(page, "ARS")).toBe("");
-    await page.fill('#impSum [data-imp-ef="USD"]', "1000");
+    await page.fill('#impEf [data-imp-ef="USD"]', "1000");
     await guardar(page);
     expect(await page.evaluate(() => window.__efectivoLeer())).toEqual({ ARS: 0, USD: 1000 });
     expect(await saldoLbl(page)).toMatch(/acciones \+ efectivo/);

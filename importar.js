@@ -424,7 +424,7 @@ function leerTenencia(L) {
   });
   return out.length ? out : null;
 }
-$("impCancel").onclick = () => { ROWS = DET = RESULT = null; $("impStep2").hidden = true; $("impMsg").textContent = ""; $("impName").textContent = "CSV o Excel · podés elegir varios"; };
+$("impCancel").onclick = () => { ROWS = DET = RESULT = null; EF_USR = null; $("impStep2").hidden = true; $("impMsg").textContent = ""; $("impName").textContent = "CSV o Excel · podés elegir varios"; };
 
 async function handle(file) {
   if (!file) return;
@@ -869,9 +869,6 @@ async function run() {
   // cuánto vale hoy lo que queda en cartera y cuánto costó: para comparar con el broker ANTES de guardar
   { let vh = 0, kt = 0, ok = true; RESULT.filter((e) => e.pv == null && e.q > 0).forEach((e) => { const u = at(e.t, hoy); if (u > 0) vh += e.q * u; else ok = false; kt += e.q * e.px; });
     if (vh > 0) txt += `<div class="imp-val">Lo que queda en cartera vale hoy <b>US$ ${vh.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}</b>${ok ? "" : " (sin contar activos sin precio)"} y costó US$ ${kt.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}. <b>Comparalo con tu broker antes de guardar</b>: si no se parece, no lo guardes y avisanos con el botón de abajo.</div>`; }
-  // EFECTIVO: el archivo de movimientos no dice cuánta plata quedó sin invertir. Se pide acá (opcional) y, si el
-  // archivo trae una columna de saldo o la tenencia trae la fila de pesos o dólares, se completa solo para que la persona lo revise.
-  txt += cajaEfectivo();
   // CONCILIACIÓN: si junto con los movimientos vino la tenencia del broker (lo que tenés hoy), se compara activo por
   // activo en las unidades del broker (CEDEARs, acciones o nominales). Es el control más fuerte: un archivo mal leído
   // no puede pasar en silencio.
@@ -1059,10 +1056,29 @@ function skipText(s, start) {
   return parts.length ? `<br>Lo que no entró:<ul class="imp-skip">${parts.map((x) => `<li>${x}</li>`).join("")}</ul>` : "";
 }
 
+// Pasos del importador (después de elegir los archivos): 2 = revisá lo leído (resumen corto, ajustes plegados) · 3 = efectivo y guardar
+function paso(n) {
+  $("impPaso2").hidden = n !== 2; $("impPaso3").hidden = n !== 3;
+  if (n === 3) { $("impEf").innerHTML = cajaEfectivo(); const t = $("impEfTit"); if (t) t.focus({ preventScroll: true }); $("impStep2").scrollIntoView({ behavior: "smooth", block: "start" }); }
+}
+$("impNext").onclick = () => { if (!$("impNext").disabled) paso(3); };
+$("impBack").onclick = () => paso(2);
+// El resumen: arriba una línea con lo que se va a cargar y los avisos que hay que mirar; el resto (cómo se leyó cada
+// cosa, lo que no entró) queda plegado para no cargar la pantalla.
+function resumenCorto(html, ok) {
+  if (!ok) return html;
+  const tmp = document.createElement("div"); tmp.innerHTML = html;
+  const avisos = [...tmp.querySelectorAll(".imp-ok, .imp-pend, .imp-val")]; avisos.forEach((x) => x.remove());
+  const abiertos = new Set((RESULT || []).filter((e) => e.pv == null && e.q > 0).map((e) => e.t)), ventas = (RESULT || []).filter((e) => e.pv != null).length;
+  const partes = [abiertos.size ? `<b>${abiertos.size} ${abiertos.size === 1 ? "activo" : "activos"}</b> en cartera` : "", ventas ? `${ventas} ${ventas === 1 ? "venta" : "ventas"}` : "", DIVRES.length ? `${DIVRES.length} ${DIVRES.length === 1 ? "cobro" : "cobros"} de dividendos` : "", BONOSIMP.length ? `${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono u ON" : "bonos y ON"}` : ""].filter(Boolean);
+  const det = tmp.innerHTML.trim();
+  return `<p class="imp-h">✓ <b>Leí tu archivo:</b> ${partes.join(" · ") || "listo para cargar"}.</p>${avisos.map((x) => x.outerHTML).join("")}${det ? `<details class="fold imp-det"><summary><span>Cómo se leyó el archivo</span></summary><div class="sub">${det}</div></details>` : ""}`;
+}
 function show(list, html) {
-  $("impSum").innerHTML = html;
   const ok = !!((list && list.length) || (list && DIVRES.length) || (list && BONOSIMP.length));
-  $("impAdd").disabled = !ok; $("impRep").disabled = !ok || !(RESULT && RESULT.length);
+  $("impSum").innerHTML = resumenCorto(html, ok);
+  paso(2);
+  $("impAdd").disabled = !ok; $("impRep").disabled = !ok || !(RESULT && RESULT.length); $("impNext").disabled = !ok;
   if (!ok) { $("impPrev").innerHTML = ""; return; }
   if (!list.length) { $("impPrev").innerHTML = ""; return; }
   // agrupado por activo, como queda en la cartera
@@ -1107,15 +1123,15 @@ function cajaEfectivo() {
   const act = (window.__efectivoLeer && window.__efectivoLeer()) || { ARS: 0, USD: 0 }, arch = efectivoDelArchivo();
   const v = (m) => (EF_USR && EF_USR[m] != null ? EF_USR[m] : arch && arch[m] != null ? arch[m] : act[m] || "");
   const val = (x) => (x === "" || x == null ? "" : String(Math.round(+x * 100) / 100));
-  return `<div class="imp-ef"><b>Efectivo en tu cuenta</b> <span class="sub">(opcional: la plata sin invertir, para que el saldo dé igual que en tu broker)</span>
+  return `<div class="imp-ef">
     <div class="form ef-f"><label>Pesos ($)<input type="number" min="0" step="any" inputmode="decimal" data-imp-ef="ARS" value="${val(v("ARS"))}" placeholder="0"></label>
     <label>Dólares (US$)<input type="number" min="0" step="any" inputmode="decimal" data-imp-ef="USD" value="${val(v("USD"))}" placeholder="0"></label></div>
-    ${arch && !EF_USR ? `<span class="sub ef-arch">Lo tomé de ${esc(arch.de)} del archivo: <b>revisalo</b> antes de guardar.</span>` : `<span class="sub">Se suma al saldo de Mi cartera; lo podés cambiar cuando quieras.</span>`}</div>`;
+    ${arch && !EF_USR ? `<span class="sub ef-arch">Lo tomé de ${esc(arch.de)} del archivo: <b>revisalo</b> antes de guardar.</span>` : `<span class="sub">Lo podés cambiar cuando quieras desde Mi cartera.</span>`}</div>`;
 }
-$("impSum").addEventListener("input", (e) => { const i = e.target.closest && e.target.closest("[data-imp-ef]"); if (!i) return;
-  EF_USR = EF_USR || {}; document.querySelectorAll("#impSum [data-imp-ef]").forEach((x) => (EF_USR[x.dataset.impEf] = x.value === "" ? "" : +x.value)); });
+$("impEf").addEventListener("input", (e) => { const i = e.target.closest && e.target.closest("[data-imp-ef]"); if (!i) return;
+  EF_USR = EF_USR || {}; document.querySelectorAll("#impEf [data-imp-ef]").forEach((x) => (EF_USR[x.dataset.impEf] = x.value === "" ? "" : +x.value)); });
 function guardarEfectivo() {
-  const ins = document.querySelectorAll("#impSum [data-imp-ef]"); if (!ins.length || !window.__efectivoGuardar) return;
+  const ins = document.querySelectorAll("#impEf [data-imp-ef]"); if (!ins.length || !window.__efectivoGuardar) return;
   const o = {}; ins.forEach((x) => { const n = +String(x.value).replace(",", "."); o[x.dataset.impEf] = isFinite(n) && n > 0 ? n : 0; });
   const a = (window.__efectivoLeer && window.__efectivoLeer()) || {};
   if (o.ARS !== (+a.ARS || 0) || o.USD !== (+a.USD || 0)) window.__efectivoGuardar(o);

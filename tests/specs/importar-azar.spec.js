@@ -185,7 +185,7 @@ async function subir(page, nombre, texto, modo = "agregar") {
   await page.waitForFunction(() => !document.getElementById("impAdd").disabled || /No encontré|Falta elegir/.test(document.getElementById("impSum").textContent), null, { timeout: 20_000 });
   const sum = await page.locator("#impSum").textContent();
   if (await page.locator("#impAdd").isDisabled()) return sum;
-  await page.click(modo === "agregar" ? "#impAdd" : "#impRep");
+  await page.click("#impNext"); await page.click(modo === "agregar" ? "#impAdd" : "#impRep");
   await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""), null, { timeout: 15_000 });
   return sum;
 }

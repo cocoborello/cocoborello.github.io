@@ -111,7 +111,7 @@ test.describe("Importar: bancos y brokers sin prueba propia", () => {
       const sum = (await page.locator("#impSum").textContent()).replace(/\s+/g, " ");
       expect(await page.locator("#impAdd").isDisabled(), sum).toBe(false);
       expect(sum, "no tiene que avisar importes raros").not.toMatch(/Revisá (esta|estas) compra|No cargué|Precio corregido|dice una moneda/);
-      await page.click("#impAdd");
+      await page.click("#impNext"); await page.click("#impAdd");
       await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""), null, { timeout: 15_000 });
       const L = await page.evaluate(() => window.__mia.list().map((e) => ({ t: e.t, f: e.f, q: e.q, px: e.px, fv: e.fv, pv: e.pv })));
       const r = {};
@@ -151,7 +151,7 @@ test.describe("Importar: renta fija con nombre de empresa nunca es acciones", ()
       await page.setInputFiles("#impFile", { name: "movimientos.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
       await page.waitForFunction(() => !document.getElementById("impAdd").disabled || /No encontré|Falta elegir/.test(document.getElementById("impSum").textContent), null, { timeout: 20_000 });
       const sum = (await page.locator("#impSum").textContent()).replace(/\s+/g, " ");
-      await page.click("#impAdd");
+      await page.click("#impNext"); await page.click("#impAdd");
       await page.waitForFunction(() => /Guardado/i.test(document.getElementById("impDone").textContent || ""), null, { timeout: 15_000 });
       const L = await page.evaluate(() => window.__mia.list().map((e) => ({ t: e.t, q: e.q, fv: e.fv })));
       const r = {};

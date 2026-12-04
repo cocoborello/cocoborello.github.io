@@ -46,8 +46,8 @@ async function importar(page, archivo, modo = "agregar") {
   await page.click('#dMia [data-st="more"]').catch(() => {});
   await page.setInputFiles("#impFile", FIXT(archivo));
   await page.waitForFunction(() => !document.getElementById("impAdd").disabled, null, { timeout: 20_000 });
-  if (modo === "reemplazar") { page.once("dialog", (d) => d.accept()); await page.click("#impRep"); }
-  else await page.click("#impAdd");
+  if (modo === "reemplazar") { page.once("dialog", (d) => d.accept()); await page.click("#impNext"); await page.click("#impRep"); }
+  else { await page.click("#impNext"); await page.click("#impAdd"); }
   await page.waitForFunction(() => /Guardado|guardad/i.test(document.getElementById("impDone").textContent || ""), null, { timeout: 15_000 }).catch(() => {});
 }
 

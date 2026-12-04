@@ -44,9 +44,9 @@
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 </style>
-<link rel="stylesheet" href="estilos.css?v=202612041447">
-<script src="idioma.js?v=202612041447"></script>
-<script src="prefs.js?v=202612041447"></script>
+<link rel="stylesheet" href="estilos.css?v=202612041509">
+<script src="idioma.js?v=202612041509"></script>
+<script src="prefs.js?v=202612041509"></script>
 </head>
 <body>
 <!-- Animación de apertura (del gráfico al logo): ~5 s, entra al tocar o sola a los 9 s; vibra en los quiebres de la N -->
@@ -305,13 +305,8 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 
       <section class="card" id="impSec">
         <div class="card-h"><h2>Importar desde mi broker</h2></div>
-        <p class="sub">Subí los movimientos u operaciones de tu broker (Balanz, Cocos Capital, InvertirOnline, Bull Market u otro) y se cargan solas tus compras y ventas. Sirve con <b>.csv</b> y <b>Excel (.xlsx o .xls)</b>. El archivo se lee en tu celular: no se sube a ningún lado.</p>
-        <ol class="steps compact">
-          <li><span class="k">1</span><div><b>Descargá tus movimientos</b><p>Desde tu primera compra hasta hoy. Si tu broker los da por año (como Cocos), bajá todos los años.</p></div></li>
-          <li><span class="k">2</span><div><b>Subilos acá, todos juntos</b><p>Podés elegir varios archivos a la vez: se unen solos y no se duplica nada. La app reconoce las columnas sola.</p></div></li>
-          <li><span class="k">3</span><div><b>Elegí cómo pasar los CEDEARs a dólares</b><p>Precio en EE. UU. del día, o lo que pagaste en dólares MEP.</p></div></li>
-          <li><span class="k">4</span><div><b>Revisá y confirmá</b><p>Te muestra qué se va a cargar antes de guardar.</p></div></li>
-        </ol>
+        <p class="sub">Subí el archivo de <b>movimientos</b> de tu broker (Balanz, Cocos, IOL, Bull Market u otro), en .csv o Excel, y se cargan solas tus compras y ventas. Se lee en tu celular: no se sube a ningún lado.</p>
+        <details class="fold brk-fold"><summary><span>¿Cómo bajo el archivo de mi broker?</span></summary>
         <div class="brk">
           <details><summary>Balanz</summary><ol class="sub"><li>Entrá a Balanz desde la web (balanz.com → Ingresar).</li><li>Andá a <b>Reportes → Movimientos</b> (o <b>Mi cuenta → Movimientos</b>).</li><li>Elegí el período <b>desde tu primera compra hasta hoy</b> y tocá <b>Exportar / Descargar en Excel</b>.</li><li><b>Con ese único archivo alcanza</b>: trae todo tu historial (compras, ventas y dividendos). No hace falta el de Boletos.</li></ol></details>
           <details><summary>Cocos Capital</summary><ol class="sub"><li>Entrá a Cocos desde la web (app.cocos.capital).</li><li>Andá a <b>Movimientos</b> y tocá <b>Descargar</b>.</li><li>Cocos da <b>un archivo por año</b>: elegí <b>Anual</b> y <b>CSV</b>, y bajá cada año desde que abriste la cuenta (2024, 2025, 2026…).</li><li>Acá elegí <b>todos los archivos juntos</b>, en cualquier orden: la app los une en uno.</li></ol></details>
@@ -321,11 +316,17 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
           <details><summary>Para comprobar que quedó todo bien (opcional)</summary><ol class="sub"><li>Bajá también el reporte de <b>tenencia</b> (o "posiciones", lo que tenés hoy) de tu broker.</li><li>Elegilo <b>junto con</b> los de movimientos: no se carga como compras; la app compara activo por activo y te dice si las cantidades coinciden con tu broker.</li></ol></details>
           <p class="note">Los menús de cada broker cambian seguido: si no lo encontrás, buscá "movimientos", "operaciones" o "boletos".</p>
         </div>
+        </details>
 
         <label class="drop" id="drop"><input type="file" id="impFile" multiple accept=".csv,.txt,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>Elegí tus archivos</b> o arrastralos acá</span><span class="sub" id="impName">CSV o Excel · podés elegir varios</span></label>
         <div class="msg" id="impMsg" aria-live="polite"></div>
 
         <div id="impStep2" hidden>
+          <div id="impPaso2">
+          <ol class="imp-pasos" aria-label="Pasos"><li class="on">1 · Revisá</li><li>2 · Efectivo y guardar</li></ol>
+          <div id="impSum" class="imp-sum"></div>
+          <div class="msg" id="impMepMsg"></div>
+          <details class="fold imp-adv" id="impAdv"><summary><span>Ajustes y detalle por activo</span></summary>
           <h3>Columnas del archivo</h3>
           <p class="sub">Revisá que cada dato apunte a la columna correcta.</p>
           <div class="form" id="impMap"></div>
@@ -340,11 +341,19 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
             <label class="opt"><input type="radio" name="mode" value="mep" checked><span><b>Lo que pagaste de verdad</b> <span class="tag">Recomendado</span><br><span class="sub">Usa el importe de cada boleto, con comisiones. Tu saldo, lo invertido y la ganancia coinciden con tu broker.</span></span></label>
             <label class="opt"><input type="radio" name="mode" value="us"><span><b>Precio de la acción en EE. UU. ese día</b><br><span class="sub">Tu precio de compra es el cierre en Wall Street del día que compraste. Mide solo cuánto rindió la empresa, sin comisiones ni dólar.</span></span></label>
           </div>
-          <div class="msg" id="impMepMsg"></div>
-          <h3>Vista previa</h3>
-          <div id="impSum" class="sub"></div>
+          <h3>Detalle por activo</h3>
           <div id="impPrev" class="tbl-wrap"></div>
-          <div class="row-btns"><button class="btn primary" id="impAdd" type="button" disabled>Agregar a mi cartera</button><button class="btn ghost" id="impRep" type="button" disabled>Reemplazar mi cartera</button><button class="btn link" id="impCancel" type="button">Cancelar</button></div>
+          </details>
+          <div class="row-btns"><button class="btn primary" id="impNext" type="button" disabled>Siguiente</button><button class="btn link" id="impCancel" type="button">Cancelar</button></div>
+          </div>
+          <div id="impPaso3" hidden>
+          <ol class="imp-pasos" aria-label="Pasos"><li class="ok">✓ Revisá</li><li class="on">2 · Efectivo y guardar</li></ol>
+          <h3 id="impEfTit" tabindex="-1">¿Cuánto efectivo tenés en el broker?</h3>
+          <p class="sub">Los pesos y dólares que tenés sin invertir. Se suman a tu saldo para que dé igual que en tu broker. Si no tenés, dejalo en blanco.</p>
+          <div id="impEf"></div>
+          <div class="row-btns"><button class="btn primary" id="impAdd" type="button" disabled>Agregar a mi cartera</button><button class="btn ghost" id="impRep" type="button" disabled>Reemplazar mi cartera</button><button class="btn link" id="impBack" type="button">Volver</button></div>
+          <p class="note">"Agregar" suma lo del archivo a lo que ya tenías, sin duplicar. "Reemplazar" borra lo anterior y deja solo lo del archivo.</p>
+          </div>
           <div class="msg" id="impDone" aria-live="polite"></div>
           <details class="fold imp-mal" id="impMal"><summary><span>¿Este archivo no se leyó bien? Avisanos</span></summary>
             <p class="sub">Nos mandás solo la <b>forma</b> del archivo para poder arreglarlo: los nombres de las columnas, cómo vienen las fechas y los números, los tickers y lo que entendió la app. <b>Todas las cantidades, precios e importes se cambian por 9</b>, y no se mandan los renglones de arriba (donde suele estar tu nombre y tu número de cuenta). Mirá abajo exactamente qué se envía.</p>
@@ -564,13 +573,13 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://naspercapital.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <!-- importar, asistente, argentina y gráficos los carga app.js cuando hacen falta: la página abre más rápido -->
-<script type="module" src="app.js?v=202612041447"></script>
-<script type="module" src="auth.js?v=202612041447"></script>
+<script type="module" src="app.js?v=202612041509"></script>
+<script type="module" src="auth.js?v=202612041509"></script>
 <!-- importar, asistente, argentina y gráficos se cargan después (app.js): la página abre más rápido -->
-<script type="module" src="soporte.js?v=202612041447"></script>
-<script type="module" src="donar.js?v=202612041447"></script>
-<script src="instalar.js?v=202612041447"></script>
-<script type="module" src="inicio.js?v=202612041447"></script>
+<script type="module" src="soporte.js?v=202612041509"></script>
+<script type="module" src="donar.js?v=202612041509"></script>
+<script src="instalar.js?v=202612041509"></script>
+<script type="module" src="inicio.js?v=202612041509"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>

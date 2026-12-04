@@ -1867,3 +1867,16 @@ tr.rf-clk:hover .tkl-b span { transform: translateX(2px); }
 .imp-ef { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .imp-ef .ef-f { margin: 8px 0 4px; }
 .saldo-bonos.ef-solo { border-top: 0; padding-top: 0; margin-top: 6px; }
+
+/* importador por pasos: revisá → efectivo → guardar */
+.imp-pasos { display: flex; gap: 6px; list-style: none; padding: 0; margin: 4px 0 12px; font-size: 13px; color: var(--mut); }
+.imp-pasos li { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
+.imp-pasos li.on { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.imp-pasos li.ok { color: var(--ink); }
+.imp-h { margin: 0 0 10px; font-size: 16px; }
+#impStep2 { scroll-margin-top: 150px; }
+.imp-sum > div { margin: 8px 0; }
+.imp-det, .imp-adv, .brk-fold { margin: 10px 0; }
+.imp-det .sub { margin-top: 8px; }
+#impPaso3 h3 { margin-top: 4px; }
+#impPaso3 h3:focus { outline: none; }
