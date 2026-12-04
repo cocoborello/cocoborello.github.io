@@ -88,6 +88,8 @@ Preferencias `cc.*` (moneda, tema, ocultar, cartera elegida `cc.cart.<uid>`, rec
 - `plataReal(A)`: resultado de la plata real con Modified Dietz por período, "la misma plata en el S&P" simulada
   con SPY, valor de hoy y ayer, capital aportado.
 - Moneda: `K(d)` = 1 (CCL, precio en EE. UU.), CCL/MEP (MEP, como el broker), CCL (pesos).
+- Saldo de HOY en modo broker (MEP o pesos): cada CEDEAR se valúa con su cotización en pesos de BYMA (data912 `live/arg_cedears`) × su ratio (el guardado al importar en `cc.ratios.<uid>`, o deducido sin duda) ÷ CCL de hoy (`precioBroker` en `app.js`). Así da pesos ÷ MEP, igual que el broker, aunque el CEDEAR vaya atrasado respecto de Wall Street (apertura). Si algo no cierra (más de 6 % contra EE. UU.), se usa el precio de EE. UU.
+- Ratios de CEDEAR posibles: de 1 a 1100 (IVV en BYMA ronda los 700).
 - `proyDiv(A)`: dividendos de los próximos 12 meses con lo pagado en el último año; neto = 70 % (retención EE. UU.).
 - Importador: `fifo()` para ventas, `combinar()` (el archivo gana por lado|ticker|fecha), ratios de CEDEAR (tabla
   conocida, medida con el CCL o aprendida), `EPS = 1e-4`.

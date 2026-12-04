@@ -124,3 +124,16 @@ test.describe("Importar: efectivo en la cuenta", () => {
   });
 });
 
+
+// IVV en BYMA tiene un ratio cercano a 700 CEDEAR por acción: antes la app lo tomaba como imposible (tope 650) y no
+// cargaba ninguna operación de IVV, así la ganancia y el capital aportado quedaban mal (diciembre 2026, archivo de Balanz).
+test("CEDEAR con ratio alto (IVV, ~700 por acción): se carga, no se bloquea", async ({ page }) => {
+  test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+  const d1 = "2026-07-01", d2 = "2026-11-02", px = (d) => Math.round((us("IVV", d) * CCL[d]) / 700);
+  const csv = `Descripcion;Ticker;Tipo de Instrumento;Concertacion;Cantidad;Precio;Liquidacion;Moneda;Importe\n`
+    + `Boleto / 1 / COMPRA / 0 / IVV / $;IVV;Cedears;${d1};1400;${px(d1)};${d1};Pesos;-${1400 * px(d1)}\n`
+    + `Boleto / 2 / VENTA / 0 / IVV / $;IVV;Cedears;${d2};-700;${px(d2)};${d2};Pesos;${700 * px(d2)}\n`;
+  const { sum } = await subir(page, [archivo("movimientos.csv", csv)]);
+  expect(sum).not.toMatch(/No cargué/);
+  expect(await guardar(page)).toEqual({ IVV: { abierta: 1, vendida: 1 } });
+});

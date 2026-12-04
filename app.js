@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041435";
-import { renderEmpresas } from "./empresas.js?v=202612041435";
-import { abrirFicha, barras } from "./ficha.js?v=202612041435";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041447";
+import { renderEmpresas } from "./empresas.js?v=202612041447";
+import { abrirFicha, barras } from "./ficha.js?v=202612041447";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -972,7 +972,9 @@ function plataReal(A) {
   const flujos = [];
   E.forEach((e) => { flujos.push({ f: e.f, v: e.q * e.px * Kd(e.f) }); if (e.fv) flujos.push({ f: e.fv, v: -e.q * e.pv * Kd(e.fv) }); });
   flujos.sort((a, b) => (a.f < b.f ? -1 : 1));
-  const valor = (d) => E.reduce((s2, e) => { if (e.f > d || (e.fv && e.fv <= d)) return s2; const p = precioEn(S[e.t], d) ?? e.px; return s2 + e.q * p * Kd(d); }, 0);
+  // hoy, con el saldo "como tu broker" (MEP o pesos): cada CEDEAR a su precio en pesos de BYMA (ver precioBroker)
+  const comoBroker = PREF.brokerActivo() || PREF.enPesos();
+  const valor = (d) => E.reduce((s2, e) => { if (e.f > d || (e.fv && e.fv <= d)) return s2; let p = precioEn(S[e.t], d) ?? e.px; if (d === hoy && comoBroker) p = precioBroker(e.t, p) || p; return s2 + e.q * p * Kd(d); }, 0);
   const spyUnid = (d) => flujos.reduce((u, x) => (x.f <= d ? u + x.v / ((precioEn(spy, x.f) || 1) * Kd(x.f)) : u), 0);
   const spyValor = (d) => spyUnid(d) * (precioEn(spy, d) || 0) * Kd(d);
   const dias = (a, b) => (new Date(b) - new Date(a)) / 864e5;
@@ -1017,7 +1019,24 @@ function hoyMia() { return [PR && PR.actualizado, D && D.series && D.series.SPY 
 // El Action "Precios en vivo" deja cada 5 minutos el último precio de cada acción en vivo.json (rama datos).
 // Ese precio pasa a ser el punto de hoy de cada serie: Mi cartera, Cartera Nasper, el Inicio y los gráficos se
 // recalculan con la cotización que está corriendo. Se vuelve a pedir cada minuto mientras la app está a la vista.
-let VIVO = null;
+let VIVO = null, CEDV = null;
+// Precio de HOY de un CEDEAR como lo valúa el broker: su cotización en pesos en BYMA × ratio ÷ CCL de hoy (en dólares
+// "de EE. UU.", la base de la app; el dólar MEP lo aplica money()). Así el saldo en MEP es pesos ÷ MEP, igual que el broker,
+// aunque el CEDEAR vaya atrasado o adelantado respecto de Wall Street (pasa en la apertura). El ratio sale de lo que se
+// guardó al importar; si no está, se deduce del precio de EE. UU. solo cuando no hay duda. Si algo no cierra, null.
+const RAT_FINOS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 36, 39, 40, 42, 45, 46, 48, 50, 52, 55, 58, 60, 64, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 216, 240, 250, 300, 400, 500, 600, 700, 750, 800, 1000];
+let RAT_USR = null, RAT_USR_K = "";
+function precioBroker(t, us) {
+  const c = CEDV && CEDV[t], k = cclHoy(); if (!(c > 0) || !(us > 0) || !k) return null;
+  const key = "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");
+  if (RAT_USR_K !== key || !RAT_USR) { try { RAT_USR = JSON.parse(LS.get(key) || "{}") || {}; } catch (e) { RAT_USR = {}; } RAT_USR_K = key; }
+  let r = +RAT_USR[t] || 0;
+  if (!r) { const e = us / (c / k); r = RAT_FINOS.reduce((b, x) => (Math.abs(Math.log(x / e)) < Math.abs(Math.log(b / e)) ? x : b), 1); if (Math.abs(Math.log(r / e)) > 0.02) return null; }
+  const px = (c * r) / k;
+  return Math.abs(Math.log(px / us)) < 0.06 ? px : null;
+}
+window.addEventListener("storage", () => { RAT_USR = null; });
+window.__ratiosCambiaron = () => { RAT_USR = null; };
 // CCL de hoy: el de DolarApi si está, si no el último del historial
 const cclHoy = () => { const L = window.__dolaresVivo, x = Array.isArray(L) ? L.find((d) => d.casa === "contadoconliqui") : null; return (x && x.venta > 0 && x.venta) || (CCLH && CCLH.length ? CCLH[CCLH.length - 1][1] : null); };
 function conVivo(s) {
@@ -1045,11 +1064,14 @@ let vivoGH = null, vivo912 = null;
 // Dos fuentes: data912 (desde el navegador, cada minuto: acciones de EE. UU.) y vivo.json del Action
 // (índices, commodities y lo que data912 no tenga). Gana el precio más nuevo.
 async function cargarVivo() {
-  const [gh, d9, ar] = await Promise.all([
+  const [gh, d9, ar, ce] = await Promise.all([
     fetch(DATOS + "vivo.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch("https://data912.com/live/usa_stocks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     fetch("https://data912.com/live/arg_stocks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetch("https://data912.com/live/arg_cedears", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
   ]);
+  // CEDEARs en pesos de BYMA: con eso se valúa el saldo "como tu broker" (ver precioBroker)
+  if (Array.isArray(ce)) { const m = {}; ce.forEach((x) => { const t = String((x && x.symbol) || ""); if (/^[A-Z]{1,6}$/.test(t) && +x.c > 0) m[t] = +x.c; }); if (Object.keys(m).length) CEDV = m; }
   // acciones argentinas en pesos: se guardan como ALUA.BA (gráficos y fundamentales de BYMA)
   if (Array.isArray(ar) && Array.isArray(d9)) ar.forEach((x) => { if (x && x.symbol) d9.push({ ...x, symbol: x.symbol + ".BA" }); });
   if (gh && gh.p && gh.fecha) vivoGH = gh;
@@ -1073,9 +1095,9 @@ async function cargarVivo() {
     v = { ts: vivo912.ts, fecha: vivo912.fecha, abierto: vivo912.abierto, p, a, fuente: "data912" };
   }
   if (!v || !v.p || !v.fecha) return false;
-  const antes = VIVO ? JSON.stringify(VIVO.p) : "";
-  VIVO = v; window.__vivo = v;
-  if (JSON.stringify(v.p) === antes) return false;
+  const antes = VIVO ? JSON.stringify(VIVO.p) + JSON.stringify(VIVO.ced || null) : "";
+  v.ced = CEDV; VIVO = v; window.__vivo = v;
+  if (JSON.stringify(v.p) + JSON.stringify(v.ced || null) === antes) return false;
   document.dispatchEvent(new CustomEvent("vivo", { detail: v })); return true;
 }
 const horaVivo = () => { if (!VIVO || !VIVO.ts) return ""; const d = new Date(VIVO.ts); return isNaN(d) ? "" : d.toLocaleTimeString((window.LOC || "es-AR"), { hour: "2-digit", minute: "2-digit", hour12: false }); };

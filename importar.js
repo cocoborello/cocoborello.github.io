@@ -30,7 +30,7 @@ const ALIAS = {
 // El ratio de ALIAS es solo una referencia: igual se comprueba contra el precio pagado (antes se usaba a ciegas y
 // VIST, que figuraba 1:1, mostraba el triple). Ver ratioT más abajo.
 const SKIPWORDS = new Set(["CEDEAR", "CEDEARS", "ACCION", "ACCIONES", "ACC", "BONO", "BONOS", "ON", "FCI", "COMPRA", "VENTA", "BOLETO", "INC", "CORP", "CO", "LTD", "SA", "S.A.", "ADR", "THE", "CLASS", "CL", "DIVIDENDO", "DIVIDENDOS", "DIVIDEND", "DIV", "EFECTIVO", "CASH", "PAGO", "EN", "DE", "POR"]);
-const RATIOS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 36, 39, 40, 42, 45, 46, 48, 50, 52, 55, 58, 60, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 240, 250, 300, 400, 500];
+const RATIOS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 36, 39, 40, 42, 45, 46, 48, 50, 52, 55, 58, 60, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 240, 250, 300, 400, 500, 600, 700, 750, 800, 1000];
 // ratios de CEDEAR conocidos (cuántos CEDEAR equivalen a una acción de EE. UU.)
 const CEDEAR = { AAPL: 20, MSFT: 30, GOOGL: 58, AMZN: 144, META: 24, NVDA: 24, MELI: 120, TSLA: 15, KO: 5, AVGO: 39, IBIT: 10, SPCX: 50 };
 for (const k in ALIAS) { const [t, r] = ALIAS[k]; if (r && !CEDEAR[t]) CEDEAR[t] = r; } // ratios de referencia de las acciones argentinas con ADR
@@ -704,7 +704,7 @@ async function run() {
     const multC = (o, cur) => (cur === "USC" ? 1 : cur === "USD" ? (ccl(o.f) && mep(o.f) ? ccl(o.f) / mep(o.f) : CCL_MEP) : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null));
     const rDe = (o, cur, px) => { const u = at(o.t, o.f), m = multC(o, cur); return u && m && px > 0 ? (u * m) / px : null; };
     const ok = (o, r) => r != null && (r > 0.8 && r < 1.25 || !!snap(r) || (CEDEAR[o.t] && Math.abs(Math.log(r / CEDEAR[o.t])) < 0.15));
-    const imposible = (r) => r != null && (r < 0.8 || r > 650);
+    const imposible = (r) => r != null && (r < 0.8 || r > 1100);
     // precio cada 100 nominales en una "acción": si el activo tiene un ratio conocido y precio ÷ 100 cierra con el
     // mercado, fue el precio exportado ×100; si no, es un bono u ON con el nombre de la empresa → no se carga como acción
     for (let i = ops.length - 1; i >= 0; i--) { const o = ops[i]; if (!o.por100 || o.transf) continue;
@@ -824,7 +824,7 @@ async function run() {
   const nuevas = [];
   let viejas = 0;
   // ÚLTIMO CONTROL antes de cargar nada (que no se repita lo de una cartera de US$ 877.000 por un archivo mal leído):
-  //  · ratio imposible (menos de 1 CEDEAR por acción o más de 650): la cantidad saldría inventada → no se carga y se avisa;
+  //  · ratio imposible (menos de 1 CEDEAR por acción o más de 1100): la cantidad saldría inventada → no se carga y se avisa;
   //  · costo a más de 3 veces (o menos de un tercio) del precio de mercado de ese día: ninguna operación real pasa a
   //    ese precio → se usa el precio de mercado de ese día y se avisa.
   const bloqueadas = [], aMercado = [];
@@ -952,11 +952,11 @@ window.__huellaArchivo = huellaArchivo;
 const RKEY = () => "cc.ratios." + ((window.__auth && window.__auth.uid) || "anon");
 // ratio de CEDEAR conocido (tabla o aprendido de tus importaciones), para la calculadora de Gráficos
 window.__ratioCedear = (t) => { const a = ratiosGuardados(); return a[t] || CEDEAR[t] || null; };
-// un ratio de CEDEAR va de 1 a 650 (1 = la acción misma). Lo guardado fuera de eso viene de una importación con la
+// un ratio de CEDEAR va de 1 a 1100 (1 = la acción misma). Lo guardado fuera de eso viene de una importación con la
 // moneda o el precio mal leídos y no se vuelve a usar (si no, el error se repetiría en cada archivo nuevo).
-const ratioPosible = (r) => typeof r === "number" && isFinite(r) && r >= 0.8 && r <= 650;
+const ratioPosible = (r) => typeof r === "number" && isFinite(r) && r >= 0.8 && r <= 1100;
 function ratiosGuardados() { try { const R = JSON.parse(localStorage.getItem(RKEY()) || "{}"), out = {}; for (const t in R) if (ratioPosible(R[t])) out[t] = R[t]; return out; } catch (e) { return {}; } }
-function guardarRatios() { try { const R = ratiosGuardados(); for (const t in RINFO_G) if (ratioPosible(RINFO_G[t].r)) R[t] = RINFO_G[t].r; localStorage.setItem(RKEY(), JSON.stringify(R)); } catch (e) { /* sin almacenamiento */ } }
+function guardarRatios() { try { const R = ratiosGuardados(); for (const t in RINFO_G) if (ratioPosible(RINFO_G[t].r)) R[t] = RINFO_G[t].r; localStorage.setItem(RKEY(), JSON.stringify(R)); if (window.__ratiosCambiaron) window.__ratiosCambiaron(); } catch (e) { /* sin almacenamiento */ } }
 
 // Ventas contra compras más viejas (FIFO), en acciones de EE. UU. Devuelve las posiciones como se guardan en la cartera.
 const EPS = 1e-4; // restos de redondeo (menos de una diezmilésima de acción) no son posiciones
@@ -1072,9 +1072,9 @@ function show(list, html) {
   const rows = [...g.values()].sort((a, b) => b.na - a.na || (a.t < b.t ? -1 : 1));
   const hayR = Object.keys(RINFO_G).length;
   $("impPrev").innerHTML = `<table><thead><tr><th>Ticker</th>${hayR ? "<th>Ratio CEDEAR</th>" : ""}<th>Acciones abiertas</th><th>Costo prom. US$</th><th>Compras</th><th>Vendidas</th></tr></thead><tbody>${rows.map((o) => { const R = RINFO_G[o.t];
-    return `<tr><td><b>${esc(o.t)}</b></td>${hayR ? `<td>${R ? `<label class="ratio-in" title="Cuántos CEDEAR equivalen a 1 acción de EE. UU."><input type="number" min="1" max="650" step="any" inputmode="decimal" data-ratio="${esc(o.t)}" value="${R.r || ""}" aria-label="Ratio de ${esc(o.t)}"><span>:1</span></label>${R.ovr ? `<small class="ok">corregido</small>` : R.apr ? `<small class="ok">el que usaste antes</small>` : R.conocido ? `<small class="ok">verificado</small>` : `<small>calculado</small>`}` : "—"}</td>` : ""}<td>${o.na ? (o.qok ? nf(o.qa) : `${o.na} compra(s)`) : "—"}</td><td>${o.na ? p2(o.qok && o.qa ? o.ca / o.qa : o.ca / o.na) : "—"}</td><td>${o.na}</td><td>${o.nc || "—"}</td></tr>`; }).join("")}</tbody></table>
+    return `<tr><td><b>${esc(o.t)}</b></td>${hayR ? `<td>${R ? `<label class="ratio-in" title="Cuántos CEDEAR equivalen a 1 acción de EE. UU."><input type="number" min="1" max="1100" step="any" inputmode="decimal" data-ratio="${esc(o.t)}" value="${R.r || ""}" aria-label="Ratio de ${esc(o.t)}"><span>:1</span></label>${R.ovr ? `<small class="ok">corregido</small>` : R.apr ? `<small class="ok">el que usaste antes</small>` : R.conocido ? `<small class="ok">verificado</small>` : `<small>calculado</small>`}` : "—"}</td>` : ""}<td>${o.na ? (o.qok ? nf(o.qa) : `${o.na} compra(s)`) : "—"}</td><td>${o.na ? p2(o.qok && o.qa ? o.ca / o.qa : o.ca / o.na) : "—"}</td><td>${o.na}</td><td>${o.nc || "—"}</td></tr>`; }).join("")}</tbody></table>
     ${hayR ? `<p class="note">El <b>ratio</b> es cuántos CEDEAR equivalen a 1 acción de EE. UU. (en tu broker figura como "1 VN = 50 CEDEAR"). Si alguno no coincide, corregilo acá y se recalcula todo.</p>` : ""}`;
-  document.querySelectorAll("[data-ratio]").forEach((i) => (i.onchange = () => { const v = +String(i.value).replace(",", "."); if (ratioPosible(v)) RATIO_OVR[i.dataset.ratio] = v; else { delete RATIO_OVR[i.dataset.ratio]; if (i.value !== "") { i.setCustomValidity("El ratio va de 1 a 650"); i.reportValidity(); setTimeout(() => i.setCustomValidity(""), 3000); return; } } run(); }));
+  document.querySelectorAll("[data-ratio]").forEach((i) => (i.onchange = () => { const v = +String(i.value).replace(",", "."); if (ratioPosible(v)) RATIO_OVR[i.dataset.ratio] = v; else { delete RATIO_OVR[i.dataset.ratio]; if (i.value !== "") { i.setCustomValidity("El ratio va de 1 a 1100"); i.reportValidity(); setTimeout(() => i.setCustomValidity(""), 3000); return; } } run(); }));
 }
 
 // ---------- efectivo (pesos y dólares sin invertir) ----------

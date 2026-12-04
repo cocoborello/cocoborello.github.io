@@ -62,3 +62,31 @@ test("el saldo de hoy usa el dólar MEP de hoy (en vivo), no el del cierre anter
   });
   expect(r).toBeCloseTo(1.1, 5);
 });
+
+// "Como tu broker": hoy cada CEDEAR vale su cotización en pesos de BYMA ÷ MEP, aunque vaya atrasado o adelantado respecto
+// de Wall Street (en la apertura de Nueva York pasa seguido: la app mostraba distinto que Balanz).
+test("saldo como tu broker: el CEDEAR se valúa con su precio en pesos de BYMA, no con el de Wall Street", async ({ page }) => {
+  const fs = require("fs"), path = require("path"), D = path.join(__dirname, "..", "..", "data");
+  const US = JSON.parse(fs.readFileSync(path.join(D, "precios.json"), "utf8")).cierres.AAPL.slice(-1)[0];
+  const CCLd = JSON.parse(fs.readFileSync(path.join(D, "ccl.json"), "utf8")).filter((x) => x.venta > 0).slice(-1)[0].venta;
+  const R = 20, X = Math.round(((US * CCLd) / R) * 1.03); // el CEDEAR en pesos, 3 % arriba de lo que da Wall Street
+  await abrir(page, { ls: { "cc.ratios.prueba": JSON.stringify({ AAPL: R }) }, rutas: async (p) => {
+    await p.route(/data912\.com\/live\/usa_stocks/, (r) => r.fulfill({ json: [{ symbol: "AAPL", c: US, pct_change: 0 }] }));
+    await p.route(/data912\.com\/live\/arg_cedears/, (r) => r.fulfill({ json: [{ symbol: "AAPL", c: X, pct_change: 0 }] }));
+  } });
+  await sesion(page);
+  await page.waitForFunction(() => window.PREF.mep > 0 && window.PREF.ccl > 0 && window.__vivo && window.__vivo.ced, null, { timeout: 15_000 });
+  const r = await page.evaluate(() => {
+    const P = window.PREF; P.setMon3("mep"); P.set("val", "broker");
+    window.__dolaresVivo = [{ casa: "bolsa", venta: P.mep }, { casa: "contadoconliqui", venta: P.ccl }];
+    window.__mia.apply([{ t: "AAPL", f: "2026-06-01", px: 190, q: 2 }], true);
+    window.__show("mia");
+    return { mep: P.mep, ccl: P.ccl };
+  });
+  await page.waitForFunction(() => !document.querySelector('#dMia [data-k="saldo"]').hidden);
+  const v = await page.locator('#dMia [data-k="saldo"] .saldo-v').textContent();
+  const num = +v.replace(/[^\d,]/g, "").replace(",", ".");
+  const broker = (2 * R * X) / r.mep, wall = (2 * US * r.ccl) / r.mep;
+  expect(Math.abs(broker - wall) / wall).toBeGreaterThan(0.02); // los dos precios son distintos de verdad
+  expect(num).toBeCloseTo(broker, 0);
+});
