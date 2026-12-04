@@ -89,6 +89,31 @@ def argentinas():
     return {f"{x['symbol']}.BA": "" for x in a if isinstance(x, dict) and str(x.get("symbol", "")).isalnum() and 2 <= len(str(x["symbol"])) <= 6}
 
 
+# CEDEARs cuyo código en BYMA no es el de EE. UU. (igual que ALIAS en importar.js)
+ALIAS_CEDEAR = {"BRKB": "BRK.B", "DISN": "DIS", "NOKA": "NOK", "AKOBD": "AKO.B"}
+
+
+def cedears():
+    """TODOS los CEDEARs que cotizan en BYMA, con su ticker de EE. UU., para que cualquier CEDEAR que alguien tenga
+    tenga historial (antes salían solo los de las listas de arriba y un archivo con, por ejemplo, AAP o RACE decía
+    "no encontré su precio"). Los de Brasil (PETR3, VALE3…) no cotizan en EE. UU. y quedan afuera."""
+    try:
+        a = requests.get("https://data912.com/live/arg_cedears", headers=UA, timeout=30).json()
+    except Exception as e:  # noqa: BLE001
+        print("No se pudo leer la lista de CEDEARs", e)
+        return {}
+    s = {str(x.get("symbol", "")) for x in a if isinstance(x, dict)}
+    out = {}
+    for t in s:
+        if not t or (t[-1] in "DC" and t[:-1] in s) or any(ch.isdigit() for ch in t):
+            continue
+        u = ALIAS_CEDEAR.get(t, t)
+        if 1 <= len(u) <= 6 and u.replace(".", "").isalpha():
+            out[u] = ""
+    print(f"CEDEARs de BYMA: {len(out)}")
+    return out
+
+
 def ysym(t):
     return t if t.endswith(".BA") else t.replace(".", "-")
 
@@ -122,6 +147,9 @@ def main():
     principales = set(nombres)            # los de siempre: tienen precio en vivo cada 2 minutos
     for t, n in nasdaq().items():
         nombres.setdefault(t, n)
+    for t, n in cedears().items():
+        nombres.setdefault(t, n)
+        principales.add(t)  # precio en vivo también (vivo.py), para el saldo de hoy
     for t, n in argentinas().items():
         nombres.setdefault(t, n)
     universo = sorted({t.upper() for t in nombres if t and len(t) <= 10 and t.upper() == t.upper().strip()})

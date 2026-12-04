@@ -49,6 +49,8 @@ jobs:
         run: pip install --quiet pandas yfinance -c scripts/requirements.txt
       - name: Bajar precios y dólar MEP
         run: python scripts/precios.py
+      - name: Ratios de todos los CEDEARs (del mercado)
+        run: python scripts/ratios_cedear.py || echo "No se pudieron calcular los ratios (queda el archivo anterior)"
       - name: Calendario de resultados y dividendos
         run: python scripts/calendario.py || echo "No se pudo armar el calendario (se sigue igual)"
       - name: Guardar si cambió
@@ -58,6 +60,7 @@ jobs:
           git add data/precios.json data/mep.json data/dividendos.json data/tickers-demanda.json 2>/dev/null || true
           git add data/precios.json data/mep.json data/dividendos.json data/velas
           git add data/ccl.json 2>/dev/null || true
+          git add data/ratios.json 2>/dev/null || true
           git add data/calendario.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
           git commit -m "Precios al $(date -u +%Y-%m-%d)"

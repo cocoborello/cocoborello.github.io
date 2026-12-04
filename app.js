@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041626";
-import { renderEmpresas } from "./empresas.js?v=202612041626";
-import { abrirFicha, barras } from "./ficha.js?v=202612041626";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041710";
+import { renderEmpresas } from "./empresas.js?v=202612041710";
+import { abrirFicha, barras } from "./ficha.js?v=202612041710";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -909,11 +909,32 @@ async function universoAmplio() {
 // y los bonos. Se usa para lo que no está en la base de la app, así nadie tiene que esperar al robot de la noche.
 const D912 = "https://data912.com/historical/";
 const d912 = (tipo, t) => fetch(D912 + tipo + "/" + encodeURIComponent(t)).then((r) => (r.ok ? r.json() : null)).then((v) => (Array.isArray(v) && v.length > 5 && v[0].date ? v : null)).catch(() => null);
-const RATIOS_COMUNES = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 36, 40, 45, 48, 50, 60, 64, 72, 75, 80, 90, 100, 120, 125, 144, 150, 180, 200, 216, 250, 300, 400, 500];
+const RATIOS_COMUNES = [0.1, 0.125, 0.2, 0.25, 1 / 3, 0.5, 1, 2, 3, 7, 11, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 36, 40, 45, 48, 50, 60, 64, 72, 75, 80, 90, 100, 120, 125, 144, 150, 180, 200, 216, 250, 300, 400, 500];
 // precio de hoy en EE. UU. de las ~3.000 acciones que trae data912 (una sola vez por visita)
 let USAP = null;
 const usaHoy = () => USAP || (USAP = fetch("https://data912.com/live/usa_stocks").then((r) => (r.ok ? r.json() : [])).then((L) => Object.fromEntries((Array.isArray(L) ? L : []).filter((x) => x && x.symbol && x.c > 0).map((x) => [x.symbol, x.c]))).catch(() => ({})));
 window.__universo = () => universoAmplio(); // para el Inicio: lista del S&P 500
+// Último recurso para un CEDEAR sin historial en ningún lado (los de Brasil, uno recién listado): su precio de hoy en
+// BYMA. Queda en dólares "por acción de EE. UU." con el ratio del programa (data/ratios.json), así cuando llegue el
+// historial de verdad (base amplia) sigue cuadrando; los que no cotizan en EE. UU. (PETR3, BAYN) van por CEDEAR.
+// La serie es plana (sin historia): alcanza para cargarlo y valuarlo hoy, en vez de decir "no encontré su precio".
+let CEDHOY = null; const SIN_HIST = new Set();
+window.__sinHistorial = (t) => SIN_HIST.has(t);
+// precio de hoy de todo BYMA (CEDEARs y acciones), una vez por visita
+const vivoBYMA = () => CEDHOY || (CEDHOY = Promise.all(["arg_cedears", "arg_stocks"].map((x) => fetch("https://data912.com/live/" + x).then((r) => (r.ok ? r.json() : [])).catch(() => []))).then(([C, A]) => ({ c: Object.fromEntries((Array.isArray(C) ? C : []).filter((x) => x && x.symbol && x.c > 0).map((x) => [x.symbol, +x.c])), a: Object.fromEntries((Array.isArray(A) ? A : []).filter((x) => x && x.symbol && x.c > 0).map((x) => [x.symbol + ".BA", +x.c])) })));
+async function ultimoRecurso(t) {
+  const local = t.endsWith(".BA");
+  const L = await vivoBYMA(), c = local ? L.a[t] : L.c[t], k = cclHoy();
+  if (!Object.keys(L.c).length && !Object.keys(L.a).length) { CEDHOY = null; return; }
+  if (local) { if (c > 0 && k) { const v = c / k; EXTRA[t] = ((PR && PR.fechas) || []).map((d) => [d, v]).concat([[today(), v]]); SIN_HIST.add(t); } return; }
+  // sin ratio conocido: va "por CEDEAR" solo si no está en la base amplia (así nunca se mezcla con velas por acción)
+  const U = await universoAmplio(), enBase = !!(U && U.t && U.t.includes(t));
+  const r = (window.__ratioCedear && window.__ratioCedear(t)) || (!enBase && AMP ? 1 : null);
+  if (!(c > 0) || !k || !r) return;
+  const v = (c / k) * r, F = (PR && PR.fechas) || [], hoyD = today();
+  const out = F.map((d) => [d, v]); if (!out.length || out[out.length - 1][0] < hoyD) out.push([hoyD, v]);
+  EXTRA[t] = out; SIN_HIST.add(t);
+}
 function cargarExtra(ts) {
   const falt = [...new Set(ts)].filter((t) => t && !(PRS && PRS[t]) && !EXTRA[t]);
   if (!falt.length) return Promise.resolve(false);
@@ -932,21 +953,24 @@ function cargarExtra(ts) {
       const deBase = set.has(t) ? fetch(DATOS + "velas/" + encodeURIComponent(t) + ".json").then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null);
       EXTRA_P.set(t, deBase.then(async (v) => {
         if (local && !(CCLH && CCLH.length)) { EXTRA_P.delete(t); return; } // sin CCL todavía: se reintenta después
+        // acción porteña de la base (Yahoo): si su último cierre no se parece al precio de hoy en BYMA, el historial está
+        // mal (pasó con GAMI.BA: 15,5 en vez de 360) y se usa el de data912
+        if (v && v.t && local && v.c.length) { const L = await vivoBYMA(), p = L.a[t], u = v.c[v.c.length - 1]; if (p > 0 && u > 0 && Math.abs(Math.log(p / u)) > Math.log(1.5)) v = null; }
         if (v && v.t) {
           const out = local ? enUSD(v.t, v.c) : v.t.map((d, i) => [d, v.c[i]]).filter(([d, c]) => d >= ini() && c > 0);
           if (out.length > 5) { EXTRA[t] = out; return; }
         }
-        if (!/^[A-Z0-9]{1,6}(\.BA)?$/.test(t) || !(CCLH && CCLH.length)) return;
+        if (!/^[A-Z0-9]{1,6}(\.BA|\.[A-Z])?$/.test(t) || !(CCLH && CCLH.length)) return; // AKO.B: clase B
         // no está en la base: se busca al instante en data912
-        if (local) { const h = await d912("stocks", t.slice(0, -3)); if (h) { const out = enUSD(h.map((x) => x.date), h.map((x) => x.c)); if (out.length > 5) EXTRA[t] = out; } return; }
-        const h = await d912("cedears", t); if (!h) return;
+        if (local) { const h = await d912("stocks", t.slice(0, -3)); if (h) { const out = enUSD(h.map((x) => x.date), h.map((x) => x.c)); if (out.length > 5) EXTRA[t] = out; } return EXTRA[t] ? undefined : ultimoRecurso(t); }
+        const h = await d912("cedears", t); if (!h) return ultimoRecurso(t);
         // CEDEAR: precio en pesos ÷ CCL = dólares por CEDEAR. Si tenemos el precio en EE. UU. de hoy, se lleva a "por acción"
         // con el ratio (así cuadra con la cotización en vivo); si no, queda por CEDEAR.
         const out = enUSD(h.map((x) => x.date), h.map((x) => x.c)); if (out.length <= 5) return;
         const us = (VIVO && VIVO.p && VIVO.p[t]) || (await usaHoy())[t], ult = out[out.length - 1][1];
         let r = 1;
         if (us > 0 && ult > 0) { const e = us / ult; r = RATIOS_COMUNES.reduce((b, x) => (Math.abs(Math.log(x / e)) < Math.abs(Math.log(b / e)) ? x : b), 1); if (Math.abs(Math.log(r / e)) > 0.12) r = null; }
-        if (r == null) return; // no cuadra con el precio de EE. UU.: mejor no inventar
+        if (r == null) return ultimoRecurso(t); // no cuadra con el precio de EE. UU.: mejor no inventar ese ratio
         EXTRA[t] = out.map(([d, c]) => [d, c * r]);
       }).catch(() => {}).then(() => { if (!EXTRA[t]) EXTRA_P.delete(t); })); // si no llegó (conexión), se reintenta la próxima vez
       return EXTRA_P.get(t);
@@ -1030,7 +1054,7 @@ let VIVO = null, CEDV = null;
 // "de EE. UU.", la base de la app; el dólar MEP lo aplica money()). Así el saldo en MEP es pesos ÷ MEP, igual que el broker,
 // aunque el CEDEAR vaya atrasado o adelantado respecto de Wall Street (pasa en la apertura). El ratio sale de lo que se
 // guardó al importar; si no está, se deduce del precio de EE. UU. solo cuando no hay duda. Si algo no cierra, null.
-const RAT_FINOS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 36, 39, 40, 42, 45, 46, 48, 50, 52, 55, 58, 60, 64, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 216, 240, 250, 300, 400, 500, 600, 700, 750, 800, 1000];
+const RAT_FINOS = [0.1, 0.125, 0.2, 0.25, 1 / 3, 0.5, 1, 2, 3, 7, 11, 33, 44, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 16, 18, 20, 21, 22, 24, 25, 26, 27, 28, 30, 32, 35, 36, 39, 40, 42, 45, 46, 48, 50, 52, 55, 58, 60, 64, 65, 70, 72, 75, 80, 90, 96, 100, 105, 120, 125, 144, 150, 160, 180, 200, 210, 216, 240, 250, 300, 400, 500, 600, 700, 750, 800, 1000];
 let RAT_USR = null, RAT_USR_K = "";
 function precioBroker(t, us) {
   const c = CEDV && CEDV[t], k = cclHoy(); if (!(c > 0) || !(us > 0) || !k) return null;
