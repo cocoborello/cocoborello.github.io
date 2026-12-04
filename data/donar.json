@@ -1,6 +1,6 @@
 {
   "nota": "Donaciones con monto libre. alias: transferencia desde cualquier banco o billetera de Argentina. mp: 'Tu link' de Mercado Pago (quien dona escribe el monto). intl: link para donar desde el exterior con tarjeta (Ko-fi o PayPal). Lo que esté vacío no se muestra.",
-  "alias": "cocoborello.mp",
+  "alias": "",
   "mp": "https://link.mercadopago.com.ar/naspercapital",
   "intl": ""
 }
