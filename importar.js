@@ -585,7 +585,8 @@ async function run() {
   const bonosTxt = BONOSIMP.length ? ` <br>También encontré <b>${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono, letra u ON" : "bonos, letras y ON"}</b> (${BONOSIMP.map((b) => `${esc(b.t)}: ${b.vn.toLocaleString((window.LOC || "es-AR"))} nominales${b.mon === "ARS" ? " en pesos" : ""}`).join(", ")}). Al guardar se suman a <b>Tus bonos y ON</b>, en la solapa Argentina → Mi renta, donde ves cuánto valen hoy y cuándo cobrás.` : "";
   if (!ops.length && !divRows.length) {
     if (BONOSIMP.length) { RESULT = []; DIVRES = []; MERGED = fifo(combinar(M().list(), [])); PEND = [...skip.pend]; show([], "No encontré compras ni ventas de acciones o CEDEARs." + bonosTxt + (PEND.length ? `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa. Revisá que el código esté bien escrito.</div>` : "") + skipText(skip, start)); return; }
-    show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + skipText(skip, start)); return;
+    const pd = [...skip.pend], red = pd.length && window.__sinBaseAmplia && window.__sinBaseAmplia();
+    show(null, "No encontré compras ni ventas de acciones o CEDEARs con precio en la app." + (red ? `<div class="imp-pend"><b>${esc(pd.join(", "))}</b>: no pude bajar ${pd.length === 1 ? "su precio" : "sus precios"} porque falló la conexión. Volvé a importar el archivo en un rato.</div>` : "") + skipText(skip, start)); return;
   }
 
   // 1b) unir boletos partidos: misma operación, mismo activo, mismo día y misma moneda = una sola,
@@ -774,7 +775,8 @@ async function run() {
   const dist = combinar.distintas || [];
   if (dist.length && M().list().length) txt += `<div class="imp-pend"><b>Ojo:</b> en ${dist.length === 1 ? "una operación" : dist.length + " operaciones"} (${esc(dist.slice(0, 4).join(", "))}${dist.length > 4 ? "…" : ""}) tu cartera ya tiene una compra o venta del mismo activo y día con otra cantidad, y "Agregar" toma la del archivo. <b>Si son de dos brokers distintos</b>, importá cada uno en su propia cartera (arriba de Mi cartera, en el selector de carteras) y vas a ver el total en "Todas".</div>`;
   if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior, importá primero ese y después este con "Agregar".`;
-  if (PEND.length) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa (ni en EE. UU. ni en BYMA). Revisá que el código esté bien escrito; si es un activo nuevo, lo anotamos para sumarlo y podés volver a importar el archivo más adelante con <b>"Agregar"</b> (no se duplica nada).</div>`;
+  if (PEND.length && window.__sinBaseAmplia && window.__sinBaseAmplia()) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no pude bajar ${PEND.length === 1 ? "su precio" : "sus precios"} porque falló la conexión. Cancelá y volvé a importar el archivo en un rato (con <b>"Agregar"</b> no se duplica nada).</div>`;
+  else if (PEND.length) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa (ni en EE. UU. ni en BYMA). Revisá que el código esté bien escrito; si es un activo nuevo, lo anotamos para sumarlo y podés volver a importar el archivo más adelante con <b>"Agregar"</b> (no se duplica nada).</div>`;
   // control de importes: una compra que quedó lejos del precio de mercado de ese día suele ser un error del archivo
   // (precio por 100 nominales, moneda equivocada, ratio que cambió). No se toca: se avisa para revisarla.
   const raros = mode === "mep" ? ops.filter((o) => o.side === "C" && !o.bloq && o.us > 0 && o.usd > 0 && Math.abs(Math.log(o.usd / o.us)) > Math.log(1.35)) : [];

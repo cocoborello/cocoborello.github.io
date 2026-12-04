@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612041248";
-import { abrirFicha, barras } from "./ficha.js?v=202612041248";
+import { PUSH_KEY } from "./firebase-config.js?v=202612041257";
+import { abrirFicha, barras } from "./ficha.js?v=202612041257";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.

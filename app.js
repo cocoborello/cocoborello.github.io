@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041248";
-import { renderEmpresas } from "./empresas.js?v=202612041248";
-import { abrirFicha, barras } from "./ficha.js?v=202612041248";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041257";
+import { renderEmpresas } from "./empresas.js?v=202612041257";
+import { abrirFicha, barras } from "./ficha.js?v=202612041257";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -889,10 +889,14 @@ const LAST = { mia: null, coco: null }; // últimos análisis, para el asistente
 // la base ampliada vive en la rama "datos" del repositorio (se llamaba cartera-coco; ahora cocoborello.github.io)
 const DATOS = `https://raw.githubusercontent.com/cocoborello/${(location.pathname.startsWith("/cartera-coco") ? "cartera-coco" : "cocoborello.github.io")}/datos/`;
 const EXTRA = {}, EXTRA_P = new Map(); let AMP = null;
+let AMP_FALLO = 0;
+window.__sinBaseAmplia = () => !AMP && AMP_FALLO > 0; // no se pudo bajar la lista de ~2.900 acciones de EE. UU.
 async function universoAmplio() {
   if (AMP) return AMP;
-  try { const r = await fetch(DATOS + "universo.json"); AMP = r.ok ? await r.json() : {}; } catch (e) { AMP = {}; }
-  return AMP;
+  // si no se pudo bajar (sin conexión, red bloqueada), no se guarda: se reintenta a los 30 segundos
+  if (AMP_FALLO && Date.now() - AMP_FALLO < 30000) return {};
+  try { const r = await fetch(DATOS + "universo.json"); if (r.ok) { AMP = await r.json(); AMP_FALLO = 0; return AMP; } } catch (e) { /* sin conexión */ }
+  AMP_FALLO = Date.now(); return {};
 }
 // data912 (gratis, desde el navegador, al instante): historial diario de TODAS las acciones de BYMA, todos los CEDEARs
 // y los bonos. Se usa para lo que no está en la base de la app, así nadie tiene que esperar al robot de la noche.
@@ -937,7 +941,7 @@ function cargarExtra(ts) {
         if (us > 0 && ult > 0) { const e = us / ult; r = RATIOS_COMUNES.reduce((b, x) => (Math.abs(Math.log(x / e)) < Math.abs(Math.log(b / e)) ? x : b), 1); if (Math.abs(Math.log(r / e)) > 0.12) r = null; }
         if (r == null) return; // no cuadra con el precio de EE. UU.: mejor no inventar
         EXTRA[t] = out.map(([d, c]) => [d, c * r]);
-      }).catch(() => {}));
+      }).catch(() => {}).then(() => { if (!EXTRA[t]) EXTRA_P.delete(t); })); // si no llegó (conexión), se reintenta la próxima vez
       return EXTRA_P.get(t);
     })).then(() => true);
   });
