@@ -60,7 +60,7 @@ test("en el celular, pellizcar con dos dedos acerca el gráfico", async ({ page 
   if (process.env.FOTO) await page.screenshot({ path: process.env.FOTO, clip: await ch.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top - 60), width: innerWidth, height: r.height + 90 }; }) });
 });
 
-// Como en TradingView: rueda sin Ctrl, arrastrar el gráfico (también vertical), arrastrar los ejes y el alto del panel.
+// Como en TradingView: Ctrl + rueda (la rueda sola baja la página), arrastrar el gráfico (también vertical), arrastrar los ejes y el alto del panel.
 test("como TradingView: rueda, arrastrar, estirar los ejes y cambiar el alto del panel", async ({ page }) => {
   test.skip(test.info().project.name !== "compu", "mouse");
   const errores = await abrir(page); await sesion(page);
@@ -69,20 +69,28 @@ test("como TradingView: rueda, arrastrar, estirar los ejes y cambiar el alto del
   const ch = page.locator('#dMia [data-k="chart"]'); await ch.scrollIntoViewIfNeeded();
   const n0 = await fechas(page), bb = await ch.boundingBox(), cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
   const yv = () => page.evaluate(() => { const c = document.querySelector('#dMia [data-k="chart"]'); return [c._lo, c._hi]; });
-  // rueda sola: zoom
-  await page.mouse.move(cx, cy); await page.mouse.wheel(0, -300);
+  // rueda sola: la página baja, el gráfico no cambia y aparece el aviso
+  await page.mouse.move(cx, cy); const y0 = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, 200); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(y0);
+  expect(await fechas(page)).toBe(n0);
+  await expect(ch.locator(".ch-aviso")).toHaveClass(/on/);
+  await ch.evaluate((e) => e.scrollIntoView({ block: "center" }));
+  const b2 = await ch.boundingBox(); const cx2 = b2.x + b2.width / 2, cy2 = b2.y + b2.height / 2;
+  // Ctrl + rueda: zoom
+  await page.mouse.move(cx2, cy2); await page.keyboard.down("Control"); await page.mouse.wheel(0, -300); await page.keyboard.up("Control");
   expect(await fechas(page)).toBeLessThan(n0);
   // arrastrar hacia abajo: la escala vertical se corre
   const [lo0, hi0] = await yv();
-  await page.mouse.down(); await page.mouse.move(cx, cy + 60, { steps: 5 }); await page.mouse.up();
+  await page.mouse.down(); await page.mouse.move(cx2, cy2 + 60, { steps: 5 }); await page.mouse.up();
   const [lo1, hi1] = await yv();
   expect(lo1).toBeGreaterThan(lo0); expect(hi1 - lo1).toBeCloseTo(hi0 - lo0, 3);
   // arrastrar el eje de la derecha hacia arriba: estira (rango más chico)
-  await page.mouse.move(bb.x + bb.width - 15, cy); await page.mouse.down(); await page.mouse.move(bb.x + bb.width - 15, cy - 80, { steps: 5 }); await page.mouse.up();
+  await page.mouse.move(b2.x + b2.width - 15, cy2); await page.mouse.down(); await page.mouse.move(b2.x + b2.width - 15, cy2 - 80, { steps: 5 }); await page.mouse.up();
   const [lo2, hi2] = await yv();
   expect(hi2 - lo2).toBeLessThan(hi1 - lo1);
   // doble clic: vuelve todo
-  await page.mouse.dblclick(cx, cy);
+  await page.mouse.dblclick(cx2, cy2);
   expect(await fechas(page)).toBe(n0);
   // agarradera: el panel se hace más alto y se recuerda
   await ch.evaluate((e) => e.scrollIntoView({ block: "center" }));

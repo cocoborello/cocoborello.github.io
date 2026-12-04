@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041835";
-import { renderEmpresas } from "./empresas.js?v=202612041835";
-import { abrirFicha, barras } from "./ficha.js?v=202612041835";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041844";
+import { renderEmpresas } from "./empresas.js?v=202612041844";
+import { abrirFicha, barras } from "./ficha.js?v=202612041844";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -386,7 +386,7 @@ function wireTip(box) {
   };
   const zoomEn = (f, k) => { const [a, b] = vista(), w = b - a, nw = w / k, c = a + f * w; poner(c - f * nw, c - f * nw + nw); };
   const zc = document.createElement("div"); zc.className = "ch-zoom";
-  zc.innerHTML = `<button type="button" data-z="+" aria-label="Acercar el gráfico">+</button><button type="button" data-z="-" aria-label="Alejar el gráfico">−</button><button type="button" data-z="0" aria-label="Ver todo el período" hidden>↺</button><span class="ch-ayuda" aria-hidden="true"><span class="fino">Rueda: zoom · arrastrá para mover · arrastrá los ejes para estirar · doble clic: volver</span><span class="tactil">Pellizcá para zoom · doble toque: volver</span></span>`;
+  zc.innerHTML = `<button type="button" data-z="+" aria-label="Acercar el gráfico">+</button><button type="button" data-z="-" aria-label="Alejar el gráfico">−</button><button type="button" data-z="0" aria-label="Ver todo el período" hidden>↺</button><span class="ch-ayuda" aria-hidden="true"><span class="fino">Ctrl + rueda: zoom · arrastrá para mover · arrastrá los ejes para estirar · doble clic: volver</span><span class="tactil">Pellizcá para zoom · doble toque: volver</span></span>`;
   zc.addEventListener("pointerdown", (e) => e.stopPropagation());
   zc.querySelectorAll("button").forEach((bt) => (bt.onclick = (e) => { e.stopPropagation(); const z = bt.dataset.z; if (z === "0") { box._yv = null; poner(0, total() - 1); drawChart(box); } else zoomEn(1, z === "+" ? 2 : 0.5); }));
   box.appendChild(zc);
@@ -440,15 +440,20 @@ function wireTip(box) {
     const fx = (ev.clientX - r.left - box._m.l) / (box._W - box._m.l - box._m.r);
     show(Math.round(fx * (n - 1)));
   });
-  // rueda: zoom directo (como en TradingView); rueda de costado o Shift + rueda: moverse en el tiempo
+  // rueda sola: la página sigue bajando (no se traba sobre el gráfico). Ctrl/⌘ + rueda o pellizco del touchpad: zoom.
+  // rueda de costado o Shift + rueda (con zoom): moverse en el tiempo
+  const aviso = document.createElement("div"); aviso.className = "ch-aviso"; aviso.setAttribute("aria-hidden", "true");
+  aviso.textContent = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "Usá ⌘ o Ctrl + rueda para hacer zoom" : "Usá Ctrl + rueda para hacer zoom";
+  box.appendChild(aviso); let tAviso = 0;
   box.addEventListener("wheel", (ev) => {
     if (total() < 8) return;
     const lado = Math.abs(ev.deltaX) > Math.abs(ev.deltaY) ? ev.deltaX : ev.shiftKey ? ev.deltaY : 0;
     if (lado) { if (!box._view) return; ev.preventDefault(); const [a, b] = vista(); const di = (lado / (box._W || 1)) * (b - a); poner(a + di, b + di); return; }
-    const [a, b] = vista(); if (ev.deltaY > 0 && !box._view && !box._yv) return; // ya se ve todo: la página sigue bajando
-    ev.preventDefault();
-    if (zona(ev) === "ejeY" && box._lo != null) { const k = Math.exp(ev.deltaY * 0.002), c = (box._lo + box._hi) / 2, h = ((box._hi - box._lo) / 2) * k; box._yv = [c - h, c + h]; drawChart(box); return; }
-    zoomEn(fraccion(ev.clientX), Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0025)));
+    if (!ev.ctrlKey && !ev.metaKey) { aviso.classList.add("on"); clearTimeout(tAviso); tAviso = setTimeout(() => aviso.classList.remove("on"), 1200); return; }
+    const [a, b] = vista(); if (ev.deltaY > 0 && !box._view && !box._yv) return; // ya se ve todo
+    ev.preventDefault(); aviso.classList.remove("on");
+    if (zona(ev) === "ejeY" && box._lo != null) { const k = Math.exp(ev.deltaY * 0.004), c = (box._lo + box._hi) / 2, h = ((box._hi - box._lo) / 2) * k; box._yv = [c - h, c + h]; drawChart(box); return; }
+    zoomEn(fraccion(ev.clientX), Math.exp(-ev.deltaY * 0.006));
     if (b - a === vista()[1] - vista()[0] && ev.deltaY > 0 && box._yv) { box._yv = null; drawChart(box); }
   }, { passive: false });
   // agarradera de abajo: el panel se hace más alto o más bajo (se recuerda)
