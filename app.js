@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041005";
-import { renderEmpresas } from "./empresas.js?v=202612041005";
-import { abrirFicha, barras } from "./ficha.js?v=202612041005";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041040";
+import { renderEmpresas } from "./empresas.js?v=202612041040";
+import { abrirFicha, barras } from "./ficha.js?v=202612041040";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

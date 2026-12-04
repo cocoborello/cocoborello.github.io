@@ -65,6 +65,13 @@ const CASOS = [
 const X = require("../../vendor/xlsx.full.min.js");
 const libro = (hojas) => { const wb = X.utils.book_new(); hojas.forEach(([n, aoa]) => X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(aoa, { cellDates: true }), n)); return Buffer.from(X.write(wb, { type: "array", bookType: "xlsx" })); };
 const fecha = (d) => new Date(d + "T00:00:00Z");
+// Cocos Capital: la app web baja "Actividad" con columnas propias. Casos que daban montos exagerados:
+// moneda mal rotulada (precio en pesos con "Dólares"), precio que en realidad es el total, y "AR$"
+CASOS.push(
+  ["Cocos: monto bruto, comisión, monto neto y AR$", `Fecha Concertación,Fecha Liquidación,Tipo de Operación,Instrumento,Cantidad,Precio,Monto Bruto,Comisión,Monto Neto,Moneda\n${F.iso(D)},${F.iso(D)},Compra,AAPL - Apple Inc. CEDEAR,40,"${en(pxD)}","${en(pxD * 40)}",${en(pxD * 0.2)},"${en(pxD * 40.2)}",AR$\n${F.iso(D2)},${F.iso(D2)},Venta,AAPL - Apple Inc. CEDEAR,-20,"${en(pxD2)}","${en(pxD2 * 20)}",${en(pxD2 * 0.1)},"${en(pxD2 * 19.9)}",AR$\n`],
+  ["precio en pesos con la moneda rotulada en dólares", `Fecha;Tipo;Ticker;Cantidad;Precio;Moneda\n${F.dma(D)};Compra;AAPL;40;${ar(pxD)};Dólares\n${F.dma(D2)};Venta;AAPL;20;${ar(pxD2)};Dólares\n`],
+  ["la columna precio trae el total de la operación", `Fecha;Tipo;Ticker;Cantidad;Precio;Importe\n${F.dma(D)};Compra;AAPL;40;${ar(pxD * 40)};${ar(pxD * 40)}\n${F.dma(D2)};Venta;AAPL;20;${ar(pxD2 * 20)};${ar(pxD2 * 20)}\n`],
+);
 CASOS.push(
   ["Excel con fechas y números de verdad, y títulos arriba", { xlsx: libro([["Movimientos", [["Movimientos de cuenta"], ["Comitente 0000"], [], ["Fecha", "Tipo", "Ticker", "Cantidad", "Precio", "Moneda"], [fecha(D), "Compra", "AAPL", 40, pxD, "Pesos"], [fecha(D2), "Venta", "AAPL", -20, pxD2, "Pesos"]]]]) }],
   ["Excel con una hoja de resumen más larga antes", { xlsx: libro([["Resumen", Array.from({ length: 40 }, (_, i) => [`Concepto ${i + 1}`, i * 1000])], ["Operaciones", [["Fecha", "Operación", "Especie", "Cantidad", "Precio"], [fecha(D), "Compra", "AAPL", 40, pxD], [fecha(D2), "Venta", "AAPL", 20, pxD2]]]]) }],

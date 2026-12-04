@@ -438,6 +438,8 @@ async function run() {
     const q = Math.abs(toNum(r[mp.cant], style));
     let price = mp.precio != null ? Math.abs(toNum(r[mp.precio], style)) : NaN;
     if (!(price > 0) && mp.importe != null && q > 0) price = Math.abs(toNum(r[mp.importe], style)) / q;
+    // la columna "precio" trae el total de la operación (igual al importe, con más de un título): se divide por la cantidad
+    if (price > 0 && q > 1 && mp.importe != null) { const im0 = Math.abs(toNum(r[mp.importe], style)); if (im0 > 0 && Math.abs(price / im0 - 1) < 0.03) price = im0 / q; }
     if (transf) { // se decide después de leer todo el archivo (puede ser el reflejo de un boleto)
       if (q > 0) { const u0 = at(tk.t, f); if (u0) { transfC.push({ side, t: tk.t, raw: tk.raw, f, q, price: u0, cur: "USC", ratio: tk.ratio, imp: null, transf: true }); continue; } }
       skip.otros++; continue;
@@ -516,6 +518,25 @@ async function run() {
   if (needMEP && CCL == null) CCL = (await loadCCL()) || false;
   const ccl = (d) => (CCL ? atSeries(CCL, d) : null);
   const mep = (d) => (MEP ? atSeries(MEP, d) : null);
+  // red de seguridad contra montos exagerados: con la moneda del archivo, el ratio del CEDEAR (cuántos CEDEAR hacen
+  // una acción de afuera) tiene que dar un valor posible (de 1 a 500). Si da menos de 1, el precio es demasiado alto
+  // para esa moneda: pasó con precios en pesos rotulados "dólares" (cada CEDEAR quedaba como 1.400 acciones) y con
+  // la columna precio trayendo el total. Se prueba la otra moneda y, si no, el precio dividido por la cantidad.
+  const monedaCorregida = new Set(), totalCorregido = new Set();
+  {
+    const multC = (o, cur) => (cur === "USC" ? 1 : cur === "USD" ? (ccl(o.f) && mep(o.f) ? ccl(o.f) / mep(o.f) : CCL_MEP) : ccl(o.f) || (mep(o.f) ? mep(o.f) * CCL_MEP : null));
+    const rDe = (o, cur, px) => { const u = at(o.t, o.f), m = multC(o, cur); return u && m && px > 0 ? (u * m) / px : null; };
+    const ok = (o, r) => r != null && (r > 0.8 && r < 1.25 || !!snap(r) || (CEDEAR[o.t] && Math.abs(Math.log(r / CEDEAR[o.t])) < 0.15));
+    const imposible = (r) => r != null && (r < 0.8 || r > 650);
+    ops.forEach((o) => {
+      if (o.transf || o.ratio != null || o.t.endsWith(".BA")) return; // también si la moneda se eligió a mano: un ratio imposible es imposible
+      const r = rDe(o, o.cur, o.price); if (!imposible(r)) return;
+      const alt = ["ARS", "USD", "USC"].find((c) => c !== o.cur && ok(o, rDe(o, c, o.price)));
+      if (alt) { o.cur = alt; monedaCorregida.add(o.t); return; }
+      const rc = CEDEAR[o.t] || ratiosGuardados()[o.t]; // el total solo se reconoce si da justo el ratio conocido
+      if (r < 0.8 && o.q > 1 && rc && Math.abs(Math.log((r * o.q) / rc)) < 0.1) { o.price /= o.q; if (o.imp && Math.abs(o.imp / (o.price * o.q * o.q) - 1) < 0.05) o.imp /= o.q; totalCorregido.add(o.t); }
+    });
+  }
   $("impMepMsg").textContent = needMEP && !MEP ? "No pude bajar el dólar MEP histórico: los CEDEARs en pesos se pasan con el precio en EE. UU. y cada compra pesa lo mismo." : "";
 
   // 2b) dividendos en US$ (los en pesos se pasan con el MEP del día); se unen los del mismo activo y día
@@ -624,6 +645,8 @@ async function run() {
     if (f1) { const dias = (new Date(hoy) - new Date(f1)) / 864e5;
       txt += dias > 60 ? `<div class="imp-pend"><b>Este archivo va del ${fd(fs2[0])} al ${fd(f1)}.</b> Si compraste o vendiste después, esas operaciones no están: importá también los movimientos posteriores con <b>"Agregar"</b> (no se duplica nada).</div>`
         : ` <span class="sub">El archivo va del ${fd(fs2[0])} al ${fd(f1)}.</span>`; } }
+  if (monedaCorregida.size) txt += ` <span class="sub">En ${esc([...monedaCorregida].join(", "))} el archivo dice una moneda pero el precio es de otra (por ejemplo, pesos rotulados como dólares): usé la que coincide con el precio de mercado de ese día.</span>`;
+  if (totalCorregido.size) txt += ` <span class="sub">En ${esc([...totalCorregido].join(", "))} la columna de precio traía el total de la operación: lo dividí por la cantidad.</span>`;
   if (ratioCorregido.size) txt += ` <span class="sub">Ajusté el ratio de ${esc([...ratioCorregido].join(", "))} con el precio que pagaste (la tabla de ratios no coincidía).</span>`;
   txt += bonosTxt;
   if (fallback) txt += ` En ${fallback} operación(es) no pude calcular el valor al MEP y usé el precio en EE. UU.`;
