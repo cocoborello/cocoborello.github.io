@@ -25,6 +25,9 @@ Todo en **español rioplatense neutro**, para inversores no expertos. Arquitectu
   Sofia Sans + Sofia Sans Extra Condensed para cifras, etiquetas sin mayúsculas, fondo de curvas de nivel.
   Tokens en `:root` de `estilos.css` (modo noche por defecto, día con `[data-theme="light"]`).
 
+- **Videos:** la voz de los spots es la **voz D** (elegida por el dueño). Para videos nuevos usar `video/voz/`
+  (`LEEME.md`, `tomas.py`, `elegir.py`, `referencia-voz-d.wav`); los spots de diciembre 2026 están en `video/spots/`.
+
 ## Mapa rápido
 | Archivo | Qué hace |
 |---|---|
