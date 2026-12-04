@@ -68,7 +68,16 @@ def main():
         print("Faltan los secretos del repo; no se manda nada.")
         sys.exit(0)
     tok = token()
-    pend = list(notas(tok))
+    try:
+        pend = list(notas(tok))
+    except requests.HTTPError as e:
+        if e.response is not None and e.response.status_code == 403:
+            # Firestore no deja leer "bienvenida": falta publicar firestore.rules en la consola de Firebase.
+            # No se marca como falla (si no, GitHub manda un email cada 30 minutos); queda el aviso en el registro.
+            print("::warning::Firestore rechazó la lectura de 'bienvenida' (403). Publicá firestore.rules en la consola de Firebase "
+                  "(Firestore Database > Reglas). Hasta entonces no se mandan emails de bienvenida; la app reintenta dejar la nota en los 3 días siguientes a crear la cuenta.")
+            return
+        raise
     if not pend:
         print("Sin cuentas nuevas.")
         return

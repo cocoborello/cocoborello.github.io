@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612040253";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612041005";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -248,7 +248,7 @@ async function start() {
       const creada = Date.parse(u.metadata && u.metadata.creationTime); if (!(creada > 0) || Date.now() - creada > 3 * 864e5) { localSafe.set(k, "1"); return; }
       const via = VIA[(u.providerData[0] || {}).providerId] || "email";
       F.setDoc(F.doc(db, "bienvenida", u.uid), { email: u.email, nombre: String(u.displayName || "").slice(0, 40), via, ts: new Date().toISOString().slice(0, 10) })
-        .then(() => localSafe.set(k, "1")).catch(() => localSafe.set(k, "1"));
+        .then(() => localSafe.set(k, "1")).catch(() => {}); // si falla (reglas sin publicar, sin conexión), se reintenta la próxima vez que entre
     } catch (e) { /* opcional */ }
   }
 

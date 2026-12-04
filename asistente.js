@@ -1,7 +1,7 @@
 // Asistente flotante: responde sobre tu cartera, la Cartera Nasper, el mercado y los conceptos de la app.
 // Calcula todo en tu celular con los datos de la app (no envía tu cartera a ningún servidor).
-import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612040253";
-import { puntaje } from "./fundamental.js?v=202612040253";
+import { eventos, agregarAlerta, leerObjetivo } from "./pro.js?v=202612041005";
+import { puntaje } from "./fundamental.js?v=202612041005";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
