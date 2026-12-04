@@ -511,7 +511,9 @@ def main():
             else:
                 m = alt
             tiene = s.get("mia", True) and s.get("tickers")
-            m["Subject"] = f"{'Tu cartera hoy · ' if tiene else ''}{res.get('titulo', 'Resumen del mercado')} | Resumen del día"[:150]
+            # con fecha: si el asunto fuera siempre igual, Gmail juntaría todos los días en una sola conversación
+            m["Subject"] = (f"Resumen de cartera · {fecha_larga(hoy_ar())}" if tiene
+                            else f"{res.get('titulo', 'Resumen del mercado')} | Resumen del día")[:150]
             m["From"] = formataddr(("Nasper Capital", user))
             m["To"] = s["email"]
             m["Date"] = formatdate(localtime=False)  # fecha y un identificador único: sin ellos los filtros desconfían
