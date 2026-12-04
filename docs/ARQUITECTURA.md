@@ -109,6 +109,10 @@ Preferencias `cc.*` (moneda, tema, ocultar, cartera elegida `cc.cart.<uid>`, rec
     (no se une con otras filas del mismo día); solo si el activo tiene ratio conocido y precio ÷ 100 cierra con el
     mercado, se toma como precio exportado ×100 y se corrige. Lo prueban `importar-bancos` (una ON con el nombre de la
     empresa en cada formato de broker) y `importar-azar` (ON con nombre de empresa al precio del CEDEAR);
+  - varios archivos a la vez (`handleMany`): se eligen todos juntos (Cocos da uno por año) y se unen en uno; las filas
+    idénticas que vienen de archivos distintos se cuentan una vez; columnas distintas = brokers distintos → se avisa;
+  - conciliación (`conciliar`): si entre los archivos hay un reporte de tenencia, no se importa: se compara activo por
+    activo (en CEDEARs, acciones o nominales) lo que quedaría en la app contra lo que dice el broker. Lo prueba `importar-varios`;
   - brokers del exterior (columnas en inglés): sus dólares son dólares de afuera; Interactive Brokers trae secciones.
 
 ## 6. Seguridad

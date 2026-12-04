@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041355";
-import { renderEmpresas } from "./empresas.js?v=202612041355";
-import { abrirFicha, barras } from "./ficha.js?v=202612041355";
+import { renderPro, alertasPropias } from "./pro.js?v=202612041420";
+import { renderEmpresas } from "./empresas.js?v=202612041420";
+import { abrirFicha, barras } from "./ficha.js?v=202612041420";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1657,7 +1657,7 @@ window.addEventListener("load", () => setTimeout(() => {
 }, 2500));
 // el asistente y el importador responden aunque su código todavía no haya llegado
 $("asFab").addEventListener("click", () => { if (!window.__asisListo) modulo("asistente.js").then(() => $("asFab").click()); });
-$("impFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (!window.__impHandle && f) modulo("importar.js").then(() => window.__impHandle && window.__impHandle(f)); });
+$("impFile").addEventListener("change", (e) => { const F = [...e.target.files]; if (!window.__impHandle && F.length) modulo("importar.js").then(() => window.__impHandle && window.__impHandle(F)); });
 
 function show(tab) {
   TABS.forEach((k) => { $("p-" + k).hidden = k !== tab; $("t-" + k).setAttribute("aria-selected", String(k === tab)); });

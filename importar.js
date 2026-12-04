@@ -337,12 +337,97 @@ function guardarBonosImp(reemplazar) {
 const drop = $("drop");
 ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
-drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) handle(f); });
-$("impFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) handle(f); e.target.value = ""; });
-window.__impHandle = handle; // para el archivo que se eligió antes de que llegara este código
-$("impCancel").onclick = () => { ROWS = DET = RESULT = null; $("impStep2").hidden = true; $("impMsg").textContent = ""; $("impName").textContent = "CSV o Excel"; };
+drop.addEventListener("drop", (e) => { const F = [...e.dataTransfer.files]; if (F.length) handleMany(F); });
+$("impFile").addEventListener("change", (e) => { const F = [...e.target.files]; if (F.length) handleMany(F); e.target.value = ""; });
+window.__impHandle = (f) => handleMany(f instanceof File ? [f] : [...f]); // para lo que se eligió antes de que llegara este código
+
+function conciliar(REF, S, ops) {
+  const clave = (raw) => {
+    const tk = pickTicker(raw, S); if (!tk) return null;
+    if (!tk.renta && S[tk.t]) return tk.t;
+    if (!tk.renta) { const lo = localDe(tk, S); if (lo && S[lo.t]) return lo.t; }
+    const r = tk.raw || tk.t, b = bonoDe(r) || (bonoMercado(r) || {}).t; return b || null; // pesos, dólares, fondos: no se comparan
+  };
+  const ten = {}; REF.forEach(({ raw, q }) => { const k = clave(raw); if (k) ten[k] = (ten[k] || 0) + q; });
+  const rat = {}; ops.forEach((o) => { if (o.ratio && !o.bloq) rat[o.t] = o.ratio; });
+  const app = {}; (RESULT || []).filter((e) => e.pv == null && e.q > 0).forEach((e) => { app[e.t] = (app[e.t] || 0) + e.q * (rat[e.t] || 1); });
+  BONOSIMP.forEach((b) => { app[b.t] = (app[b.t] || 0) + b.vn; });
+  const ks = [...new Set(Object.keys(ten).concat(Object.keys(app)))].sort();
+  if (!ks.length) return "";
+  const n0 = (x) => (x || 0).toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 2 });
+  const igual = (a, b) => Math.abs(a - b) <= Math.max(0.6, 0.005 * Math.max(a, b));
+  const ok = [], sobra = [], falta = [];
+  ks.forEach((k) => { const a = app[k] || 0, b = ten[k] || 0; if (igual(a, b)) ok.push(k); else if (a > b) sobra.push(k); else falta.push(k); });
+  CONC = { ok: ok.length, sobra, falta };
+  if (!sobra.length && !falta.length) return `<div class="imp-ok">✓ <b>Coincide con la tenencia de tu broker</b>: ${ok.length} de ${ks.length} ${ks.length === 1 ? "activo" : "activos"} con la misma cantidad.</div>`;
+  let t = `<div class="imp-pend imp-conc"><b>Comparé con la tenencia de tu broker:</b> ${ok.length} de ${ks.length} coinciden.`;
+  if (sobra.length) t += `<br><b>La app tendría más que tu broker</b> (revisá antes de guardar): ${sobra.slice(0, 8).map((k) => `${esc(k)}: la app ${n0(app[k])}, tu broker ${n0(ten[k])}`).join(" · ")}${sobra.length > 8 ? "…" : ""}. Puede faltar una venta en los archivos o haber una fila mal leída: avisanos con el botón de abajo.`;
+  if (falta.length) t += `<br><b>Tu broker tiene más</b>: ${falta.slice(0, 8).map((k) => `${esc(k)}: la app ${n0(app[k])}, tu broker ${n0(ten[k])}`).join(" · ")}${falta.length > 8 ? "…" : ""}. Suele ser porque esas compras son anteriores a los archivos: elegí también el archivo de movimientos de antes (todos juntos).`;
+  return t + "</div>";
+}
+let CONC = null;
+
+// ---------- varios archivos a la vez ----------
+// Cocos baja un archivo por año; otros, por mes o por rango. Se eligen todos juntos y se importan como uno solo
+// (las filas que se repiten porque dos archivos se pisan se cuentan una vez). Si entre ellos hay un reporte de
+// TENENCIA (lo que tenés hoy), no se importa: se usa para comparar cantidad por cantidad (conciliación).
+let REF_TEN = null; // [{ raw, q, mon }] de la tenencia del broker
+const esTenenciaDet = (d) => !!d && d.map.ticker != null && d.map.cant != null && (d.map.fecha == null || esTenencia(d.head, d.map));
+const fdIso = (d) => (d ? d.split("-").reverse().join("/") : "");
+async function handleMany(files) {
+  files = files.filter(Boolean);
+  REF_TEN = null;
+  if (files.length <= 1) return handle(files[0]);
+  $("impDone").textContent = "";
+  if (!M() || !M().logged()) { $("impMsg").textContent = "Entrá con tu cuenta para importar."; return; }
+  if (files.length > 30) { $("impMsg").textContent = "Elegí hasta 30 archivos por vez."; return; }
+  if (files.some((f) => f.size > 15e6)) { $("impMsg").textContent = "Algún archivo es muy grande (más de 15 MB)."; return; }
+  $("impName").textContent = `${files.length} archivos`; RATIO_OVR = {};
+  $("impMsg").textContent = `Leyendo ${files.length} archivos…`;
+  const L = [];
+  for (const f of files) {
+    let rows; try { rows = seccionesIB(await readFile(f)); } catch (e) { $("impMsg").textContent = `No se pudo leer ${f.name}: ${e.message || e}. Probá exportarlo como CSV.`; return; }
+    const d = detect(rows);
+    if (!d) { $("impMsg").textContent = `En ${f.name} no encontré las columnas (fecha, especie, cantidad…).`; $("impStep2").hidden = true; return; }
+    L.push({ f, rows, d });
+  }
+  const ten = L.filter((x) => esTenenciaDet(x.d)), mov = L.filter((x) => !esTenenciaDet(x.d));
+  if (!mov.length) { $("impMsg").textContent = "Todos los archivos son de tenencia (lo que tenés hoy). Para cargar tu cartera hacen falta los de movimientos u operaciones; la tenencia sirve para comparar."; $("impStep2").hidden = true; return; }
+  const firma = (d) => d.head.map((h) => norm(h)).join("|");
+  if (new Set(mov.map((x) => firma(x.d))).size > 1) {
+    $("impMsg").textContent = "Estos archivos tienen columnas distintas (¿son de brokers distintos?). Importá cada broker por separado, cada uno en su propia cartera (el selector de carteras está arriba de Mi cartera) y vas a ver el total en \"Todas\".";
+    $("impStep2").hidden = true; return;
+  }
+  const base = mov[0], out = base.rows.slice(0, base.d.hi + 1), visto = new Map();
+  out.delim = base.rows.delim;
+  let rep = 0;
+  mov.forEach((x, i) => x.rows.slice(x.d.hi + 1).forEach((r) => {
+    if (!r || !r.some((c) => String(c ?? "").trim())) return;
+    const k = JSON.stringify(r.map((c) => String(c ?? "").trim())), o = visto.get(k);
+    if (o != null && o !== i) { rep++; return; } // la misma fila en otro archivo (períodos que se pisan)
+    visto.set(k, i); out.push(r);
+  }));
+  ROWS = out; DET = detect(ROWS);
+  if (!DET) { $("impMsg").textContent = "No encontré las columnas (fecha, especie, cantidad…)."; $("impStep2").hidden = true; return; }
+  REF_TEN = ten.length ? leerTenencia(ten) : null;
+  $("impMsg").textContent = `Leí ${ROWS.length - DET.hi - 1} filas de ${mov.length} ${mov.length === 1 ? "archivo" : "archivos"} de movimientos${rep ? ` (${rep} repetidas entre archivos, contadas una vez)` : ""}${ten.length ? ` y la tenencia de ${ten.map((x) => x.f.name).join(", ")} para comparar` : ""}.`;
+  buildMap();
+  $("impStep2").hidden = false;
+  run();
+}
+function leerTenencia(L) {
+  const out = [];
+  L.forEach(({ rows, d }) => {
+    const data = rows.slice(d.hi + 1), st = numStyle(data, [d.map.cant], rows.delim);
+    data.forEach((r) => { if (!r) return; const raw = String(r[d.map.ticker] ?? "").trim(), q = Math.abs(toNum(r[d.map.cant], st));
+      if (raw && q > 0 && isFinite(q) && !/^total/i.test(raw)) out.push({ raw, q }); });
+  });
+  return out.length ? out : null;
+}
+$("impCancel").onclick = () => { ROWS = DET = RESULT = null; $("impStep2").hidden = true; $("impMsg").textContent = ""; $("impName").textContent = "CSV o Excel · podés elegir varios"; };
 
 async function handle(file) {
+  if (!file) return;
   $("impDone").textContent = "";
   if (!M() || !M().logged()) { $("impMsg").textContent = "Entrá con tu cuenta para importar."; return; }
   if (file.size > 15e6) { $("impMsg").textContent = "El archivo es muy grande (más de 15 MB)."; return; }
@@ -774,7 +859,7 @@ async function run() {
   if (M().list().length) txt += `<div class="imp-merge"><b>Si tocás "Agregar a mi cartera"</b>, se combina con lo que ya tenés (${M().list().length} ${M().list().length === 1 ? "operación" : "operaciones"}): las operaciones repetidas no se duplican y las ventas nuevas cierran tus compras anteriores. Quedarías con <b>${actM} ${actM === 1 ? "activo" : "activos"}</b> en cartera${MERGED.sinCompra ? ` (${MERGED.sinCompra} venta(s) sin su compra ni en el archivo ni en tu cartera)` : ""}. <b>"Reemplazar"</b> borra lo anterior y deja solo lo del archivo.</div>`;
   const dist = combinar.distintas || [];
   if (dist.length && M().list().length) txt += `<div class="imp-pend"><b>Ojo:</b> en ${dist.length === 1 ? "una operación" : dist.length + " operaciones"} (${esc(dist.slice(0, 4).join(", "))}${dist.length > 4 ? "…" : ""}) tu cartera ya tiene una compra o venta del mismo activo y día con otra cantidad, y "Agregar" toma la del archivo. <b>Si son de dos brokers distintos</b>, importá cada uno en su propia cartera (arriba de Mi cartera, en el selector de carteras) y vas a ver el total en "Todas".</div>`;
-  if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior, importá primero ese y después este con "Agregar".`;
+  if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior (Cocos, por ejemplo, da uno por año), <b>cancelá y elegí los dos archivos juntos</b>.`;
   if (PEND.length && window.__sinBaseAmplia && window.__sinBaseAmplia()) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no pude bajar ${PEND.length === 1 ? "su precio" : "sus precios"} porque falló la conexión. Cancelá y volvé a importar el archivo en un rato (con <b>"Agregar"</b> no se duplica nada).</div>`;
   else if (PEND.length) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa (ni en EE. UU. ni en BYMA). Revisá que el código esté bien escrito; si es un activo nuevo, lo anotamos para sumarlo y podés volver a importar el archivo más adelante con <b>"Agregar"</b> (no se duplica nada).</div>`;
   // control de importes: una compra que quedó lejos del precio de mercado de ese día suele ser un error del archivo
@@ -784,6 +869,10 @@ async function run() {
   // cuánto vale hoy lo que queda en cartera y cuánto costó: para comparar con el broker ANTES de guardar
   { let vh = 0, kt = 0, ok = true; RESULT.filter((e) => e.pv == null && e.q > 0).forEach((e) => { const u = at(e.t, hoy); if (u > 0) vh += e.q * u; else ok = false; kt += e.q * e.px; });
     if (vh > 0) txt += `<div class="imp-val">Lo que queda en cartera vale hoy <b>US$ ${vh.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}</b>${ok ? "" : " (sin contar activos sin precio)"} y costó US$ ${kt.toLocaleString((window.LOC || "es-AR"), { maximumFractionDigits: 0 })}. <b>Comparalo con tu broker antes de guardar</b>: si no se parece, no lo guardes y avisanos con el botón de abajo.</div>`; }
+  // CONCILIACIÓN: si junto con los movimientos vino la tenencia del broker (lo que tenés hoy), se compara activo por
+  // activo en las unidades del broker (CEDEARs, acciones o nominales). Es el control más fuerte: un archivo mal leído
+  // no puede pasar en silencio.
+  if (REF_TEN) txt += conciliar(REF_TEN, S, ops);
   if (LOTES) txt += ` <span class="sub">El archivo es un reporte de resultados (cada fila con su compra y su venta): lo abrí en compras y ventas.</span>`;
   if (TENENCIA) txt += `<div class="imp-pend"><b>Este archivo parece un reporte de tenencia</b> (lo que tenés a una fecha), no tus movimientos: cada fila queda como una compra de esa fecha a ese precio, así que no vas a ver tu ganancia real. Para eso exportá los <b>movimientos</b> u <b>operaciones</b> de tu broker.</div>`;
   if (bloqueadas.length) txt += `<div class="imp-pend"><b>No cargué ${bloqueadas.length === 1 ? "esta operación" : "estas operaciones"}:</b> ${esc(bloqueadas.slice(0, 6).join(", "))}${bloqueadas.length > 6 ? "…" : ""}. Con el precio y la moneda del archivo la cantidad de acciones no cierra con el mercado de ese día (suele ser la moneda o el precio mal exportados). Revisá esas filas o cargalas a mano.</div>`;
@@ -791,7 +880,7 @@ async function run() {
   // ¿qué período cubre el archivo? Si termina hace rato, seguro faltan movimientos (por ejemplo, ventas posteriores)
   { const fs2 = ops.map((o) => o.f).concat(divRows.map((d2) => d2.f)).sort(), f1 = fs2[fs2.length - 1];
     if (f1) { const dias = (new Date(hoy) - new Date(f1)) / 864e5;
-      txt += dias > 60 ? `<div class="imp-pend"><b>Este archivo va del ${fd(fs2[0])} al ${fd(f1)}.</b> Si compraste o vendiste después, esas operaciones no están: importá también los movimientos posteriores con <b>"Agregar"</b> (no se duplica nada).</div>`
+      txt += dias > 60 ? `<div class="imp-pend"><b>Este archivo va del ${fd(fs2[0])} al ${fd(f1)}.</b> Si compraste o vendiste después, esas operaciones no están: cancelá y elegí también el archivo de los movimientos posteriores, <b>todos juntos</b> (no se duplica nada).</div>`
         : ` <span class="sub">El archivo va del ${fd(fs2[0])} al ${fd(f1)}.</span>`; } }
   if (monedaCorregida.size) txt += ` <span class="sub">En ${esc([...monedaCorregida].join(", "))} el archivo dice una moneda pero el precio es de otra (por ejemplo, pesos rotulados como dólares): usé la que coincide con el precio de mercado de ese día.</span>`;
   if (precio100.size) txt += ` <span class="sub">En ${esc([...precio100].join(", "))} el precio venía multiplicado por 100 (el importe lo confirma): lo dividí por 100.</span>`;

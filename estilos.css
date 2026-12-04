@@ -1861,3 +1861,4 @@ tr.rf-clk:hover .tkl-b span { transform: translateX(2px); }
 .don-alias b { font-size: 22px; letter-spacing: .01em; }
 .don-alias small { color: var(--mut); font-size: 12px; }
 .don-foot { margin: 0 0 10px; }
+.imp-ok { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; background: color-mix(in srgb, var(--pos, #2fbf71) 10%, transparent); border: 1px solid color-mix(in srgb, var(--pos, #2fbf71) 35%, transparent); }
