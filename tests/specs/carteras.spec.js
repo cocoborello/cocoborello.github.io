@@ -40,3 +40,18 @@ test("al tocar Mi cartera siempre arranca en el Resumen", async ({ page }) => {
   await expect(page.locator('#dMia [data-st="res"]')).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('#dMia [data-sp="res"]')).toBeVisible();
 });
+
+test("no se crean dos carteras que solo cambian en mayúsculas, y Unificar no mezcla carteras", async ({ page }) => {
+  const errores = await abrir(page); await sesion(page); await solapa(page, "mia");
+  await nueva(page, "Alejo Cocos");
+  await page.click('#cartBar [data-cart=""]');
+  await page.click("#cartNew"); await page.fill("#cartIn", "  alejo   COCOS "); await page.click("#cartForm button[type=submit]");
+  await expect(page.locator('#cartBar [data-cart="Alejo Cocos"][aria-pressed="true"]')).toHaveCount(1);
+  await expect(page.locator("#cartBar .cart-chips [data-cart]")).toHaveCount(3); // Todas, Principal, Alejo Cocos
+  await expect(page.locator("#mMsg")).toContainText("Ya tenías la cartera");
+  // la misma compra en dos carteras distintas no cuenta como repetida
+  await page.evaluate(() => window.__setMia([{ id: "a", data: { t: "KO", f: "2025-03-03", px: 60, q: 2 } }, { id: "b", data: { t: "KO", f: "2025-03-03", px: 60, q: 2, c: "Alejo Cocos" } }]));
+  await page.click('#cartBar [data-cart=""]');
+  await expect(page.getByRole("button", { name: "Unificar compras" })).toHaveCount(0);
+  expect(errores).toEqual([]);
+});

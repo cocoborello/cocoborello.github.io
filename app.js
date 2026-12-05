@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612041926";
-import { renderEmpresas } from "./empresas.js?v=202612041926";
-import { abrirFicha, barras } from "./ficha.js?v=202612041926";
+import { renderPro, alertasPropias } from "./pro.js?v=202612050014";
+import { renderEmpresas } from "./empresas.js?v=202612050014";
+import { abrirFicha, barras } from "./ficha.js?v=202612050014";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1471,7 +1471,10 @@ function renderCarts() {
   $("cartNo").onclick = () => { $("cartForm").hidden = true; };
   $("cartForm").onsubmit = (e) => {
     e.preventDefault();
-    const n = $("cartIn").value.trim().replace(/[<>"']/g, "").slice(0, 24); if (!n) return;
+    const n = $("cartIn").value.trim().replace(/[<>"']/g, "").replace(/\s+/g, " ").slice(0, 24); if (!n) return;
+    // "Alejo cocos" y "Alejo Cocos" son la misma: si ya existe (sin mirar mayúsculas), se abre esa en vez de crear otra
+    const ya = carteras().find((c) => c.toLowerCase() === n.toLowerCase());
+    if (ya) { LS.set("cc.cart." + UIDK(), ya); renderMia(); $("mMsg").textContent = `Ya tenías la cartera "${ya}": te la abrí.`; return; }
     let L2 = []; try { L2 = JSON.parse(LS.get("cc.carts." + UIDK()) || "[]"); } catch (er) { /* nada */ }
     if (!L2.includes(n)) L2.push(n); LS.set("cc.carts." + UIDK(), JSON.stringify(L2)); LS.set("cc.cart." + UIDK(), n); renderMia();
     $("mMsg").textContent = `Listo: creaste la cartera "${n}". Importá o cargá sus operaciones desde "Cargar".`;
@@ -1515,7 +1518,8 @@ window.__setMia = (docs) => { if (docs.length && !LS.get("cc.sub.dMia") && $("dM
   cargarExtra(MIA.map((m) => m.t)).then((nuevo) => { if (nuevo) { renderMia(); if (window.__graf && window.__graf.refrescar) window.__graf.refrescar(); } }); if (window.__graf && window.__graf.refrescar) window.__graf.refrescar(); };
 
 // Compras partidas: mismo activo y mismo día (o misma venta) cargadas por separado.
-function dupKey(m) { return m.pv == null ? `o|${m.t}|${m.f}` : `c|${m.t}|${m.f}|${m.fv}|${m.pv}`; }
+// La cartera es parte de la clave: nunca se juntan (ni se mueven) compras de dos carteras distintas.
+function dupKey(m) { return cartDe(m) + "|" + (m.pv == null ? `o|${m.t}|${m.f}` : `c|${m.t}|${m.f}|${m.fv}|${m.pv}`); }
 function countDups() { const c = new Map(); MIA.forEach((m) => c.set(dupKey(m), (c.get(dupKey(m)) || 0) + 1)); let n = 0; c.forEach((v) => { if (v > 1) n += v; }); return n; }
 function unify() {
   const g = new Map(); MIA.forEach((m) => { const k = dupKey(m); if (!g.has(k)) g.set(k, []); g.get(k).push(m); });
