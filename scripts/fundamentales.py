@@ -162,6 +162,7 @@ def uno(t, previo=None):
             except Exception as e:  # noqa: BLE001 - un estado faltante no frena el resto
                 print(f"{t}: sin {nombre} ({e})")
         out.update(extras(tk))
+        out.update(duenos(tk))
     try:
         descripcion_es(out, previo)
     except Exception as e:  # noqa: BLE001 - sin traducción se muestra igual el resto
@@ -175,6 +176,52 @@ def num(v):
         return None if math.isnan(v) or math.isinf(v) else v
     except (TypeError, ValueError):
         return None
+
+
+def _fecha(v):
+    try:
+        return v.strftime("%Y-%m-%d")
+    except Exception:  # noqa: BLE001
+        return str(v)[:10] if v is not None else None
+
+
+def duenos(tk):
+    """Quién compra y quién vende: compras y ventas de los directivos (formulario 4 de la SEC) y los grandes fondos dueños."""
+    out = {}
+    try:
+        it = tk.insider_transactions
+        if it is not None and not it.empty:
+            ops, desde = [], time.strftime("%Y-%m-%d", time.gmtime(time.time() - 365 * 86400))
+            for _, r in it.iterrows():
+                txt = str(r.get("Text") or "") + " " + str(r.get("Transaction") or "")
+                tipo = "c" if "Purchase" in txt or "Buy" in txt else "v" if "Sale" in txt else None
+                f = _fecha(r.get("Start Date"))
+                if not tipo or not f or f < desde:
+                    continue  # premios en acciones, regalos, opciones ejercidas: no son compras ni ventas en el mercado
+                ops.append({"f": f, "q": str(r.get("Insider") or "")[:60].title(), "c": str(r.get("Position") or "")[:60],
+                            "t": tipo, "n": int(num(r.get("Shares")) or 0), "v": round(num(r.get("Value")) or 0)})
+            ops.sort(key=lambda o: o["f"], reverse=True)
+            if ops:
+                out["ins_ops"] = ops[:12]
+            out["ins_res"] = {"c": sum(1 for o in ops if o["t"] == "c"), "v": sum(1 for o in ops if o["t"] == "v"),
+                              "cv": round(sum(o["v"] for o in ops if o["t"] == "c")), "vv": round(sum(o["v"] for o in ops if o["t"] == "v"))}
+    except Exception:  # noqa: BLE001
+        pass
+    for attr, nom in (("institutional_holders", "fondos"), ("mutualfund_holders", "fci")):
+        try:
+            h = getattr(tk, attr)
+            if h is None or h.empty:
+                continue
+            L = []
+            for _, r in h.head(10).iterrows():
+                pct, cam = num(r.get("pctHeld")), num(r.get("pctChange"))
+                L.append({"n": str(r.get("Holder") or "")[:70], "p": round(pct, 5) if pct is not None else None,
+                          "d": round(cam, 4) if cam is not None else None, "f": _fecha(r.get("Date Reported"))})
+            if L:
+                out[nom] = L
+        except Exception:  # noqa: BLE001
+            pass
+    return out
 
 
 def extras(tk):

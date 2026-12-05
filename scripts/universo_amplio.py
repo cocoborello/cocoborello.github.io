@@ -133,6 +133,55 @@ def leer(ruta, defecto):
         return defecto
 
 
+def rendimientos(v):
+    """Cuánto subió o bajó en 1 mes, 6 meses, 1 año y en lo que va del año (para el buscador)."""
+    c, t = v["c"], v["t"]
+    if len(c) < 2:
+        return {}
+    ult, r = c[-1], {}
+    for k, n in (("r1m", 21), ("r6m", 126), ("r1a", 252)):
+        if len(c) > n and c[-1 - n] > 0:
+            r[k] = round(ult / c[-1 - n] - 1, 4)
+    anio = t[-1][:4]
+    i = next((i for i, d in enumerate(t) if d[:4] == anio), None)
+    if i is not None and i > 0 and c[i - 1] > 0:
+        r["rytd"] = round(ult / c[i - 1] - 1, 4)
+    return r
+
+
+# columnas del buscador de acciones: (nombre corto, campo del fundamental, decimales)
+SCR = [("cap", "capitalizacion", 0), ("px", "precio", 2), ("per", "per", 1), ("pf", "per_fwd", 1), ("peg", "peg", 2),
+       ("pvl", "p_vl", 2), ("eve", "ev_ebitda", 1), ("mb", "margen_bruto", 3), ("mo", "margen_operativo", 3), ("mn", "margen_neto", 3),
+       ("roe", "roe", 3), ("cv", "crec_ventas", 3), ("cg", "crec_ganancias", 3), ("dpn", "deuda_pn", 1), ("beta", "beta", 2),
+       ("rec", "recomendacion_num", 2), ("an", "analistas", 0)]
+
+
+def screener(out, ok, REND, ced):
+    """Una tabla chica con los números clave de todas las empresas, para filtrar en el celular sin bajar 2.900 archivos."""
+    cols = ["t", "n", "s", "pa", "etf", "ce"] + [k for k, _, _ in SCR] + ["div", "pot", "dmax", "m200", "ins", "r1m", "r6m", "r1a", "rytd"]
+    filas = []
+    for t in ok:
+        f = leer(os.path.join(out, "fund", t + ".json"), None)
+        if not f:
+            continue
+        px = f.get("precio") or f.get("precio2")
+        fila = [t, (f.get("nombre") or "")[:60], f.get("sector") or "", f.get("pais") or "", 1 if f.get("etf") else 0, 1 if t in ced else 0]
+        for k, campo, dec in SCR:
+            v = f.get(campo) if campo != "precio" else px
+            fila.append(round(v, dec) if isinstance(v, (int, float)) and math.isfinite(v) else None)
+        dv = f.get("dividendo_anual") / px if f.get("dividendo_anual") and px else (f.get("rend_dividendo") / 100 if f.get("rend_dividendo") is not None else None)
+        pot = f.get("objetivo_medio") / px - 1 if f.get("objetivo_medio") and px and (f.get("analistas") or 0) >= 3 else None
+        dmax = px / f["max_52s"] - 1 if px and f.get("max_52s") else None
+        m200 = px / f["media_200"] - 1 if px and f.get("media_200") else None
+        ir = f.get("ins_res") or {}
+        ins = (ir.get("c", 0) - ir.get("v", 0)) if ir else None
+        R = REND.get(t, {})
+        fila += [round(x, 4) if isinstance(x, (int, float)) else None for x in (dv, pot, dmax, m200)] + [ins] + [R.get(k) for k in ("r1m", "r6m", "r1a", "rytd")]
+        filas.append(fila)
+    print(f"buscador: {len(filas)} empresas")
+    return {"actualizado": time.strftime("%Y-%m-%d"), "cols": cols, "filas": filas}
+
+
 def main():
     out = sys.argv[1]
     n_fund = int(sys.argv[2]) if len(sys.argv) > 2 else 200
@@ -148,7 +197,8 @@ def main():
     principales = set(nombres)            # los de siempre: tienen precio en vivo cada 2 minutos
     for t, n in nasdaq().items():
         nombres.setdefault(t, n)
-    for t, n in cedears().items():
+    CED = cedears()
+    for t, n in CED.items():
         nombres.setdefault(t, n)
         principales.add(t)  # precio en vivo también (vivo.py), para el saldo de hoy
     for t, n in argentinas().items():
@@ -157,7 +207,7 @@ def main():
     print(f"universo: {len(universo)} tickers")
 
     # ---------- velas ----------
-    ok = []
+    ok, REND = [], {}
     for k in range(0, len(universo), 150):
         lote = universo[k:k + 150]
         try:
@@ -183,6 +233,7 @@ def main():
             if len(v["t"]) > 20:
                 escribir(os.path.join(out, "velas", t + ".json"), v)
                 ok.append(t)
+                REND[t] = rendimientos(v)
         time.sleep(2)
     print(f"velas: {len(ok)} de {len(universo)}")
     if len(ok) < 100:
@@ -242,6 +293,7 @@ def main():
     escribir(os.path.join(out, "fund-estado.json"), estado)
     print(f"fundamentales: {hechos} actualizados hoy · {len(estado)} en total")
     escribir(os.path.join(out, "sectores.json"), sectores(os.path.join(out, "fund")))
+    escribir(os.path.join(out, "screener.json"), screener(out, ok, REND, set(CED)))
 
 
 # ---------- referencias por sector: percentiles de cada métrica, para comparar a cada empresa con sus pares ----------
