@@ -175,3 +175,18 @@ test("el efectivo aparece en Posiciones (pesos y dólares) y el reporte PDF usa 
   expect(txt).toMatch(/\$ 13\.688,80 \+ US\$ 120/);
   expect(txt).toMatch(/Saldo total/);
 });
+
+// Un solo CSV que empieza tarde (diciembre 2026, cuenta de Cocos): vende acciones que el archivo nunca compró.
+// Lo primero que ve la persona es un aviso claro de que faltan los movimientos de antes.
+test("un CSV que empieza tarde avisa, bien visible, que faltan los movimientos anteriores", async ({ page }) => {
+  test.skip(test.info().project.name !== "compu", "lógica, no pantalla");
+  const { sum } = await subir(page, [archivo("2026.csv", y2026)]); // vende 30 MSFT comprados en 2025
+  const aviso = (await page.locator("#impSum .imp-falta").textContent()).replace(/\s+/g, " ");
+  expect(aviso).toMatch(/Faltan movimientos anteriores al 16\/03\/2026/);
+  expect(aviso).toMatch(/Vendiste MSFT/);
+  expect(aviso).toMatch(/menos que en tu broker/);
+  await expect(page.locator("#impSum .imp-falta")).toBeVisible();
+  // con todos los años juntos, no aparece
+  const r2 = await subir(page, [archivo("2025.csv", y2025), archivo("2026.csv", y2026)]);
+  await expect(page.locator("#impSum .imp-falta")).toHaveCount(0);
+});

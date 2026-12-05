@@ -897,7 +897,17 @@ async function run() {
   const ab = RESULT.filter((e) => e.pv == null).length, ce = RESULT.length - ab;
   const nC = ops.filter((o) => o.side === "C").length, nV = ops.length - nC;
   const nAct = new Set(RESULT.filter((e) => e.pv == null).map((e) => e.t)).size;
-  let txt = `Encontré ${nC} ${nC === 1 ? "compra" : "compras"} y ${nV} ${nV === 1 ? "venta" : "ventas"}${unidas ? ` (uní ${filas} boletos partidos en ${ops.length} operaciones: mismo activo y mismo día)` : ""}. Quedan <b>${nAct} ${nAct === 1 ? "activo" : "activos"} en cartera</b>${ab > nAct ? ` (${ab} compras)` : ""} y <b>${ce} ${ce === 1 ? "venta" : "ventas"}</b> registradas.`;
+  // AVISO PRINCIPAL: el archivo empieza tarde. Si se venden acciones que el archivo nunca compró, faltan movimientos
+  // de antes (otro año u otro rango de fechas, o títulos transferidos). Sin eso el saldo da menos que en el broker.
+  let faltaTxt = "";
+  if (!REF_TEN && (MERGED && MERGED.sinCompra || !M().list().length)) {
+    const sal = {}, antes = new Set();
+    [...ops].sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : a.side === "C" ? -1 : 1)).forEach((o) => { if (o.bloq || o.relleno) return;
+      sal[o.t] = (sal[o.t] || 0) + (o.side === "C" ? o.q : -o.q); if (sal[o.t] < -1e-6) { antes.add(o.t); sal[o.t] = 0; } });
+    const f0 = ops.map((o) => o.f).sort()[0];
+    if (antes.size && f0) faltaTxt = `<div class="imp-falta"><b>⚠ Faltan movimientos anteriores al ${fd(f0)}.</b> Vendiste ${esc([...antes].slice(0, 6).join(", "))}${antes.size > 6 ? "…" : ""} y el archivo no tiene cuándo los compraste, así que tu saldo va a dar <b>menos que en tu broker</b>. Bajá también los movimientos de antes (desde que abriste la cuenta) y elegí <b>todos los archivos juntos</b>.</div>`;
+  }
+  let txt = faltaTxt + `Encontré ${nC} ${nC === 1 ? "compra" : "compras"} y ${nV} ${nV === 1 ? "venta" : "ventas"}${unidas ? ` (uní ${filas} boletos partidos en ${ops.length} operaciones: mismo activo y mismo día)` : ""}. Quedan <b>${nAct} ${nAct === 1 ? "activo" : "activos"} en cartera</b>${ab > nAct ? ` (${ab} compras)` : ""} y <b>${ce} ${ce === 1 ? "venta" : "ventas"}</b> registradas.`;
   if (viejas) txt += ` ${viejas} compra(s) anteriores al ${fd(start)} no se pueden seguir todavía y quedan afuera.`;
   if (DIVRES.length) txt += ` También encontré <b>${DIVRES.length} ${DIVRES.length === 1 ? "cobro de dividendos" : "cobros de dividendos"}</b> por <b>US$ ${DIVRES.reduce((s2, d) => s2 + d.usd, 0).toLocaleString((window.LOC || "es-AR"), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>.`;
   if (divPesos.size) txt += ` <span class="sub">Los dividendos de ${esc([...divPesos].join(", "))} los tomé en pesos (en dólares daban más que lo que valía la tenencia).</span>`;
@@ -1126,7 +1136,7 @@ $("impBack").onclick = () => paso(2);
 function resumenCorto(html, ok) {
   if (!ok) return html;
   const tmp = document.createElement("div"); tmp.innerHTML = html;
-  const avisos = [...tmp.querySelectorAll(".imp-ok, .imp-pend, .imp-val")]; avisos.forEach((x) => x.remove());
+  const avisos = [...tmp.querySelectorAll(".imp-falta, .imp-ok, .imp-pend, .imp-val")]; avisos.forEach((x) => x.remove());
   const abiertos = new Set((RESULT || []).filter((e) => e.pv == null && e.q > 0).map((e) => e.t)), ventas = (RESULT || []).filter((e) => e.pv != null).length;
   const partes = [abiertos.size ? `<b>${abiertos.size} ${abiertos.size === 1 ? "activo" : "activos"}</b> en cartera` : "", ventas ? `${ventas} ${ventas === 1 ? "venta" : "ventas"}` : "", DIVRES.length ? `${DIVRES.length} ${DIVRES.length === 1 ? "cobro" : "cobros"} de dividendos` : "", BONOSIMP.length ? `${BONOSIMP.length} ${BONOSIMP.length === 1 ? "bono u ON" : "bonos y ON"}` : ""].filter(Boolean);
   const det = tmp.innerHTML.trim();
