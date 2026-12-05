@@ -408,10 +408,13 @@ export async function renderFundamental(box, t, base = "data/", sinDatos = null)
   if (!f) { box.innerHTML = `<section class="card"><div class="empty">Todavía no hay datos fundamentales de ${esc(t)}. Se cargan en los próximos días.</div></section>`; return; }
   ARS = f.moneda === "ARS" || String(t).endsWith(".BA");
   const x = derivar(f);
-  const desc = (descs && descs[t]) || null;
+  // "qué hace la empresa": en castellano (la nuestra o la traducida); en inglés solo si la web está en inglés
+  const EN = window.LANG === "en";
+  const desc = EN ? f.descripcion_en || (descs && descs[t]) || null
+    : (descs && descs[t]) || f.descripcion_es || (f.sector ? `${f.nombre || t} es una empresa del sector ${(SECTORES[f.sector] || f.sector).toLowerCase()}${f.pais ? ` con sede en ${PAISES[f.pais] || f.pais}` : ""}.` : null);
   const head = `<section class="card fh"><div class="fh-top"><div><div class="ptk" style="font-size:20px">${esc(f.nombre || t)}</div><div class="sub">${[SECTORES[f.sector] || f.sector, f.industria, PAISES[f.pais] || f.pais].filter(Boolean).map(esc).join(" · ")}</div></div>
     <div class="fh-k"><span>Capitalización <b>${plata(f.capitalizacion || f.activos_etf)}</b></span>${f.empleados ? `<span>Empleados <b>${nf(f.empleados, 0)}</b></span>` : ""}${f.web ? `<span><a href="${esc(/^https?:\/\//.test(f.web) ? f.web : "https://" + f.web)}" target="_blank" rel="noopener noreferrer">Sitio web</a></span>` : ""}</div></div>
-    ${desc ? `<p class="fd">${esc(desc)}</p>` : f.descripcion_en ? `<details class="fd-en"><summary>Qué hace la empresa (en inglés)</summary><p>${esc(f.descripcion_en)}</p></details>` : ""}</section>`;
+    ${desc ? `<p class="fd">${esc(desc)}</p>` : ""}</section>`;
 
   if (f.etf) {
     const gastos = f.gastos_etf ?? f.gastos_etf2;

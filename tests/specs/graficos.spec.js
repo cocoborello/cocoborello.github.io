@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }, info) => { test.skip(info.project.name !== "com
 
 async function abrirGrafico(page, ls = {}) {
   const errores = await abrir(page, { ls: { "graf.t": "SPY", "graf.rango": "6M", "graf.iman": "0", ...ls } });
-  await solapa(page, "graf");
+  await solapa(page, "graf"); await page.click('#gSub [data-gs="tec"]');
   await page.waitForSelector(".gcapa", { timeout: 20_000 });
   return errores;
 }
@@ -134,7 +134,7 @@ test("calculadora de posición", async ({ page }) => {
 
 test("por defecto: MACD y Ultimate RSI; cada indicador se configura con su engranaje", async ({ page }) => {
   const errores = await abrir(page, { ls: { "graf.t": "SPY", "graf.rango": "6M" } });
-  await solapa(page, "graf"); await page.waitForSelector(".gcapa", { timeout: 20_000 });
+  await solapa(page, "graf"); await page.click('#gSub [data-gs="tec"]'); await page.waitForSelector(".gcapa", { timeout: 20_000 });
   await expect(page.locator("#gIndC")).toContainText("MACD");
   await expect(page.locator("#gIndC")).toContainText("Ultimate RSI");
   await expect(page.locator("#gIndC")).toContainText("Perfil de volumen");

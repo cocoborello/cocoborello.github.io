@@ -224,7 +224,7 @@ def main():
             return t, None
         for intento in range(2):
             try:
-                d = uno(t)
+                d = uno(t, leer(os.path.join(out, "fund", t + ".json"), None))
                 return t, (d if len(d) > 5 else None)
             except Exception as e:  # noqa: BLE001
                 print(f"{t}: {e}")

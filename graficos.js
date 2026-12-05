@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612051217";
-import { renderFundamental } from "./fundamental.js?v=202612051217";
-import { montarCapa } from "./capa.js?v=202612051217";
+import * as I from "./indicadores.js?v=202612051227";
+import { renderFundamental } from "./fundamental.js?v=202612051227";
+import { montarCapa } from "./capa.js?v=202612051227";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -54,7 +54,7 @@ const st = {
   t: LS.get("graf.t") || "", tf: LS.get("graf.tf") || "D", rango: LS.get("graf.rango") || "1A",
   ind: new Set(JSON.parse(LS.get("graf.ind") || '["macd","ursi","vp"]')),
   prom: LS.get("graf.prom") !== "0", ops: LS.get("graf.ops") !== "0", fib: LS.get("graf.fib") === "1", ell: LS.get("graf.ell") === "1", vol: LS.get("graf.vol") !== "0",
-  sub: LS.get("graf.sub") || "tec", tv: false,
+  sub: "fund", tv: false, // al tocar Gráficos se abre primero Fundamental
   tipoG: LS.get("graf.tipoG") || "velas", log: LS.get("graf.log") === "1", sr: LS.get("graf.sr") === "1", cmp: LS.get("graf.cmp") || "",
   dib: null, dibA: null, iman: LS.get("graf.iman") !== "0", colDib: LS.get("graf.colDib") || "#4c8dff",
 };
@@ -1102,7 +1102,10 @@ function fundamentalTV(box) {
 }
 
 const esperarDatos = async () => { for (let i = 0; i < 50 && !tickers().length; i++) await new Promise((r) => setTimeout(r, 200)); };
+let irPend = false; // true si se llegó desde otra solapa pidiendo Técnico o Fundamental: se respeta
 async function abrir() {
+  if (!irPend) { st.sub = "fund"; document.querySelectorAll("#gSub [data-gs]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.gs === "fund"))); }
+  irPend = false;
   await esperarDatos();
   if (!listo) {
     listo = true;
@@ -1186,7 +1189,7 @@ function refrescar() { clearTimeout(refT); refT = setTimeout(() => { if (listo &
 function ir(t, k = "fund") {
   t = String(t || "").toUpperCase().trim(); if (!esLocal(t) && !esAmplia(t) && esAmplia(t + ".BA")) t += ".BA";
   const b = baseCripto(t); if (b && !esLocal(t) && !esAmplia(t)) t = b;
-  st.t = t; st.tv = false; st.sub = k === "tec" ? "tec" : "fund"; st.dib = null; st.dibA = null; save();
+  st.t = t; st.tv = false; st.sub = k === "tec" ? "tec" : "fund"; st.dib = null; st.dibA = null; save(); irPend = true;
   document.querySelectorAll("#gSub [data-gs]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.gs === st.sub)));
 }
 window.__graf = { abrir, refrescar, ir };

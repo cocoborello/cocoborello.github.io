@@ -8,7 +8,10 @@ import json
 import math
 import os
 import sys
+import threading
 import time
+import urllib.parse
+import urllib.request
 
 import yfinance as yf
 
@@ -90,7 +93,58 @@ def tabla(df, filas, n):
     return out if len(out) > 1 else None
 
 
-def uno(t):
+# ---------- "qué hace la empresa" en castellano ----------
+# Yahoo la da solo en inglés: se traduce una vez y se reusa mientras el texto en inglés no cambie.
+TRAD_MAX = int(os.environ.get("TRAD_MAX", "1500"))  # tope de traducciones nuevas por corrida (lo que falte sigue mañana)
+_trad = {"n": 0}
+_lock = threading.Lock()
+
+
+def traducir(texto):
+    with _lock:
+        if _trad["n"] >= TRAD_MAX:
+            return None
+        _trad["n"] += 1
+    partes, out = [], []
+    for frase in texto.replace("\n", " ").split(". "):  # de a ~1.500 caracteres por pedido
+        if partes and len(". ".join(partes + [frase])) > 1500:
+            out.append(". ".join(partes)); partes = []
+        partes.append(frase)
+    if partes:
+        out.append(". ".join(partes))
+    res = []
+    for trozo in out:
+        url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=es&dt=t&q=" + urllib.parse.quote(trozo)
+        for intento in range(3):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=20) as r:
+                    j = json.loads(r.read().decode("utf-8"))
+                res.append("".join(x[0] for x in j[0] if x and x[0]))
+                break
+            except Exception:  # noqa: BLE001
+                time.sleep(3 * (intento + 1))
+        else:
+            return None
+        time.sleep(0.3)
+    es = " ".join(res).strip()
+    return es[:3000] or None
+
+
+def descripcion_es(out, previo):
+    en = out.get("descripcion_en")
+    if not en:
+        return
+    if previo and previo.get("descripcion_en") == en and previo.get("descripcion_es"):
+        out["descripcion_es"] = previo["descripcion_es"]
+        return
+    es = traducir(en)
+    if es:
+        out["descripcion_es"] = es
+    elif previo and previo.get("descripcion_es"):
+        out["descripcion_es"] = previo["descripcion_es"]  # mejor la traducción anterior que nada
+
+
+def uno(t, previo=None):
     tk = yf.Ticker(t if t.endswith(".BA") else t.replace(".", "-"))  # acciones argentinas: ALUA.BA
     info = tk.info or {}
     out = {"t": t, "etf": t in ETF, "actualizado": time.strftime("%Y-%m-%d")}
@@ -108,6 +162,10 @@ def uno(t):
             except Exception as e:  # noqa: BLE001 - un estado faltante no frena el resto
                 print(f"{t}: sin {nombre} ({e})")
         out.update(extras(tk))
+    try:
+        descripcion_es(out, previo)
+    except Exception as e:  # noqa: BLE001 - sin traducción se muestra igual el resto
+        print(f"{t}: sin traducción ({e})")
     return out
 
 
@@ -168,7 +226,11 @@ def main():
     for t in tickers:
         for intento in range(3):
             try:
-                d = uno(t)
+                try:
+                    previo = json.load(open(os.path.join(DATA, "fund", t + ".json"), encoding="utf-8"))
+                except Exception:  # noqa: BLE001
+                    previo = None
+                d = uno(t, previo)
                 if len(d) > 5:
                     with open(os.path.join(DATA, "fund", t + ".json"), "w", encoding="utf-8") as f:
                         json.dump(d, f, ensure_ascii=False, separators=(",", ":"))

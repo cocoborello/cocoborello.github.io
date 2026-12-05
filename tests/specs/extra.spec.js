@@ -69,7 +69,7 @@ test("avisos en el celular: la tarjeta aparece con sesión y guarda las opciones
 test("calculadora de posición: cuenta CEDEAR con el ratio", async ({ page }, info) => {
   test.skip(info.project.name !== "compu", "una vez alcanza");
   await abrir(page, { ls: { "graf.t": "NVDA" } });
-  await solapa(page, "graf");
+  await solapa(page, "graf"); await page.click('#gSub [data-gs="tec"]');
   await page.waitForSelector("#cCap", { timeout: 20_000 });
   await page.fill("#cCap", "10000"); await page.fill("#cRie", "1"); await page.fill("#cEnt", "100"); await page.fill("#cStp", "90");
   await page.dispatchEvent("#cStp", "input");
