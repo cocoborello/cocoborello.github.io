@@ -393,3 +393,104 @@ export function regresion(c, len = 100, k = 2) {
 export function vwap(h, l, c, v, desde = 0) {
   let pv = 0, vv = 0; return c.map((x, i) => { if (i < desde) return null; const tp = (h[i] + l[i] + c[i]) / 3, vol = v && v[i] > 0 ? v[i] : 0; pv += tp * vol; vv += vol; return vv ? pv / vv : null; });
 }
+
+// ================= más indicadores clásicos (los de la librería TA-Lib que faltaban) =================
+
+// media ponderada (WMA) y media de Hull (HMA: casi sin retraso)
+export function wma(x, p) {
+  const out = N(x.length), den = (p * (p + 1)) / 2;
+  for (let i = p - 1; i < x.length; i++) {
+    let s = 0, ok = true;
+    for (let j = 0; j < p; j++) { const v = x[i - j]; if (v == null) { ok = false; break; } s += v * (p - j); }
+    if (ok) out[i] = s / den;
+  }
+  return out;
+}
+export function hma(x, p) {
+  const a = wma(x, Math.max(1, Math.round(p / 2))), b = wma(x, p), d = a.map((v, i) => (v == null || b[i] == null ? null : 2 * v - b[i]));
+  return wma(d, Math.max(1, Math.round(Math.sqrt(p))));
+}
+export function media(x, p, k) { return k === "ema" ? ema(x, p) : k === "wma" ? wma(x, p) : k === "hma" ? hma(x, p) : sma(x, p); }
+
+// RSI estocástico: el estocástico aplicado al RSI (más sensible que el RSI solo)
+export function stochRsi(c, rp = 14, sp = 14, kp = 3, dp = 3) {
+  const r = rsi(c, rp), raw = N(c.length);
+  for (let i = 0; i < c.length; i++) {
+    if (i < sp - 1) continue;
+    let a = Infinity, b = -Infinity, ok = true;
+    for (let j = i - sp + 1; j <= i; j++) { if (r[j] == null) { ok = false; break; } a = Math.min(a, r[j]); b = Math.max(b, r[j]); }
+    if (ok) raw[i] = b === a ? 50 : ((r[i] - a) / (b - a)) * 100;
+  }
+  const k = sma(raw, kp);
+  return { k, d: sma(k, dp) };
+}
+
+// Aroon: hace cuántas velas fue el máximo y el mínimo de las últimas p (100 = hoy)
+export function aroon(h, l, p = 25) {
+  const up = N(h.length), dn = N(h.length);
+  for (let i = p; i < h.length; i++) {
+    let ih = i, il = i;
+    for (let j = i - p; j <= i; j++) { if (h[j] >= h[ih]) ih = j; if (l[j] <= l[il]) il = j; }
+    up[i] = ((p - (i - ih)) / p) * 100; dn[i] = ((p - (i - il)) / p) * 100;
+  }
+  return { up, dn };
+}
+
+// Chaikin Money Flow: si el volumen entra cerrando cerca del máximo (compra) o del mínimo (venta)
+export function cmf(h, l, c, v, p = 20) {
+  const mfv = c.map((x, i) => { const r = h[i] - l[i]; return r > 0 ? (((x - l[i]) - (h[i] - x)) / r) * (v[i] || 0) : 0; });
+  const out = N(c.length);
+  for (let i = p - 1; i < c.length; i++) {
+    let a = 0, b = 0; for (let j = i - p + 1; j <= i; j++) { a += mfv[j]; b += v[j] || 0; }
+    out[i] = b > 0 ? a / b : null;
+  }
+  return out;
+}
+
+// Puntos pivote del período anterior (clásicos, Fibonacci o Camarilla) a partir de su máximo, mínimo y cierre
+export function pivotes(H, L, C, tipo = "clasico") {
+  const P = (H + L + C) / 3, R = H - L;
+  if (tipo === "fib") return { P, R1: P + 0.382 * R, R2: P + 0.618 * R, R3: P + R, S1: P - 0.382 * R, S2: P - 0.618 * R, S3: P - R };
+  if (tipo === "camarilla") return { P, R1: C + (R * 1.1) / 12, R2: C + (R * 1.1) / 6, R3: C + (R * 1.1) / 4, S1: C - (R * 1.1) / 12, S2: C - (R * 1.1) / 6, S3: C - (R * 1.1) / 4 };
+  return { P, R1: 2 * P - L, R2: P + R, R3: H + 2 * (P - L), S1: 2 * P - H, S2: P - R, S3: L - 2 * (H - P) };
+}
+// máximo, mínimo y cierre del período (mes o año) anterior al de la última vela; t = fechas "YYYY-MM-DD"
+export function periodoAnterior(t, h, l, c, largo = 7) {
+  const clave = (x) => String(x).slice(0, largo), ult = clave(t[t.length - 1]);
+  let fin = t.length - 1; while (fin >= 0 && clave(t[fin]) === ult) fin--;
+  if (fin < 0) return null;
+  const k = clave(t[fin]); let ini = fin; while (ini > 0 && clave(t[ini - 1]) === k) ini--;
+  let H = -Infinity, L = Infinity; for (let i = ini; i <= fin; i++) { H = Math.max(H, h[i]); L = Math.min(L, l[i]); }
+  return { H, L, C: c[fin], i0: fin + 1, periodo: k };
+}
+
+// Fuerza relativa contra otro activo (por ejemplo el S&P 500): base 100 en la primera vela con los dos datos
+export function fuerzaRelativa(c, ref) {
+  const out = N(c.length); let base = null;
+  for (let i = 0; i < c.length; i++) {
+    if (c[i] == null || !ref[i]) continue;
+    const r = c[i] / ref[i]; if (base == null) base = r;
+    out[i] = (r / base) * 100;
+  }
+  return out;
+}
+
+// Divergencias del RSI: el precio marca un mínimo más bajo y el RSI uno más alto (alcista), o al revés (bajista).
+// Usa giros confirmados (len velas a cada lado) y compara cada giro con el anterior, como el de TradingView.
+export function divergencias(h, l, c, p = 14, len = 5, maxDist = 60) {
+  const r = rsi(c, p), n = c.length, out = [];
+  const giro = (arr, i, alto) => { for (let j = i - len; j <= i + len; j++) { if (j === i || j < 0 || j >= n) continue; if (alto ? arr[j] > arr[i] : arr[j] < arr[i]) return false; } return true; };
+  let ultMin = null, ultMax = null;
+  for (let i = len; i < n - len; i++) {
+    if (r[i] == null) continue;
+    if (giro(l, i, false)) {
+      if (ultMin && i - ultMin < maxDist && l[i] < l[ultMin] && r[i] > r[ultMin]) out.push({ i, i0: ultMin, tipo: "alcista", p: l[i], p0: l[ultMin] });
+      ultMin = i;
+    }
+    if (giro(h, i, true)) {
+      if (ultMax && i - ultMax < maxDist && h[i] > h[ultMax] && r[i] < r[ultMax]) out.push({ i, i0: ultMax, tipo: "bajista", p: h[i], p0: h[ultMax] });
+      ultMax = i;
+    }
+  }
+  return out;
+}

@@ -2028,3 +2028,31 @@ dialog.scr::backdrop { background: rgba(3,6,12,.7); backdrop-filter: blur(3px); 
 .tas-0 { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 3 3; }
 .tas-spl { fill: none; stroke: var(--accent); stroke-width: 1.8; }
 .tas-spx { display: flex; justify-content: space-between; font-size: 11px; color: var(--mut); }
+
+/* ---------- probador de estrategias ---------- */
+.prb-f { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 40%), 1fr)); gap: 10px 14px; margin: 10px 0 4px; }
+.prb-c { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--mut); }
+.prb-c input, .prb-c select { min-height: 42px; }
+.prb-e { grid-column: span 2; }
+.prb-d { margin: 6px 0; }
+.prb-ver { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 36px; cursor: pointer; }
+.prb-ver input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.prb-k { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.prb-k > div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.prb-k b { font: 700 22px/1.15 var(--f-num, var(--f)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prb-k small { color: var(--mut); font-size: 11.5px; }
+@media (max-width: 760px) { .prb-k { grid-template-columns: repeat(2, minmax(0, 1fr)); } .prb-k > div:last-child { grid-column: span 2; } }
+.prb-v { margin: 6px 0 10px; font-size: 14.5px; }
+.prb-g { width: 100%; height: 80px; display: block; }
+.prb-eq { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.prb-bh { fill: none; stroke: #8a97ad; stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.prb-ops { margin: 10px 0; } .prb-ops > summary { cursor: pointer; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
+.prb-ops td small { color: var(--mut); }
+.prb-opt { margin: 10px 0 4px; display: grid; gap: 8px; justify-items: start; } .prb-opt > div { width: 100%; }
+
+/* ---------- modo repetición ---------- */
+.grep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--accent); }
+.grep-t { font-weight: 800; color: var(--accent); }
+.grep-i { font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.grep select { min-height: 36px; }
+.prb-f .prb-e { grid-column: 1 / -1; }
