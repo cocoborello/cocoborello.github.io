@@ -67,11 +67,20 @@ test.describe("Importar: varios archivos y conciliación", () => {
     expect(await guardar(page)).toEqual(ESPERADO); // la tenencia no se importa como compras
   });
 
-  test("con la tenencia del broker: si falta un año o sobra algo, lo dice activo por activo", async ({ page }) => {
+  test("con la tenencia del broker: lo que los movimientos no muestran se completa solo (falta un año o títulos transferidos)", async ({ page }) => {
     const ten = `Instrumento;Cantidad;Precio;Valorizado\nCEDEAR APPLE INC. (AAPL);60;10.000;600.000\nCEDEAR MICROSOFT CORP. (MSFT);10;20.000;200.000\n`;
     const { sum } = await subir(page, [archivo("2026.csv", y2026), archivo("tenencia.csv", ten)]); // falta el archivo de 2025
-    expect(sum).toMatch(/Tu broker tiene más.*AAPL: la app 20, tu broker 60/);
-    expect(sum).toMatch(/La app tendría más que tu broker.*MSFT: la app 0, tu broker 10|Tu broker tiene más.*MSFT/);
+    expect(sum).toMatch(/Completé con la tenencia de tu broker.*AAPL.*MSFT|Completé con la tenencia de tu broker.*MSFT.*AAPL/);
+    expect(sum).toMatch(/Coincide con la tenencia de tu broker: 2 de 2/);
+    // AAPL: 60 CEDEAR (ratio 20) = 3 acciones · MSFT: vendió 30 que no estaban en el archivo y le quedan 10 (ratio 30)
+    expect(await guardar(page)).toEqual({ AAPL: { abierta: 3, vendida: 0 }, MSFT: { abierta: 0.3333, vendida: 1 } });
+  });
+
+  test("con la tenencia del broker: si la app tiene más, lo dice y no borra nada", async ({ page }) => {
+    const ten = `Instrumento;Cantidad;Precio;Valorizado\nCEDEAR APPLE INC. (AAPL);20;10.000;200.000\nCEDEAR MICROSOFT CORP. (MSFT);30;20.000;600.000\n`;
+    const { sum } = await subir(page, [archivo("2025.csv", y2025), archivo("2026.csv", y2026), archivo("tenencia.csv", ten)]);
+    expect(sum).toMatch(/La app tendría más que tu broker.*AAPL: la app 60, tu broker 20/);
+    expect(sum).not.toMatch(/Completé/);
   });
 });
 

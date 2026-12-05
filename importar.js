@@ -356,7 +356,7 @@ function conciliar(REF, S, ops) {
     if (!tk.renta) { const lo = localDe(tk, S); if (lo && S[lo.t]) return lo.t; }
     const r = tk.raw || tk.t, b = bonoDe(r) || (bonoMercado(r) || {}).t; return b || null; // pesos, dólares, fondos: no se comparan
   };
-  const ten = {}; REF.forEach(({ raw, q }) => { const k = clave(raw); if (k) ten[k] = (ten[k] || 0) + q; });
+  const ten = {}, crudo = {}; REF.forEach(({ raw, q }) => { const k = clave(raw); if (k) { ten[k] = (ten[k] || 0) + q; crudo[k] = crudo[k] || raw; } });
   const rat = {}; ops.forEach((o) => { if (o.ratio && !o.bloq) rat[o.t] = o.ratio; });
   const app = {}; (RESULT || []).filter((e) => e.pv == null && e.q > 0).forEach((e) => { app[e.t] = (app[e.t] || 0) + e.q * (rat[e.t] || 1); });
   BONOSIMP.forEach((b) => { app[b.t] = (app[b.t] || 0) + b.vn; });
@@ -366,14 +366,30 @@ function conciliar(REF, S, ops) {
   const igual = (a, b) => Math.abs(a - b) <= Math.max(0.6, 0.005 * Math.max(a, b));
   const ok = [], sobra = [], falta = [];
   ks.forEach((k) => { const a = app[k] || 0, b = ten[k] || 0; if (igual(a, b)) ok.push(k); else if (a > b) sobra.push(k); else falta.push(k); });
-  CONC = { ok: ok.length, sobra, falta };
+  const esBono = (k) => !S[k] && (!!(BONOS_IDX && BONOS_IDX.idx[k]) || !!bonoMercado(crudo[k] || k));
+  // cuánto completar: en acciones, lo que tiene el broker menos lo que dejan los movimientos (compras − ventas, sin las
+  // entradas ya completadas). Así una venta de esos títulos anteriores al archivo también queda cubierta, en una vuelta.
+  const neto = {}; ops.forEach((o) => { if (o.bloq || o.relleno) return; neto[o.t] = (neto[o.t] || 0) + (o.side === "C" ? o.q : -o.q); });
+  const dif = {};
+  falta.filter((k) => ten[k] > 0).forEach((k) => {
+    const bono = esBono(k), raw = crudo[k] || k;
+    if (bono) { dif[k] = { q: ten[k] - (app[k] || 0), raw, bono, suma: true }; return; }
+    const q = ten[k] - (neto[k] || 0), ya = TEN_FILL && TEN_FILL[k] ? TEN_FILL[k].q : 0;
+    if (q > 0 && Math.abs(q - ya) > 1e-6) dif[k] = { q, raw, bono };
+  });
+  CONC = { ok: ok.length, sobra, falta, dif };
   if (!sobra.length && !falta.length) return `<div class="imp-ok">✓ <b>Coincide con la tenencia de tu broker</b>: ${ok.length} de ${ks.length} ${ks.length === 1 ? "activo" : "activos"} con la misma cantidad.</div>`;
   let t = `<div class="imp-pend imp-conc"><b>Comparé con la tenencia de tu broker:</b> ${ok.length} de ${ks.length} coinciden.`;
   if (sobra.length) t += `<br><b>La app tendría más que tu broker</b> (revisá antes de guardar): ${sobra.slice(0, 8).map((k) => `${esc(k)}: la app ${n0(app[k])}, tu broker ${n0(ten[k])}`).join(" · ")}${sobra.length > 8 ? "…" : ""}. Puede faltar una venta en los archivos o haber una fila mal leída: avisanos con el botón de abajo.`;
-  if (falta.length) t += `<br><b>Tu broker tiene más</b>: ${falta.slice(0, 8).map((k) => `${esc(k)}: la app ${n0(app[k])}, tu broker ${n0(ten[k])}`).join(" · ")}${falta.length > 8 ? "…" : ""}. Suele ser porque esas compras son anteriores a los archivos: elegí también el archivo de movimientos de antes (todos juntos).`;
+  if (falta.length && TEN_FILL) t += `<br><b>Tu broker tiene más</b> y no lo pude completar: ${falta.slice(0, 8).map((k) => `${esc(k)}: la app ${n0(app[k])}, tu broker ${n0(ten[k])}`).join(" · ")}${falta.length > 8 ? "…" : ""} (falta su precio o su ratio).`;
+  else if (falta.length) t += `<br><b>Tu broker tiene más</b>: ${falta.slice(0, 8).map((k) => `${esc(k)}: la app ${n0(app[k])}, tu broker ${n0(ten[k])}`).join(" · ")}${falta.length > 8 ? "…" : ""}. Suele ser porque esas compras son anteriores a los archivos: elegí también el archivo de movimientos de antes (todos juntos).`;
   return t + "</div>";
 }
 let CONC = null;
+// Títulos que tu broker tiene y los movimientos no muestran (te los transfirieron desde otro broker: el CSV de
+// movimientos de Cocos, por ejemplo, no trae esas entradas). Con la tenencia se completan solos, como una entrada
+// por transferencia al precio de mercado del primer día del archivo. { t: { q, raw, bono } } en unidades del broker.
+let TEN_FILL = null, TEN_IT = 0;
 
 // ---------- varios archivos a la vez ----------
 // Cocos baja un archivo por año; otros, por mes o por rango. Se eligen todos juntos y se importan como uno solo
@@ -384,7 +400,7 @@ const esTenenciaDet = (d) => !!d && d.map.ticker != null && d.map.cant != null &
 const fdIso = (d) => (d ? d.split("-").reverse().join("/") : "");
 async function handleMany(files) {
   files = files.filter(Boolean);
-  REF_TEN = null; EF_USR = null;
+  REF_TEN = null; EF_USR = null; TEN_FILL = null; TEN_IT = 0;
   if (files.length <= 1) return handle(files[0]);
   $("impDone").textContent = "";
   if (!M() || !M().logged()) { $("impMsg").textContent = "Entrá con tu cuenta para importar."; return; }
@@ -432,7 +448,7 @@ function leerTenencia(L) {
   });
   return out.length ? out : null;
 }
-$("impCancel").onclick = () => { ROWS = DET = RESULT = null; EF_USR = null; $("impStep2").hidden = true; $("impMsg").textContent = ""; $("impName").textContent = "CSV o Excel · podés elegir varios"; };
+$("impCancel").onclick = () => { ROWS = DET = RESULT = null; EF_USR = null; TEN_FILL = null; TEN_IT = 0; $("impStep2").hidden = true; $("impMsg").textContent = ""; $("impName").textContent = "CSV o Excel · podés elegir varios"; };
 
 async function handle(file) {
   if (!file) return;
@@ -513,6 +529,7 @@ async function run() {
       if (!/\./.test(tk.t)) { const b = tk.raw || tk.t; pedir.add(b + ".BA"); if (/[DC]$/.test(b) && b.length > 3) { pedir.add(b.slice(0, -1) + ".BA"); pedir.add(b.slice(0, -1)); } }
       // la especie en dólares con punto (BA.C, CAR.D, BMA.D): se busca la de base
       if (/\.[DC]$/.test(tk.raw || tk.t)) { const b = (tk.raw || tk.t).slice(0, -2); pedir.add(ALIAS[b] ? ALIAS[b][0] : b); } } });
+    (REF_TEN || []).forEach(({ raw }) => { const tk = pickTicker(raw, S); if (tk && !tk.renta && !S[tk.t]) pedir.add(tk.t); });
     if (pedir.size) { $("impMsg").textContent = "Buscando en la bolsa los precios de " + [...pedir].filter((t) => !t.endsWith(".BA")).slice(0, 8).join(", ") + "…"; S = await M().cargarSeries([...pedir]); $("impMsg").textContent = ""; }
     if ([...pedir].some((t) => !S[t] && !t.endsWith(".BA"))) await cargarBonos();
   }
@@ -654,6 +671,17 @@ async function run() {
     const porDia = {}; cerca.forEach((o) => { porDia[o.f] = (porDia[o.f] || 0) + o.q; }); // boletos partidos del mismo día
     if (cerca.some((o) => igual(o.q)) || Object.values(porDia).some(igual)) { reflejos++; skip.otros++; continue; }
     ops.push(x);
+  }
+  const RELLENO = [];
+  if (TEN_FILL) {
+    const f0 = ops.map((o) => o.f).concat(bops.map((b) => b.f)).sort()[0] || hoy;
+    for (const [t, x] of Object.entries(TEN_FILL)) {
+      if (!(x.q > 0)) continue;
+      if (x.bono) { const g = BONOS_IDX && BONOS_IDX.idx[t] ? null : bonoMercado(x.raw); if (!g && !(BONOS_IDX && BONOS_IDX.idx[t])) continue;
+        bops.push({ t, gen: g, side: "C", q: x.q, price: null, cur: null, f: f0, mov: false }); RELLENO.push(t); continue; }
+      const tk = pickTicker(x.raw, S), u0 = at(t, f0) || at(t, hoy); if (!u0) continue;
+      ops.push({ side: "C", t, raw: (tk && tk.raw) || x.raw, f: f0, q: x.q, price: u0, cur: "USC", ratio: tk ? tk.ratio : undefined, imp: null, transf: true, relleno: true }); RELLENO.push(t);
+    }
   }
   // bonos: el ingreso/egreso de títulos que acompaña a un boleto del mismo bono es su reflejo, no otra operación
   for (let i = bops.length - 1; i >= 0; i--) {
@@ -879,7 +907,7 @@ async function run() {
   if (M().list().length) txt += `<div class="imp-merge"><b>Si tocás "Agregar a mi cartera"</b>, se combina con lo que ya tenés (${M().list().length} ${M().list().length === 1 ? "operación" : "operaciones"}): las operaciones repetidas no se duplican y las ventas nuevas cierran tus compras anteriores. Quedarías con <b>${actM} ${actM === 1 ? "activo" : "activos"}</b> en cartera${MERGED.sinCompra ? ` (${MERGED.sinCompra} venta(s) sin su compra ni en el archivo ni en tu cartera)` : ""}. <b>"Reemplazar"</b> borra lo anterior y deja solo lo del archivo.</div>`;
   const dist = combinar.distintas || [];
   if (dist.length && M().list().length) txt += `<div class="imp-pend"><b>Ojo:</b> en ${dist.length === 1 ? "una operación" : dist.length + " operaciones"} (${esc(dist.slice(0, 4).join(", "))}${dist.length > 4 ? "…" : ""}) tu cartera ya tiene una compra o venta del mismo activo y día con otra cantidad, y "Agregar" toma la del archivo. <b>Si son de dos brokers distintos</b>, importá cada uno en su propia cartera (arriba de Mi cartera, en el selector de carteras) y vas a ver el total en "Todas".</div>`;
-  if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior (Cocos, por ejemplo, da uno por año), <b>cancelá y elegí los dos archivos juntos</b>.`;
+  if (sinCompra && !M().list().length) txt += ` ${sinCompra} venta(s) no tienen su compra en el archivo (seguro compraste antes del período exportado) y no se cuentan: si la compra está en un archivo anterior (Cocos, por ejemplo, da uno por año), <b>cancelá y elegí los dos archivos juntos</b>. Si esos títulos te los transfirieron desde otro broker, el archivo de movimientos no los muestra: <b>elegí también el reporte de tenencia de tu broker</b> (lo que tenés hoy) y la app completa sola lo que falta.`;
   if (PEND.length && window.__sinBaseAmplia && window.__sinBaseAmplia()) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no pude bajar ${PEND.length === 1 ? "su precio" : "sus precios"} porque falló la conexión. Cancelá y volvé a importar el archivo en un rato (con <b>"Agregar"</b> no se duplica nada).</div>`;
   else if (PEND.length) txt += `<div class="imp-pend"><b>${esc(PEND.join(", "))}</b>: no ${PEND.length === 1 ? "encontré su precio" : "encontré sus precios"} en ninguna bolsa (ni en EE. UU. ni en BYMA). Revisá que el código esté bien escrito; si es un activo nuevo, lo anotamos para sumarlo y podés volver a importar el archivo más adelante con <b>"Agregar"</b> (no se duplica nada).</div>`;
   // control de importes: una compra que quedó lejos del precio de mercado de ese día suele ser un error del archivo
@@ -892,7 +920,17 @@ async function run() {
   // CONCILIACIÓN: si junto con los movimientos vino la tenencia del broker (lo que tenés hoy), se compara activo por
   // activo en las unidades del broker (CEDEARs, acciones o nominales). Es el control más fuerte: un archivo mal leído
   // no puede pasar en silencio.
-  if (REF_TEN) txt += conciliar(REF_TEN, S, ops);
+  if (REF_TEN) {
+    const c0 = conciliar(REF_TEN, S, ops);
+    // lo que falta se completa solo (hasta 4 vueltas: una venta de esos títulos anteriores también se los lleva)
+    if (CONC && Object.keys(CONC.dif).length && TEN_IT < 4) {
+      TEN_FILL = TEN_FILL || {}; TEN_IT++;
+      for (const [k, d] of Object.entries(CONC.dif)) { const x = (TEN_FILL[k] = TEN_FILL[k] || { q: 0, raw: d.raw, bono: d.bono }); x.q = d.suma ? x.q + d.q : d.q; }
+      return run();
+    }
+    if (RELLENO.length) txt += `<div class="imp-pend"><b>Completé con la tenencia de tu broker</b> lo que los movimientos no muestran (te lo transfirieron desde otro broker o lo tenías desde antes del archivo): ${esc([...new Set(RELLENO)].join(", "))}. Entró como una transferencia al precio de mercado del ${fd(ops.map((o) => o.f).sort()[0] || hoy)}; si sabés cuánto pagaste, editalo en Mi cartera.</div>`;
+    txt += c0;
+  }
   if (LOTES) txt += ` <span class="sub">El archivo es un reporte de resultados (cada fila con su compra y su venta): lo abrí en compras y ventas.</span>`;
   if (TENENCIA) txt += `<div class="imp-pend"><b>Este archivo parece un reporte de tenencia</b> (lo que tenés a una fecha), no tus movimientos: cada fila queda como una compra de esa fecha a ese precio, así que no vas a ver tu ganancia real. Para eso exportá los <b>movimientos</b> u <b>operaciones</b> de tu broker.</div>`;
   if (bloqueadas.length) txt += `<div class="imp-pend"><b>No cargué ${bloqueadas.length === 1 ? "esta operación" : "estas operaciones"}:</b> ${esc(bloqueadas.slice(0, 6).join(", "))}${bloqueadas.length > 6 ? "…" : ""}. Con el precio y la moneda del archivo la cantidad de acciones no cierra con el mercado de ese día (suele ser la moneda o el precio mal exportados). Revisá esas filas o cargalas a mano.</div>`;
