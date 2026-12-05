@@ -401,6 +401,35 @@ function lectura(t, x, f, cats, total, VR, D) {
     ${bal ? `<p class="sub lr-p">${bal}</p>` : ""}${notas}
     <p class="note">Opinión automática armada con reglas (sin IA) a partir de ${cats.filter((c) => PESOS[c.k]).reduce((s, c) => s + c.n, 0)} indicadores, los balances, el precio${SEC ? ", la comparación con su sector" : ""} y las noticias. Es información para analizar, no una recomendación de compra o venta.</p></section>`;
 }
+// ---------- quién compra y quién vende: directivos (formulario 4 de la SEC) y grandes fondos ----------
+function cargo(c) {
+  const s = String(c || "");
+  return /chief executive|\bceo\b/i.test(s) ? "Director ejecutivo (CEO)" : /chief financial|\bcfo\b/i.test(s) ? "Director financiero (CFO)"
+    : /chief operating|\bcoo\b/i.test(s) ? "Director de operaciones" : /chief technology|\bcto\b/i.test(s) ? "Director de tecnología"
+    : /beneficial owner|10%/i.test(s) ? "Accionista con más del 10 %" : /general counsel/i.test(s) ? "Jefe legal"
+    : /chairman/i.test(s) ? "Presidente del directorio" : /president/i.test(s) ? "Presidente" : /director/i.test(s) ? "Miembro del directorio" : "Directivo";
+}
+function quienCompra(f) {
+  if (f.etf || (!f.ins_res && !f.fondos && !f.fci && f.insiders == null)) return "";
+  const R = f.ins_res || null, ops = f.ins_ops || [];
+  let lectura = "";
+  if (R) {
+    if (!R.c && !R.v) lectura = "En el último año los directivos no compraron ni vendieron acciones en el mercado.";
+    else if (R.c && R.cv >= R.vv) lectura = `Los directivos <b class="pos">compraron más de lo que vendieron</b>. Suele ser buena señal: nadie conoce mejor la empresa, y compran con su propia plata.`;
+    else if (R.c) lectura = "Hubo compras y ventas de directivos. Pesan más las compras: las ventas suelen ser para pagar impuestos o diversificar.";
+    else lectura = `Los directivos <b>solo vendieron</b>. Es común (cobran parte del sueldo en acciones y las venden), así que no es una mala señal por sí sola; preocupa más si venden muchos a la vez.`;
+  }
+  const filaOp = (o) => `<tr><td><b>${esc(o.q)}</b><small class="qcv-c">${esc(cargo(o.c))} · ${esc(o.f.split("-").reverse().join("/"))}</small></td><td class="n"><span class="fp ${o.t === "c" ? "g" : "r"}">${o.t === "c" ? "Compró" : "Vendió"}</span><small class="qcv-c">${o.v ? plata(o.v) : nf(o.n, 0) + " acc."}</small></td></tr>`;
+  const fondos = (f.fondos || []).slice(0, 8);
+  const filaF = (h) => `<tr><td>${esc(h.n)}</td><td class="n">${h.p != null ? pct(h.p, 2) : "—"}</td><td class="n ${h.d > 0 ? "pos" : h.d < 0 ? "neg" : ""}">${h.d == null ? "—" : (h.d > 0 ? "+" : h.d < 0 ? "−" : "") + nf(Math.abs(h.d) * 100, 1) + "%"}</td></tr>`;
+  return `<section class="card qcv"><div class="card-h"><h2>Quién compra y quién vende</h2><span class="sub">directivos y grandes fondos</span></div>
+    ${f.insiders != null || f.institucionales != null ? `<div class="vs2"><div><div class="lbl">En manos de directivos</div><div class="mid">${pct(f.insiders)}</div></div><div><div class="lbl">En manos de fondos</div><div class="mid">${pct(f.institucionales)}</div></div></div>` : ""}
+    ${R ? `<h3 class="qcv-h">Directivos, últimos 12 meses</h3><div class="qcv-res"><span class="fp g">${R.c} ${R.c === 1 ? "compra" : "compras"}${R.cv ? " · " + plata(R.cv) : ""}</span><span class="fp r">${R.v} ${R.v === 1 ? "venta" : "ventas"}${R.vv ? " · " + plata(R.vv) : ""}</span></div><p class="sub">${lectura}</p>` : ""}
+    ${ops.length ? `<div class="tbl-wrap" tabindex="0" role="region" aria-label="Compras y ventas de directivos"><table class="mtab qcv-t"><thead><tr><th>Quién y cuándo</th><th class="n">Operación y monto</th></tr></thead><tbody>${ops.slice(0, 8).map(filaOp).join("")}</tbody></table></div>` : ""}
+    ${fondos.length ? `<h3 class="qcv-h">Los fondos más grandes que son dueños</h3><div class="tbl-wrap" tabindex="0" role="region" aria-label="Fondos dueños"><table class="mtab qcv-t"><thead><tr><th>Fondo</th><th class="n">De la empresa</th><th class="n">Cambio en el trimestre</th></tr></thead><tbody>${fondos.map(filaF).join("")}</tbody></table></div>` : ""}
+    <p class="note">Fuente: lo que directivos y fondos informan a la SEC, el regulador de EE. UU. (formularios 4 y 13F, vía Yahoo Finance). Los fondos informan una vez por trimestre, con hasta 45 días de demora.</p></section>`;
+}
+
 export async function renderFundamental(box, t, base = "data/", sinDatos = null) {
   box.innerHTML = `<div class="empty">Cargando los datos de ${esc(t)}…</div>`;
   const f = await datos(t, base).catch(() => null);
@@ -461,8 +490,9 @@ export async function renderFundamental(box, t, base = "data/", sinDatos = null)
     ${tabla("Balance", f.balance, [["activos", "Activos"], ["pasivos", "Pasivos"], ["pn", "Patrimonio"], ["caja", "Caja"], ["deuda", "Deuda"]])}
     ${tabla("Flujo de fondos", f.flujos, [["flujo_operativo", "Flujo operativo"], ["capex", "Inversiones (capex)"], ["fcf", "Flujo de caja libre"], ["recompras", "Recompra de acciones"], ["dividendos", "Dividendos pagados"]])}</section>`;
 
+  const qcv = quienCompra(f);
   const lec = lectura(t, x, f, cats, total, VR, D);
-  box.innerHTML = head + score.replace('<div class="fs-cats">', resumen + '<div class="fs-cats">') + lec + (lectura.valor || "") + obj + rango + catsHTML + est +
+  box.innerHTML = head + score.replace('<div class="fs-cats">', resumen + '<div class="fs-cats">') + lec + (lectura.valor || "") + obj + qcv + rango + catsHTML + est +
     `<p class="note" style="margin:14px 2px 0">Datos de Yahoo Finance, actualizados el ${esc(String(f.actualizado || "").split("-").reverse().join("/"))}. Los colores combinan referencias generales con la comparación contra su sector (en bancos y aseguradoras la deuda y la liquidez se leen distinto y no se puntúan). Es información para analizar, no una recomendación de compra o venta.</p>`;
   // los accesos a cada pilar abren su tarjeta (sin tocar la dirección de la página)
   box.querySelectorAll(".fs-c").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const d = box.querySelector(a.getAttribute("href")); if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } }));

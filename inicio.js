@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612051227";
-import { abrirFicha, barras } from "./ficha.js?v=202612051227";
+import { PUSH_KEY } from "./firebase-config.js?v=202612051436";
+import { abrirFicha, barras } from "./ficha.js?v=202612051436";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -419,6 +419,46 @@ function noticias(d) {
     <ul class="nwl">${L.map((n) => { const [a, c, t] = ic(n.s); const u = /^https:\/\//.test(n.u || "") ? n.u : null; return `<li><span class="nwl-s ${c}" title="${t}" aria-label="${t}">${a}</span><span>${n.t ? `<b>${esc(n.t)}</b> · ` : ""}${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.ti)}</a>` : esc(n.ti)}<small class="sub"> ${esc(n.fu || "")}${window.__hace ? " · " + esc(window.__hace(n.f || "", n.h)) : ""}</small></span></li>`; }).join("")}</ul></section>`;
 }
 
+// ---------- tasas de EE. UU.: curva del Tesoro, tasa de la Fed y 10 años - 2 años (data/tasas.json) ----------
+let TASAS;
+function cargarTasas() {
+  if (TASAS !== undefined) return;
+  TASAS = null;
+  fetch("data/tasas.json?v=" + new Date().toISOString().slice(0, 10)).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.hoy) { TASAS = j; if (armado) render(); } }).catch(() => {});
+}
+const PLZ = { "1M": "1 mes", "3M": "3 m", "6M": "6 m", "1A": "1 año", "2A": "2", "5A": "5", "10A": "10", "30A": "30 años" };
+function tasas() {
+  const T = TASAS; if (!T || !T.hoy) return "";
+  const n = (x, d = 2) => (x == null ? "—" : window.nfAR(x, d, d));
+  const P = T.plazos, H = T.hoy, A = T.hace1a || [];
+  const vals = H.concat(A).filter((v) => v != null), lo = Math.floor(Math.min(...vals) * 2) / 2 - 0.25, hi = Math.ceil(Math.max(...vals) * 2) / 2 + 0.25;
+  const W = 340, Hh = 150, x = (i) => 22 + (i * (W - 44)) / (P.length - 1), y = (v) => 14 + ((hi - v) / (hi - lo || 1)) * (Hh - 40);
+  const linea = (S) => S.map((v, i) => (v == null ? "" : `${i && S[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)).join(" ");
+  const iA = P.indexOf("2A"), iB = P.indexOf("10A"), sp = H[iB] != null && H[iA] != null ? H[iB] - H[iA] : null;
+  const d10 = A[iB] != null && H[iB] != null ? H[iB] - A[iB] : null;
+  const S = T.spread || [];
+  let spark = "";
+  if (S.length > 10) {
+    const sv = S.map((p) => p[1]), a = Math.min(0, ...sv), b = Math.max(0, ...sv), w = 340, h = 56, sx = (i) => (i * w) / (S.length - 1), sy = (v) => 4 + ((b - v) / (b - a || 1)) * (h - 8);
+    spark = `<svg class="tas-sp" viewBox="0 0 ${w} ${h}" role="img" aria-label="10 años menos 2 años, últimos 3 años: hoy ${n(sp)} puntos"><line x1="0" x2="${w}" y1="${sy(0).toFixed(1)}" y2="${sy(0).toFixed(1)}" class="tas-0"/><path d="${S.map((p, i) => `${i ? "L" : "M"}${sx(i).toFixed(1)} ${sy(p[1]).toFixed(1)}`).join(" ")}" class="tas-spl"/></svg>
+      <div class="tas-spx"><span>${esc(String(S[0][0]).slice(0, 4))}</span><span>hoy</span></div>`;
+  }
+  const curva = sp == null ? "" : sp < 0 ? `<b class="neg">Curva invertida</b>: la tasa a 2 años está por encima de la de 10. En EE. UU. eso anticipó casi todas las recesiones de los últimos 50 años, con 6 a 24 meses de demora (aunque no siempre pasó).`
+    : sp < 0.5 ? `<b>Curva casi plana</b>: los plazos largos pagan apenas más que los cortos. Suele aparecer cuando el mercado espera que la economía se enfríe.`
+    : `<b class="pos">Curva normal</b>: los plazos largos pagan más que los cortos, como es habitual cuando se espera crecimiento.`;
+  return `<section class="card tas"><div class="card-h"><h2>Tasas de EE. UU.</h2><span class="sub">bonos del Tesoro · ${esc(String(T.fecha).split("-").reverse().join("/"))}</span></div>
+    <div class="tas-k">${T.fed ? `<div><span class="lbl">Tasa de la Fed</span><b>${n(T.fed.min)} – ${n(T.fed.max)} %</b></div>` : ""}<div><span class="lbl">Bono a 10 años</span><b>${n(H[iB])} %</b>${d10 != null ? `<small>${d10 > 0 ? "+" : "−"}${n(Math.abs(d10))} en 1 año</small>` : ""}</div><div><span class="lbl">10 años − 2</span><b class="${sp < 0 ? "neg" : ""}">${sp == null ? "—" : (sp > 0 ? "+" : sp < 0 ? "−" : "") + n(Math.abs(sp))}</b><small>puntos</small></div></div>
+    <svg class="tas-g" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Curva de tasas: ${P.map((p, i) => `${PLZ[p] || p} ${n(H[i])} %`).join(", ")}">
+      ${A.some((v) => v != null) ? `<path d="${linea(A)}" class="tas-a"/>` : ""}<path d="${linea(H)}" class="tas-h"/>
+      ${H.map((v, i) => (v == null ? "" : `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" class="tas-p"/><text x="${x(i).toFixed(1)}" y="${(y(v) - 7).toFixed(1)}" class="tas-v">${n(v, 1)}</text>`)).join("")}
+      ${P.map((p, i) => `<text x="${x(i).toFixed(1)}" y="${Hh - 6}" class="tas-x">${esc(PLZ[p] || p)}</text>`).join("")}
+    </svg>
+    <div class="legend tas-l"><span><i style="background:var(--accent)"></i>Hoy</span>${A.some((v) => v != null) ? `<span><i class="tas-li"></i>Hace 1 año</span>` : ""}</div>
+    <p class="sub">${curva}</p>
+    ${spark ? `<div class="tas-sh"><span class="lbl">10 años − 2 años, últimos 3 años</span>${spark}</div>` : ""}
+    <p class="note">Cuánto paga EE. UU. por prestarle a cada plazo. Las tasas altas encarecen el crédito y suelen pesar sobre las acciones que crecen rápido; cuando bajan, suelen ayudarlas. Fuente: Tesoro de EE. UU. y Reserva Federal (FRED).</p></section>`;
+}
+
 function accesos(d) {
   const A = [["cargar", "Cargar una compra", "M12 5v14M5 12h14"], ["importar", "Importar de mi broker", "M12 4v11m0 0-4-4m4 4 4-4M5 20h14"], ["calc", "¿Cuánto comprar?", "M7 4h10v16H7zM9.5 8h5M9.5 12h.01M12 12h.01M14.5 12h.01M9.5 15.5h.01M12 15.5h.01M14.5 15.5h.01"], ["alerta", "Crear una alerta de precio", "M12 4a5 5 0 0 1 5 5v3l1.5 3h-13L7 12V9a5 5 0 0 1 5-5zM10 18a2 2 0 0 0 4 0"]];
   return `<section class="ini-acc" aria-label="Accesos rápidos">${A.map(([k, l, p]) => `<button type="button" data-acc="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${l}</span></button>`).join("")}</section>`;
@@ -555,8 +595,9 @@ function render() {
   $("iniTop").innerHTML = d.logged ? `<div class="ini-top"><h1>${saludo()}</h1><p class="sub">${fecha}</p></div>` : portada();
   cablear($("iniTop")); $("iniTop")._cab = true;
   armarVivo();
+  cargarTasas();
   box.innerHTML = `<div class="ini-grid"><div class="ini-col">${cocoRend(d)}${d.logged ? tuPlata(d) : ""}${seguimiento(d)}</div>
-    <div class="ini-col">${accesos(d)}${pasos(d)}${avisos(d)}${agenda(d)}${coco(d)}${noticias(d)}</div></div>`;
+    <div class="ini-col">${accesos(d)}${pasos(d)}${avisos(d)}${agenda(d)}${tasas()}${coco(d)}${noticias(d)}</div></div>`;
   cablear(box);
   cablearAvisos(d);
   armado = true;
@@ -596,7 +637,11 @@ document.addEventListener("prefs", () => { if (armado) render(); });
 document.querySelectorAll("[data-bnav]").forEach((b) => (b.onclick = () => window.__show && window.__show(b.dataset.bnav)));
 
 // ---------- buscador global ----------
+const enGraf = (k) => window.__irA && window.__irA(LS.get("graf.t") || "SPY", k);
 const ACCIONES = [
+  ["Buscar acciones por números", "buscador screener filtrar baratas dividendos crecen per analistas directivos", () => { enGraf("fund"); const go = (n) => (window.__graf && window.__graf.buscador ? window.__graf.buscador() : n > 0 && setTimeout(() => go(n - 1), 200)); go(40); }],
+  ["Simulador: ¿cuánto tendría hoy?", "simulador backtest estrategia aporte mensual cuanto tendria probar", () => enGraf("sim")],
+  ["Tasas de EE. UU.", "tasas bonos tesoro fed reserva federal curva recesion", () => ir("inicio", ".tas")],
   ["Cargar una compra", "cargar compra agregar operación manual", () => accion("cargar")],
   ["Importar los movimientos de mi broker", "importar balanz cocos iol bull market excel csv archivo", () => accion("importar")],
   ["Calculadora: cuánto comprar", "calculadora posición riesgo stop cuánto comprar", () => accion("calc")],

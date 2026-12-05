@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612051227";
-import { renderFundamental } from "./fundamental.js?v=202612051227";
-import { montarCapa } from "./capa.js?v=202612051227";
+import * as I from "./indicadores.js?v=202612051436";
+import { renderFundamental } from "./fundamental.js?v=202612051436";
+import { montarCapa } from "./capa.js?v=202612051436";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -204,6 +204,7 @@ document.addEventListener("vivo", async () => {
   if (!st.t || $("p-graf").hidden || st.tv || st.dib || tipo(st.t) === "cripto") return;
   const px = window.__vivo && window.__vivo.p && window.__vivo.p[st.t];
   if (!px || px === ultVivo) return;
+  if (st.sub === "sim") return;
   if (st.sub === "fund") { ultVivo = px; const y = window.scrollY; fundamental(); requestAnimationFrame(() => window.scrollTo(0, y)); return; }
   const r = chart && chart.timeScale().getVisibleLogicalRange();
   await dibujar();
@@ -947,7 +948,7 @@ function elegir(t) {
   else { // en Fundamental la cabecera también cambia a la acción nueva (antes quedaba la anterior hasta volver a Técnico)
     const V = window.__vivo, px = V && V.p && V.p[t], a0 = V && V.a && V.a[t];
     $("gHead").innerHTML = `<div class="gq"><div><div class="gq-t">${esc(t)} <span>${esc(nombreDe(t))}</span> ${favBtn()}</div><div class="gq-p">${px ? `<span id="gPx">${M(px, px < 1 ? 6 : 2)}</span>${a0 ? ` <span id="gCh" class="${px >= a0 ? "pos" : "neg"}">${(px >= a0 ? "+" : "−") + nfAR(Math.abs((px / a0 - 1) * 100), 2, 2)}%</span>` : ""}` : `<span class="sub">Análisis fundamental</span>`}</div></div></div>`;
-    wireFav(); fundamental();
+    wireFav(); if (st.sub === "sim") simulador(); else fundamental();
   }
   if (window.__track) window.__track("grafico-" + t);
 }
@@ -1082,8 +1083,14 @@ function cargarLib() {
 function sub(k) {
   st.sub = k; save();
   document.querySelectorAll("#gSub [data-gs]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gs === k)));
-  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund"; $("gAnal").hidden = k !== "tec"; $("gCalc").hidden = k !== "tec"; if (k !== "tec") $("gQuote").hidden = true;
-  if (k === "tec") dibujar(); else fundamental();
+  $("gTec").hidden = k !== "tec"; $("gFund").hidden = k !== "fund"; $("gSim").hidden = k !== "sim"; $("gAnal").hidden = k !== "tec"; $("gCalc").hidden = k !== "tec"; if (k !== "tec") $("gQuote").hidden = true;
+  if (k === "tec") dibujar(); else if (k === "sim") simulador(); else fundamental();
+}
+function simulador() {
+  import("./simulador.js?v=202612051436").then((M) => M.renderSimulador($("gSim"), st.t, velas, nombreDe(st.t))).catch(() => { $("gSim").innerHTML = `<p class="sub">No se pudo abrir el simulador. Revisá tu conexión.</p>`; });
+}
+function buscadorNumeros() {
+  import("./buscador.js?v=202612051436").then((M) => M.abrirBuscador((t) => { elegir(t); if (st.sub !== "fund") sub("fund"); window.scrollTo({ top: 0, behavior: "smooth" }); }));
 }
 function fundamental() {
   const k = tipo(st.t), box = $("gFund");
@@ -1116,6 +1123,7 @@ async function abrir() {
     $("gTick").addEventListener("change", (e) => elegir(e.target.value));
     $("gTick").addEventListener("keydown", (e) => { if (e.key === "Enter") elegir(e.target.value); });
     $("gGo").onclick = () => elegir($("gTick").value);
+    $("gScr").onclick = buscadorNumeros;
     document.querySelectorAll("#gSub [data-gs]").forEach((b) => (b.onclick = () => sub(b.dataset.gs)));
     $("gIndBtn").onclick = () => { panelIndicadores(); $("gInd").showModal(); };
     barraFav();
@@ -1189,14 +1197,14 @@ function refrescar() { clearTimeout(refT); refT = setTimeout(() => { if (listo &
 function ir(t, k = "fund") {
   t = String(t || "").toUpperCase().trim(); if (!esLocal(t) && !esAmplia(t) && esAmplia(t + ".BA")) t += ".BA";
   const b = baseCripto(t); if (b && !esLocal(t) && !esAmplia(t)) t = b;
-  st.t = t; st.tv = false; st.sub = k === "tec" ? "tec" : "fund"; st.dib = null; st.dibA = null; save(); irPend = true;
+  st.t = t; st.tv = false; st.sub = k === "tec" || k === "sim" ? k : "fund"; st.dib = null; st.dibA = null; save(); irPend = true;
   document.querySelectorAll("#gSub [data-gs]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.gs === st.sub)));
 }
-window.__graf = { abrir, refrescar, ir };
+window.__graf = { abrir, refrescar, ir, buscador: buscadorNumeros };
 // moneda elegida: se actualizan cabecera, textos y fundamentales
 document.addEventListener("prefs", (e) => {
   if (e.detail === "tema" || !listo || $("p-graf").hidden) return;
   if (e.detail === "mep" && window.PREF.mon !== "ars") return;
-  if (st.sub === "fund") fundamental(); else if (chart) dibujar();
+  if (st.sub === "fund") fundamental(); else if (st.sub === "tec" && chart) dibujar();
 });
 if (!$("p-graf").hidden) abrir();

@@ -14,5 +14,6 @@ idx.write_text(s)
 for f in ["graficos.js", "auth.js", "asistente.js", "app.js", "pro.js", "inicio.js", "argentina.js", "mapacalor.js", "analisis.js", "ficha.js", "empresas.js", "donar.js"]:
     p = raiz / f; t = p.read_text()
     t = re.sub(r'from "\./([a-z\-]+\.js)(?:\?v=\w+)?"', lambda m: f'from "./{m.group(1)}?v={V}"', t)
+    t = re.sub(r'import\("\./([a-z\-]+\.js)(?:\?v=\w+)?"\)', lambda m: f'import("./{m.group(1)}?v={V}")', t)
     p.write_text(t)
 print("versión", V)
