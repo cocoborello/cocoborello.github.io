@@ -44,9 +44,9 @@
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'Sofia Sans Extra Condensed'; font-style: normal; font-weight: 700 800; font-display: swap; src: url(fonts/sofia-xc-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 </style>
-<link rel="stylesheet" href="estilos.css?v=202612050026">
-<script src="idioma.js?v=202612050026"></script>
-<script src="prefs.js?v=202612050026"></script>
+<link rel="stylesheet" href="estilos.css?v=202612050035">
+<script src="idioma.js?v=202612050035"></script>
+<script src="prefs.js?v=202612050035"></script>
 </head>
 <body>
 <!-- Animación de apertura (del gráfico al logo): ~5 s, entra al tocar o sola a los 9 s; vibra en los quiebres de la N -->
@@ -311,11 +311,11 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
         <details class="fold brk-fold"><summary><span>¿Cómo bajo el archivo de mi broker?</span></summary>
         <div class="brk">
           <details><summary>Balanz</summary><ol class="sub"><li>Entrá a Balanz desde la web (balanz.com → Ingresar).</li><li>Andá a <b>Reportes → Movimientos</b> (o <b>Mi cuenta → Movimientos</b>).</li><li>Elegí el período <b>desde tu primera compra hasta hoy</b> y tocá <b>Exportar / Descargar en Excel</b>.</li><li><b>Con ese único archivo alcanza</b>: trae todo tu historial (compras, ventas y dividendos). No hace falta el de Boletos.</li></ol></details>
-          <details><summary>Cocos Capital</summary><ol class="sub"><li>Entrá a Cocos desde la web (app.cocos.capital).</li><li>Andá a <b>Movimientos</b> y tocá <b>Descargar</b>.</li><li>Cocos da <b>un archivo por año</b>: elegí <b>Anual</b> y <b>CSV</b>, y bajá cada año desde que abriste la cuenta (2024, 2025, 2026…).</li><li>Acá elegí <b>todos los archivos juntos</b>, en cualquier orden: la app los une en uno.</li></ol></details>
+          <details><summary>Cocos Capital</summary><ol class="sub"><li>Entrá a Cocos desde la web (app.cocos.capital).</li><li>Andá a <b>Movimientos</b> y tocá <b>Descargar</b>.</li><li>Cocos da <b>un archivo por año</b>: elegí <b>Anual</b> y <b>CSV</b>, y bajá cada año desde que abriste la cuenta (2024, 2025, 2026…).</li><li>Bajá también tu <b>tenencia</b> (lo que tenés hoy, en <b>Portfolio</b>). Es importante si te transfirieron acciones desde otro broker: el archivo de movimientos de Cocos no las muestra y, sin la tenencia, tu saldo va a dar menos que en Cocos.</li><li>Acá elegí <b>todos los archivos juntos</b> (los años y la tenencia), en cualquier orden: la app los une en uno.</li></ol></details>
           <details><summary>InvertirOnline (IOL)</summary><ol class="sub"><li>Entrá a invertironline.com.</li><li>Andá a <b>Mi cuenta → Movimientos</b> (u <b>Operaciones</b>).</li><li>Elegí el rango <b>desde tu primera compra hasta hoy</b> y tocá <b>Exportar a Excel</b>. Con ese archivo alcanza; si te lo da por partes, elegí todas juntas.</li></ol></details>
           <details><summary>Bull Market</summary><ol class="sub"><li>Entrá a bullmarketbrokers.com.</li><li>Andá a <b>Cuenta → Movimientos</b> (o <b>Boletos</b>).</li><li>Elegí las fechas <b>desde tu primera compra hasta hoy</b> y descargá en <b>Excel o CSV</b>. Si te lo da por partes, elegí todas juntas.</li></ol></details>
           <details><summary>Otro broker o planilla propia</summary><ol class="sub"><li>Sirve cualquier archivo con fecha, especie/ticker, tipo (compra/venta), cantidad y precio.</li><li>Si no tenés uno, bajá la <a href="#" id="tplDl">planilla modelo (CSV)</a>, completala y subila.</li></ol></details>
-          <details><summary>Para comprobar que quedó todo bien (opcional)</summary><ol class="sub"><li>Bajá también el reporte de <b>tenencia</b> (o "posiciones", lo que tenés hoy) de tu broker.</li><li>Elegilo <b>junto con</b> los de movimientos: no se carga como compras; la app compara activo por activo y te dice si las cantidades coinciden con tu broker.</li></ol></details>
+          <details><summary>Para que tu saldo dé igual que en tu broker</summary><ol class="sub"><li>Bajá también el reporte de <b>tenencia</b> (o "posiciones", lo que tenés hoy) de tu broker.</li><li>Elegilo <b>junto con</b> los de movimientos. La app compara activo por activo y, si tu broker tiene algo que los movimientos no muestran (acciones transferidas desde otro broker o compras de antes del archivo), lo completa sola y te avisa.</li><li>Con la tenencia, el saldo queda igual al de tu broker. Cuantos más años de movimientos subas, más exacta es la ganancia: lo que se completa con la tenencia entra al precio de mercado de ese día, no al que pagaste.</li></ol></details>
           <p class="note">Los menús de cada broker cambian seguido: si no lo encontrás, buscá "movimientos", "operaciones" o "boletos".</p>
         </div>
         </details>
@@ -575,13 +575,13 @@ var oculta=0;document.addEventListener("visibilitychange",function(){if(document
 <!-- Contador de visitas anónimo, sin cookies (GoatCounter) -->
 <script data-goatcounter="https://naspercapital.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <!-- importar, asistente, argentina y gráficos los carga app.js cuando hacen falta: la página abre más rápido -->
-<script type="module" src="app.js?v=202612050026"></script>
-<script type="module" src="auth.js?v=202612050026"></script>
+<script type="module" src="app.js?v=202612050035"></script>
+<script type="module" src="auth.js?v=202612050035"></script>
 <!-- importar, asistente, argentina y gráficos se cargan después (app.js): la página abre más rápido -->
-<script type="module" src="soporte.js?v=202612050026"></script>
-<script type="module" src="donar.js?v=202612050026"></script>
-<script src="instalar.js?v=202612050026"></script>
-<script type="module" src="inicio.js?v=202612050026"></script>
+<script type="module" src="soporte.js?v=202612050035"></script>
+<script type="module" src="donar.js?v=202612050035"></script>
+<script src="instalar.js?v=202612050035"></script>
+<script type="module" src="inicio.js?v=202612050035"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
