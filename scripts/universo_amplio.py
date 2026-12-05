@@ -15,6 +15,7 @@ import math
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 import requests
@@ -210,19 +211,34 @@ def main():
         d = time.strftime("%Y-%m-%d", time.gmtime(ts))
         return estado.get(t, "0000") < d <= hoy
 
-    pend = sorted(ok, key=lambda t: (0 if t not in estado else 1 if presento(t) else 2, estado.get(t, "0000")))[:n_fund]
+    pend = sorted(ok, key=lambda t: (0 if t not in estado else 1 if presento(t) else 2, estado.get(t, "0000")))
+    pend = [t for t in pend if estado.get(t) != hoy]  # los que ya se bajaron hoy no se repiten
+    if n_fund > 0:
+        pend = pend[:n_fund]
+    # todas las empresas, todos los días: 4 a la vez y con un tope de tiempo (lo que no llegue queda primero mañana)
+    limite = time.time() + float(os.environ.get("FUND_MINUTOS", "95")) * 60
     hechos = 0
-    for t in pend:
-        try:
-            d = uno(t)
-            if len(d) > 5:
+
+    def bajar(t):
+        if time.time() > limite:
+            return t, None
+        for intento in range(2):
+            try:
+                d = uno(t)
+                return t, (d if len(d) > 5 else None)
+            except Exception as e:  # noqa: BLE001
+                print(f"{t}: {e}")
+                time.sleep(6 * (intento + 1))
+        return t, None
+
+    with ThreadPoolExecutor(max_workers=int(os.environ.get("FUND_HILOS", "4"))) as ex:
+        for t, d in ex.map(bajar, pend):
+            if d:
                 escribir(os.path.join(out, "fund", t + ".json"), d)
-                estado[t] = time.strftime("%Y-%m-%d")
+                estado[t] = hoy
                 hechos += 1
-        except Exception as e:  # noqa: BLE001
-            print(f"{t}: {e}")
-            time.sleep(4)
-        time.sleep(1.0)
+    print(f"fundamentales: {hechos} de {len(pend)} pendientes actualizados hoy · {len(estado)} en total"
+          f" · {sum(1 for t in ok if estado.get(t) == hoy)} de {len(ok)} con datos de hoy")
     escribir(os.path.join(out, "fund-estado.json"), estado)
     print(f"fundamentales: {hechos} actualizados hoy · {len(estado)} en total")
     escribir(os.path.join(out, "sectores.json"), sectores(os.path.join(out, "fund")))

@@ -1,5 +1,5 @@
-import { PUSH_KEY } from "./firebase-config.js?v=202612050218";
-import { abrirFicha, barras } from "./ficha.js?v=202612050218";
+import { PUSH_KEY } from "./firebase-config.js?v=202612051217";
+import { abrirFicha, barras } from "./ficha.js?v=202612051217";
 // Inicio: lo que un inversor quiere ver al abrir la app, en un solo lugar.
 // Mercado de hoy, tu plata hoy, tus activos que más se movieron, tu lista de seguimiento, la agenda de la
 // semana (resultados y dividendos), lo último de la Cartera Nasper, noticias para vos y accesos rápidos.
@@ -615,9 +615,11 @@ function indice() {
   const vistos = new Map();
   ["tickList", "gList"].forEach((id) => { const dl = $(id); if (dl) dl.querySelectorAll("option").forEach((o) => { if (!vistos.has(o.value)) vistos.set(o.value, o.textContent || o.label || ""); }); });
   ["BTC", "ETH", "SOL", "XRP", "DOGE"].forEach((t) => vistos.has(t) || vistos.set(t, "Cripto"));
+  // todas las empresas de la base ampliada (~2.900), así "Globant" encuentra GLOB aunque no se haya abierto Gráficos
+  Object.entries((UNIV && UNIV.nombres) || {}).forEach(([t, nm]) => vistos.has(t) || vistos.set(t, nm || ""));
   return [...vistos.entries()];
 }
-let SEL = 0, RES = [];
+let SEL = 0, RES = [], UNIV = null;
 function buscar(q) {
   const n = norm(q).trim(), ul = $("buscaR");
   const T = indice(), up = q.toUpperCase().trim();
@@ -633,6 +635,7 @@ function elegir(i) { const r = RES[i]; if (!r) return; $("busca").close(); r.f()
 function abrirBusca() {
   const dlg = $("busca"); if (!dlg || dlg.open) return;
   dlg.showModal(); const i = $("buscaIn"); i.value = ""; buscar(""); i.focus();
+  if (!UNIV && window.__universo) window.__universo().then((U) => { UNIV = U || null; if (dlg.open && i.value) buscar(i.value); }).catch(() => {});
 }
 (function () {
   const dlg = $("busca"), i = $("buscaIn"); if (!dlg) return;

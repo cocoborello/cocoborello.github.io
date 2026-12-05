@@ -1,4 +1,4 @@
-# Base ampliada de la solapa Gráficos (~1.100 acciones y ETF): velas diarias y fundamentales.
+# Base ampliada de la solapa Gráficos (~2.900 acciones y ETF): velas y fundamentales de todas, todos los días.
 # Se publica en la rama "datos" (se reemplaza entera cada vez, así no crece el historial).
 name: Base ampliada de gráficos
 
@@ -43,7 +43,7 @@ jobs:
           else echo "sigue=1" >> "$GITHUB_OUTPUT"; fi
       - name: Armar la base ampliada
         if: steps.hora.outputs.sigue == '1'
-        run: python scripts/universo_amplio.py salida 600
+        run: python scripts/universo_amplio.py salida 0   # 0 = todas las empresas, todos los días
       - name: Publicar en la rama datos
         if: steps.hora.outputs.sigue == '1'
         env:

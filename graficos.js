@@ -1,8 +1,8 @@
 // Solapa Gráficos: análisis técnico estilo TradingView (Lightweight Charts de TradingView, Apache-2.0)
 // y análisis fundamental. La librería se carga recién al abrir la solapa.
-import * as I from "./indicadores.js?v=202612050218";
-import { renderFundamental } from "./fundamental.js?v=202612050218";
-import { montarCapa } from "./capa.js?v=202612050218";
+import * as I from "./indicadores.js?v=202612051217";
+import { renderFundamental } from "./fundamental.js?v=202612051217";
+import { montarCapa } from "./capa.js?v=202612051217";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -918,9 +918,27 @@ function chips() {
   $("gChips").querySelectorAll("[data-wl]").forEach((b) => (b.onclick = () => { LS.set("graf.lista", b.dataset.wl); chips(); }));
   $("gChips").querySelectorAll("[data-gt]").forEach((b) => (b.onclick = () => elegir(b.dataset.gt)));
 }
+// "Globant", "mercado libre", "apple": se busca por el nombre de la empresa si no es un ticker conocido
+const SUFIJOS = /\b(s\.?a\.?|inc\.?|corp(oration)?\.?|co\.?|ltd\.?|plc|n\.?v\.?|ag|se|holdings?|group|company|class [a-z]|the|adr|ord)\b/g;
+const limpioNom = (x) => norm(x).replace(SUFIJOS, " ").replace(/[^a-z0-9]/g, "");
+function porNombre(q) {
+  const n = limpioNom(q); if (n.length < 3) return null;
+  const L = [];
+  tickers().forEach((t) => L.push([t, window.__mia ? window.__mia.nombre(t) : ""]));
+  Object.entries(AMPLIA.nombres || {}).forEach(([t, nm]) => L.push([t, nm]));
+  const C = L.map(([t, nm]) => [t, limpioNom(nm)]).filter(([, nm]) => nm);
+  const pref = (a, b) => (a[0].endsWith(".BA") - b[0].endsWith(".BA")) || (a[1].length - b[1].length) || (a[0].length - b[0].length);
+  for (const f of [(nm) => nm === n, (nm) => nm.startsWith(n), (nm) => nm.includes(n)]) {
+    const r = C.filter(([, nm]) => f(nm)).sort(pref);
+    if (r.length) return r[0][0];
+  }
+  return null;
+}
 function elegir(t) {
-  t = String(t || "").toUpperCase().trim().replace(/\s+/g, ""); if (!t) return;
-  if (!/^[A-Z0-9.\-/]{1,15}$/.test(t)) { $("gMsg").textContent = "Escribí un ticker válido, por ejemplo TSLA o BTC."; return; }
+  const crudo = String(t || "").trim();
+  t = crudo.toUpperCase().replace(/\s+/g, ""); if (!t) return;
+  if (!esLocal(t) && !esAmplia(t) && !esAmplia(t + ".BA") && !(baseCripto(t) && CRIPTO[baseCripto(t)])) { const x = porNombre(crudo); if (x) t = x; }
+  if (!/^[A-Z0-9.\-/]{1,15}$/.test(t)) { $("gMsg").textContent = "No encontré esa empresa. Probá con el ticker o el nombre, por ejemplo TSLA o Globant."; return; }
   // acciones argentinas: "ALUA" → "ALUA.BA" si no cotiza en EE. UU. con ese ticker
   if (!esLocal(t) && !esAmplia(t) && esAmplia(t + ".BA")) t += ".BA";
   const b = baseCripto(t); if (b && !esLocal(t) && !esAmplia(t)) t = b;
