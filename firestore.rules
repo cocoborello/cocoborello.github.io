@@ -58,6 +58,16 @@ service cloud.firestore {
     match /admins/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
     }
+    // Montos en dólares de la Cartera Nasper (cuánto hay en la cuenta e invertido en cada compra): privados del que la
+    // gestiona. Solo los leen y escriben las cuentas con un documento admins/{uid}. m = { "TICKER|aaaa-mm-dd": US$ }.
+    match /nasperPriv/{doc} {
+      allow read: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow write: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && doc == "montos" && request.resource.data.keys().hasOnly(['m', 'ef', 'ts'])
+        && request.resource.data.m is map && request.resource.data.m.size() <= 200
+        && request.resource.data.ef is number && request.resource.data.ef >= 0
+        && (!('ts' in request.resource.data) || request.resource.data.ts is string);
+    }
     match /cuentas/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
       allow create: if request.auth != null && request.auth.uid == uid

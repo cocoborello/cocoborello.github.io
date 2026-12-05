@@ -3,9 +3,9 @@
 // ganó o perdió cada posición dividida por lo que valían al empezar el día. Así las compras y ventas
 // no distorsionan la curva. El S&P 500 se simula con la misma plata entrando y saliendo en las mismas fechas.
 
-import { renderPro, alertasPropias } from "./pro.js?v=202612050042";
-import { renderEmpresas } from "./empresas.js?v=202612050042";
-import { abrirFicha, barras } from "./ficha.js?v=202612050042";
+import { renderPro, alertasPropias } from "./pro.js?v=202612050218";
+import { renderEmpresas } from "./empresas.js?v=202612050218";
+import { abrirFicha, barras } from "./ficha.js?v=202612050218";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1424,7 +1424,8 @@ function renderCoco() {
   let seen = null; try { seen = JSON.parse(LS.get("cc.seenOps") || "null"); } catch (e) { seen = null; }
   if (!seen) { seen = keys; LS.set("cc.seenOps", JSON.stringify(keys)); }
   const nuevas = (D.entradas || []).filter((e) => !seen.includes(`${e.t}|${e.f}|${e.fv || ""}`));
-  renderDash($("dCoco"), A, { label: "Cartera", extra, aporte: A0 ? A.m.total - A0.m.total : null,
+  const PV = window.__nasperPriv; // montos privados (solo la cuenta que gestiona la cartera)
+  renderDash($("dCoco"), A, { label: "Cartera", extra, groupActions: PV ? (g) => nasperPrivFila(g, PV) : null, aporte: A0 ? A.m.total - A0.m.total : null,
     alertsHTML: (A2) => alertsCard(nuevas.map((e) => ({ k: "info", ic: "★", t: e.fv ? `La Cartera Nasper <b>vendió ${esc(e.t)}</b> el ${fds(e.fv)} a ${p2(e.pv)}.` : `La Cartera Nasper <b>compró ${esc(e.t)}</b> el ${fds(e.f)} a ${p2(e.px)}.` })).concat(priceAlerts(A2, S)),
       nuevas.length ? `<button class="btn ghost sm" type="button" data-seen>Marcar novedades como vistas</button>` : ""),
     onAlerts: (root) => { const b = root.querySelector("[data-seen]"); if (b) b.onclick = () => { LS.set("cc.seenOps", JSON.stringify(keys)); renderCoco(); }; },
@@ -1432,9 +1433,60 @@ function renderCoco() {
   { const sl = $("dCoco").querySelector('[data-k="empresas"]'), abE = (D.entradas || []).filter((e) => e.fv == null), k = abE.map((e) => e.t + e.f).join();
     if (sl && sl.dataset.k2 !== k) { sl.dataset.k2 = k; renderEmpresas(sl, abE); } }
   $("slots").innerHTML = Array.from({ length: MAX }, (_, i) => { const x = ab[i]; return x ? `<div class="slot on"><b>${esc(x.e.t)}</b><span class="${cls(x.c.r)}">${pc(x.c.r)}</span></div>` : `<div class="slot"><b style="color:var(--mut)">Libre</b><span>lugar ${i + 1}</span></div>`; }).join("");
+  nasperPrivCuenta(A, PV);
   $("slotChip").textContent = `${ab.length} de ${MAX} ocupados`;
   $("slotTxt").textContent = "Hasta 2 incorporaciones por mes. Cada venta libera una posición.";
 }
+
+// ---------- Cartera Nasper: montos privados del que la gestiona ----------
+// Cuánto hay en la cuenta (efectivo) y cuánto se invirtió en cada compra, en dólares. Se ve solo con una cuenta
+// admins/{uid}; los datos viven en Firestore (nasperPriv/montos), nunca en data/cartera.json (público).
+const kLote = (e) => `${e.t}|${e.f}`;
+// los montos se muestran tal cual se cargaron (dólares de la cuenta), sin pasarlos al MEP o a pesos; el ojito los oculta
+const npU = (x, signo) => (PREF.ocultar ? "US$ ••••" : (signo && x > 0 ? "+" : x < 0 ? "−" : "") + "US$ " + nfAR(Math.abs(x || 0), 2, 2));
+function nasperPrivFila(g, PV) {
+  const L = g.lots.map((x) => ({ e: x.e, m: +(PV.m || {})[kLote(x.e)] || 0 })), inv = L.reduce((s2, x) => s2 + x.m, 0);
+  const val = g.v != null ? L.reduce((s2, x) => s2 + (x.e.px > 0 ? (x.m * g.v) / x.e.px : 0), 0) : null, gan = val != null ? val - inv : null;
+  return `<div class="npriv"><span class="npriv-t">Solo vos</span>${inv > 0
+    ? `<span>Invertiste <b>${npU(inv)}</b></span><span>Hoy vale <b>${val != null ? npU(val) : "—"}</b></span><span class="${cls(gan)}">Vas ${gan >= 0 ? "ganando" : "perdiendo"} <b>${gan != null ? npU(gan, 1) : "—"}</b></span>`
+    : `<span class="sub">Cargá cuánto invertiste en "Tu cuenta" (arriba).</span>`}</div>`;
+}
+function nasperPrivCuenta(A, PV) {
+  const card = $("dCoco").querySelector('[data-k="pos"]'), host = card && card.closest(".card");
+  let box = $("nasperPriv");
+  if (!PV || !host) { if (box) box.remove(); return; }
+  if (!box) { box = document.createElement("div"); box.id = "nasperPriv"; box.className = "card npriv-card"; host.parentNode.insertBefore(box, host); }
+  const m = PV.m || {}, ef = +PV.ef || 0;
+  let inv = 0, val = 0, real = 0;
+  (D.entradas || []).forEach((e) => { const x = +m[kLote(e)] || 0; if (!x || !(e.px > 0)) return;
+    if (e.pv != null) { real += (x * e.pv) / e.px - x; return; }
+    const a = (A.ab || []).find((y) => y.e.t === e.t && y.e.f === e.f), r = a && a.c ? a.c.r : null;
+    inv += x; val += r != null ? x * (1 + r) : x; });
+  const abiertas = (D.entradas || []).filter((e) => e.pv == null);
+  box.innerHTML = `<div class="card-h"><h2>Tu cuenta</h2><span class="chip">Solo vos lo ves</span></div>
+    <div class="npriv-grid"><div><span>Total en la cuenta</span><b>${npU(ef + val)}</b></div><div><span>Efectivo</span><b>${npU(ef)}</b></div>
+    <div><span>Invertido hoy</span><b>${npU(inv)}</b></div><div><span>Vale hoy</span><b>${npU(val)}</b></div>
+    <div><span>Ganancia de lo que tenés</span><b class="${cls(val - inv)}">${npU(val - inv, 1)}</b></div><div><span>Ganancia de ventas</span><b class="${cls(real)}">${npU(real, 1)}</b></div></div>
+    <details class="npriv-ed"><summary>Cargar montos</summary><form id="npForm">
+      <label>Efectivo en la cuenta (US$)<input inputmode="decimal" name="ef" value="${ef || ""}"></label>
+      ${(D.entradas || []).map((e) => `<label>${esc(e.t)} · ${e.pv != null ? "vendida" : "compra"} del ${fds(e.f)} (US$ invertidos)<input inputmode="decimal" data-np="${esc(kLote(e))}" value="${m[kLote(e)] || ""}"></label>`).join("")}
+      <button class="btn primary sm" type="submit">Guardar</button> <span class="sub" id="npMsg" role="status"></span></form></details>`;
+  // 1.500,50 · 1500,5 · 1500.5 · 1.500 → número (con coma, la coma es el decimal; sin coma, un punto con 1 o 2 decimales también)
+  const num = (v) => { let t = String(v || "").trim().replace(/[^\d.,]/g, "");
+    t = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : /^\d+\.\d{1,2}$/.test(t) ? t : t.replace(/\./g, "");
+    const n = +t; return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; };
+  $("npForm").onsubmit = (ev) => {
+    ev.preventDefault(); const f = ev.target, m2 = {};
+    f.querySelectorAll("[data-np]").forEach((i) => { const n = num(i.value); if (n) m2[i.dataset.np] = n; });
+    const o = { m: m2, ef: num(f.ef.value), ts: new Date().toISOString() };
+    if (!window.__nasperPrivPut) return;
+    $("npMsg").textContent = "Guardando…";
+    window.__nasperPrivPut(o).then(() => { window.__nasperPriv = o; renderCoco(); const b = $("npMsg"); if (b) b.textContent = "Guardado."; })
+      .catch((e2) => { $("npMsg").textContent = "No se pudo guardar: " + (e2.code || e2.message) + ". ¿Publicaste las reglas nuevas de Firebase?"; });
+  };
+  if (!abiertas.length && !(D.entradas || []).length) box.hidden = true;
+}
+window.__setNasperPriv = () => { if (D) renderCoco(); };
 
 // ---------- Mi cartera ----------
 // ---------- varias carteras (por ejemplo Balanz y la Cartera Naspers) ----------

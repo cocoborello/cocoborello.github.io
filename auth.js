@@ -1,5 +1,5 @@
 // Inicio de sesión (Firebase Auth), Mi cartera en Firestore y desbloqueo con huella.
-import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612050042";
+import { FB_CONFIG, LOGIN } from "./firebase-config.js?v=202612050218";
 
 const mk = (s) => ({
   get(k) { try { return s().getItem(k); } catch (e) { return null; } },
@@ -193,7 +193,16 @@ async function start() {
   // Panel de métricas: solo para quien tenga un documento admins/{su uid} en Firestore (se crea a mano en la consola).
   async function esAdmin(u) {
     const mb = $("prefMetricas"); if (!mb) return;
-    try { const d = await F.getDoc(F.doc(db, "admins", u.uid)); mb.hidden = !d.exists(); } catch (e) { mb.hidden = true; }
+    let admin = false;
+    try { const d = await F.getDoc(F.doc(db, "admins", u.uid)); admin = d.exists(); mb.hidden = !admin; } catch (e) { mb.hidden = true; }
+    // Cartera Nasper: los montos en dólares (cuenta, invertido por compra) son privados del que la gestiona. Viven en
+    // nasperPriv/montos (solo lo leen y escriben las cuentas admins/{uid}); nunca en data/cartera.json, que es público.
+    if (admin) {
+      const ref = F.doc(db, "nasperPriv", "montos");
+      window.__nasperPrivPut = (o) => F.setDoc(ref, o);
+      try { const d = await F.getDoc(ref); window.__nasperPriv = d.exists() ? d.data() : { m: {}, ef: 0 }; } catch (e) { window.__nasperPriv = null; }
+      if (window.__setNasperPriv) window.__setNasperPriv();
+    }
     mb.onclick = () => { const p = $("prefPop"); if (p) p.hidden = true; panelMetricas(); };
   }
   async function panelMetricas() {
@@ -309,6 +318,7 @@ async function start() {
     $("miaApp").hidden = !u;
     if (!u) {
       window.__auth = null;
+      if (window.__nasperPriv) { window.__nasperPriv = null; window.__nasperPrivPut = null; if (window.__setNasperPriv) window.__setNasperPriv(); }
       window.__setMia && window.__setMia([]);
       window.__setDiv && window.__setDiv([]);
       window.__userEmail = null;
